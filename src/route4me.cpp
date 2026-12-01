@@ -9,6 +9,7 @@
 #include <cstring>
 #include <curl/curl.h>
 #include <sstream>
+#include <new>
 #include "../include/route4me.h"
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1248,7 +1249,7 @@ void CRoute4Me::cleanup()
 }
 
 // make full URL from api entry point and parameters
-static std::string make_arg(CURL *curl, const char *url, Json::Value& props)
+static std::string make_arg(CURL *curl, const char *url, const Json::Value& props)
 {
     std::string ret(url);
     bool first = true;
@@ -1400,7 +1401,7 @@ bool CRoute4Me::request(CRoute4Me::ReqType method, const char *url, Json::Value&
     {
         m_json_resp = Json::Value(Json::nullValue);
         m_err_code = ERR_JSON;
-        m_err_msg = "json parse error(s):\n" + reader.getFormatedErrorMessages();
+        m_err_msg = "json parse error(s):\n" + reader.getFormattedErrorMessages();
 		return false;
     }
     if(m_json_resp.isObject() && m_json_resp.isMember("errors"))

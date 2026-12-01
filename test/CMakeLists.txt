@@ -1,3 +1,25 @@
+if(BUILD_TESTING)
+    add_executable(PublicApiTest PublicApiTest.cpp)
+    target_link_libraries(PublicApiTest PRIVATE route4me)
+    add_test(NAME PublicApiTest COMMAND PublicApiTest)
+
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        include(CheckLinkerFlag)
+        set(curl_wrap_flags "LINKER:--wrap=curl_easy_setopt,--wrap=curl_easy_perform")
+        check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
+        if(ROUTE4ME_LINKER_HAS_WRAP)
+            add_executable(AddressBookRequestTest AddressBookRequestTest.cpp)
+            target_link_libraries(AddressBookRequestTest PRIVATE route4me)
+            target_link_options(AddressBookRequestTest PRIVATE "${curl_wrap_flags}")
+            add_test(NAME AddressBookRequestTest COMMAND AddressBookRequestTest)
+        endif()
+    endif()
+endif()
+
+if(NOT ROUTE4ME_BUILD_EXAMPLES)
+    return()
+endif()
+
 ADD_EXECUTABLE(RouteManifest RouteManifest.cpp)
 TARGET_LINK_LIBRARIES(RouteManifest route4me)
 
@@ -174,11 +196,3 @@ TARGET_LINK_LIBRARIES(PreviewFile route4me)
 
 ADD_EXECUTABLE(UploadFile UploadFile.cpp)
 TARGET_LINK_LIBRARIES(UploadFile route4me)
-
-# Capture the request at the libcurl boundary without making a network call.
-IF(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
-    ADD_EXECUTABLE(AddressBookRequestTest AddressBookRequestTest.cpp)
-    TARGET_LINK_LIBRARIES(AddressBookRequestTest route4me)
-    SET_TARGET_PROPERTIES(AddressBookRequestTest PROPERTIES LINK_FLAGS "-Wl,--wrap=curl_easy_setopt,--wrap=curl_easy_perform")
-    ADD_TEST(AddressBookRequestTest AddressBookRequestTest)
-ENDIF()
