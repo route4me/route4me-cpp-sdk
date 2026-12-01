@@ -175,3 +175,10 @@ TARGET_LINK_LIBRARIES(PreviewFile route4me)
 ADD_EXECUTABLE(UploadFile UploadFile.cpp)
 TARGET_LINK_LIBRARIES(UploadFile route4me)
 
+# Capture the request at the libcurl boundary without making a network call.
+IF(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
+    ADD_EXECUTABLE(AddressBookRequestTest AddressBookRequestTest.cpp)
+    TARGET_LINK_LIBRARIES(AddressBookRequestTest route4me)
+    SET_TARGET_PROPERTIES(AddressBookRequestTest PROPERTIES LINK_FLAGS "-Wl,--wrap=curl_easy_setopt,--wrap=curl_easy_perform")
+    ADD_TEST(AddressBookRequestTest AddressBookRequestTest)
+ENDIF()

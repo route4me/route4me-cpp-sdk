@@ -53,7 +53,7 @@ const char *CRoute4Me::MI = "mi";
 const char *CRoute4Me::KM = "km";
 
 const char *CRoute4Me::Highways = "Highways";
-const char *CRoute4Me::Tolls = "Highways";
+const char *CRoute4Me::Tolls = "Tolls";
 const char *CRoute4Me::MinimizeHighways = "minimizeHighways";
 const char *CRoute4Me::MinimizeTolls = "minimizeTolls";
 const char *CRoute4Me::None = "";
@@ -445,7 +445,7 @@ int CRoute4Me::update_address_book_contacts(const char* address_id, Json::Value 
     if (!validate(props)) {
         return m_err_code;
     }
-    request(CRoute4Me::REQ_GET, CRoute4Me::R4_ADDRESS_BOOK, props, body);
+    request(CRoute4Me::REQ_PUT, CRoute4Me::R4_ADDRESS_BOOK, props, body);
     return m_err_code;
 }
 

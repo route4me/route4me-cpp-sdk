@@ -1,0 +1,19 @@
+name: CMake 4 configure
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  configure:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDK dependencies
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
+      - name: Configure with CMake 4
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cmake4"
+          "$RUNNER_TEMP/cmake4/bin/pip" install 'cmake>=4,<5'
+          "$RUNNER_TEMP/cmake4/bin/cmake" -S . -B "$RUNNER_TEMP/build"
