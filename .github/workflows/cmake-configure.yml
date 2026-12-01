@@ -1,0 +1,56 @@
+name: Native build and offline tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: fedora:45
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install native toolchain
+        run: dnf -y install /usr/bin/curl gcc gcc-c++ git gzip libpsl-devel ninja-build openssl-devel perl-core tar
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install CMake
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-linux-x86_64.tar.gz -o cmake.tar.gz
+          echo '83b71181fb62b4fe8f26067a9321448572e7a43bd04ff6c7f54a24c33698f16d  cmake.tar.gz' | sha256sum --check
+          tar xf cmake.tar.gz
+          echo "$RUNNER_TEMP/cmake-4.5.1-linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Build pinned SDK dependencies
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          prefix="$RUNNER_TEMP/route4me-deps"
+          curl --fail --silent --show-error --location https://curl.se/download/curl-8.23.0.tar.gz -o curl.tar.gz
+          echo 'e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49  curl.tar.gz' | sha256sum --check
+          tar xf curl.tar.gz
+          cmake -S curl-8.23.0 -B curl-build -G Ninja -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=OFF -DBUILD_CURL_EXE=OFF -DCURL_USE_OPENSSL=ON
+          cmake --build curl-build --parallel 2
+          cmake --install curl-build
+
+          curl --fail --silent --show-error --location https://codeload.github.com/open-source-parsers/jsoncpp/tar.gz/refs/tags/1.9.8 -o jsoncpp.tar.gz
+          echo '51828cf3574281d2b79ec2a1c56a9e4c20cc1103711321ea96384cffb8d2d904  jsoncpp.tar.gz' | sha256sum --check
+          tar xf jsoncpp.tar.gz
+          cmake -S jsoncpp-1.9.8 -B jsoncpp-build -G Ninja -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_BUILD_TYPE=Release \
+            -DJSONCPP_WITH_TESTS=OFF -DJSONCPP_WITH_POST_BUILD_UNITTEST=OFF -DBUILD_STATIC_LIBS=OFF -DBUILD_OBJECT_LIBS=OFF
+          cmake --build jsoncpp-build --parallel 2
+          cmake --install jsoncpp-build
+      - name: Build the SDK and examples and run offline tests
+        run: |
+          set -euo pipefail
+          g++ --version
+          getconf GNU_LIBC_VERSION
+          cmake --version
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure --no-tests=error

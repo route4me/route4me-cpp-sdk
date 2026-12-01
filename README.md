@@ -1,5 +1,5 @@
 ### Access Route4Me's logistics-as-a-service API using our C++ SDK
-[![Build Status](https://travis-ci.org/route4me/route4me-cpp-sdk.svg?branch=master)](https://travis-ci.org/route4me/route4me-cpp-sdk)
+[![Native build and offline tests](https://github.com/route4me/route4me-cpp-sdk/actions/workflows/cmake-configure.yml/badge.svg)](https://github.com/route4me/route4me-cpp-sdk/actions/workflows/cmake-configure.yml)
 
 ### What does Route4Me do?
 In layman's terms Route4Me solves complex variations of the [traveling salesman problem](https://blog.route4me.com/traveling-salesman-problem/) and the [vehicle routing problem](https://blog.route4me.com/vehicle-routing-problems-real-life-solutions/). In more technical terms, Route4Me solves HP-hard logistics problems that span several mathematical and scientific disciplines such as industrial engineering, operations research, algorithmic graph theory, computational geometry, combinatorial optimization, fleet management, field service management, [telematics](https://telematics.route4me.com/).
@@ -87,33 +87,29 @@ The time required to integrate the SDK can be as little as 1 hour or may take se
 
 ### Installation and Usage
 
-## Pre-requisites
-
-Route4Me API C++ client depends on `libcurl` library, needed for client-side URL transfers. Before you can build the source, you need to install `libcurl`, e.g.: for Ubuntu it would be advisable to update your repositories and then proceed with
-
-```bash
-sudo apt-get install libcurl4-openssl-dev
-```
-
-If you want to know a bit more about `libcurl`, you should go on the official website and read about interfaces that cURL implements: http://curl.haxx.se/
-
-Route4Me API C++ client uses `jsoncpp` library to manipulate with JSON; all needed source files are already inserted into the project of Route4Me API C++ client, and no additional actions are expected from the user.
-
 ## Build
 
-To build Route4me API C++ client as a standalone library
+The SDK builds from source with CMake 4.5.1 or newer and a C++23 compiler.
+Install the development packages for libcurl 8.23.0 or newer (with HTTPS support) and
+JsonCpp 1.9.8 or newer. CMake discovers their headers and libraries. If they are
+installed outside the standard locations, set `CMAKE_PREFIX_PATH` to the install prefix.
 
 ```bash
-cd build
-cmake ..
-make
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
 ```
 
-This will create a library in lib/ and build examples from test/
+The default standalone build writes the static library to `build/lib/`, builds the
+examples, and registers offline tests. Disable examples with
+`-DROUTE4ME_BUILD_EXAMPLES=OFF` or tests with `-DBUILD_TESTING=OFF`. Running an
+API example separately requires credentials.
 
-Then add `<Route4Me API C++ root>/lib/` to your library path and `<Route4Me API C++ root>/include/` to your include path.
-
-When linking, link against `route4me` (e.g.: g++ example.cpp -o example -lroute4me).
+In a CMake client, use `add_subdirectory(path/to/route4me-cpp-sdk)` and
+`target_link_libraries(your_target PRIVATE route4me)`. This propagates the
+SDK header path and both link dependencies. When upgrading from the bundled
+JsonCpp, rebuild consumers with the same JsonCpp headers and library as the SDK.
+`Json::Value` is part of the public interface.
 
 Route4Me API C++ client comprises 2 core files:
 

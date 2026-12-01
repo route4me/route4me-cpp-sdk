@@ -9,6 +9,7 @@
 #include <cstring>
 #include <curl/curl.h>
 #include <sstream>
+#include <new>
 #include "../include/route4me.h"
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -53,7 +54,7 @@ const char *CRoute4Me::MI = "mi";
 const char *CRoute4Me::KM = "km";
 
 const char *CRoute4Me::Highways = "Highways";
-const char *CRoute4Me::Tolls = "Highways";
+const char *CRoute4Me::Tolls = "Tolls";
 const char *CRoute4Me::MinimizeHighways = "minimizeHighways";
 const char *CRoute4Me::MinimizeTolls = "minimizeTolls";
 const char *CRoute4Me::None = "";
@@ -445,7 +446,7 @@ int CRoute4Me::update_address_book_contacts(const char* address_id, Json::Value 
     if (!validate(props)) {
         return m_err_code;
     }
-    request(CRoute4Me::REQ_GET, CRoute4Me::R4_ADDRESS_BOOK, props, body);
+    request(CRoute4Me::REQ_PUT, CRoute4Me::R4_ADDRESS_BOOK, props, body);
     return m_err_code;
 }
 
@@ -1248,19 +1249,17 @@ void CRoute4Me::cleanup()
 }
 
 // make full URL from api entry point and parameters
-static std::string make_arg(CURL *curl, const char *url, Json::Value& props)
+static std::string make_arg(CURL *curl, const char *url, const Json::Value& props)
 {
     std::string ret(url);
     bool first = true;
     if(props.isObject())
     {
-        Json::Value::Members keys(props.getMemberNames());
-        for(Json::Value::Members::iterator it = keys.begin(); it != keys.end(); it++)
+        for (auto it = props.begin(); it != props.end(); ++it)
         {
             char *tmp = 0;
-            const std::string &name = *it;
             std::string val;
-            Json::Value v = props[name];
+            const Json::Value& v = *it;
             switch(v.type())
             {
             case Json::intValue:
@@ -1290,8 +1289,12 @@ static std::string make_arg(CURL *curl, const char *url, Json::Value& props)
             }
             if(val.length() > 0)
             {
-                ret += first ? "?" : "&";
-                ret += name + "=" + val;
+                const char *end = nullptr;
+                const char *name = it.memberName(&end);
+                ret += first ? '?' : '&';
+                ret.append(name, end);
+                ret += '=';
+                ret += val;
                 first = false;
             }
         }
@@ -1300,31 +1303,31 @@ static std::string make_arg(CURL *curl, const char *url, Json::Value& props)
 }
 
 // callback for libcurl to read response
-static size_t read_http_resp(void *contents, size_t size, size_t nmemb, void *userp)
+static size_t read_http_resp(char *contents, size_t size, size_t nmemb, void *userp)
 {
-    size_t realsize = size * nmemb;
-    struct CRoute4Me::http_resp *mem = (struct CRoute4Me::http_resp *)userp;
-    mem->memory = (char*) std::realloc(mem->memory, mem->size + realsize + 1);
-    if(mem->memory == NULL) return 0;
-    std::memcpy(&(mem->memory[mem->size]), contents, realsize);
-    mem->size += realsize;
-    mem->memory[mem->size] = 0;
-    return realsize;
+    auto& body = *static_cast<std::string*>(userp);
+    if (size == 0 || nmemb == 0 || nmemb > (body.max_size() - body.size()) / size)
+        return 0;
+    const size_t bytes = size * nmemb;
+    try {
+        body.append(contents, bytes);
+    } catch (const std::bad_alloc&) {
+        return 0;
+    }
+    return bytes;
 }
 
 bool CRoute4Me::request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content)
 {
     long http_code = 0;
     std::string payload;
-    struct CRoute4Me::http_resp chunk; // prepare buffer for lubcurl http response
-    chunk.memory = (char*) malloc(1);
-    chunk.size = 0;
+    std::string body;
     std::string req = make_arg(m_curl, url, props); // prepare url with parameters
     curl_easy_reset(m_curl);
     curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &http_code);
     curl_easy_setopt(m_curl, CURLOPT_URL, req.c_str());
     curl_easy_setopt(m_curl, CURLOPT_WRITEFUNCTION, read_http_resp);
-    curl_easy_setopt(m_curl, CURLOPT_WRITEDATA, (void *)&chunk);
+    curl_easy_setopt(m_curl, CURLOPT_WRITEDATA, static_cast<void*>(&body));
     curl_easy_setopt(m_curl, CURLOPT_USERAGENT, "libcurl-agent/1.0");
 
     //curl_easy_setopt(m_curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -1360,7 +1363,6 @@ bool CRoute4Me::request(CRoute4Me::ReqType method, const char *url, Json::Value&
     CURLcode res = curl_easy_perform(m_curl);
     if(res != CURLE_OK)
     {
-        free(chunk.memory);
         m_err_code = ERR_CURL_RESP;
         m_err_msg = std::string(curl_easy_strerror(res));
         return false;
@@ -1371,36 +1373,31 @@ bool CRoute4Me::request(CRoute4Me::ReqType method, const char *url, Json::Value&
         char *redirect_url = 0;
         if(curl_easy_getinfo(m_curl, CURLINFO_REDIRECT_URL, &redirect_url) == CURLE_OK && redirect_url)
         {
-            free(chunk.memory);
-            chunk.memory = (char*) malloc(1);
-            chunk.size = 0;
+            body.clear();
             curl_easy_setopt(m_curl, CURLOPT_URL, redirect_url);
             curl_easy_setopt(m_curl, CURLOPT_CUSTOMREQUEST, NULL);
             CURLcode res = curl_easy_perform(m_curl);
             if(res != CURLE_OK)
             {
-                free(chunk.memory);
                 m_err_code = ERR_CURL_RESP;
                 m_err_msg = std::string(curl_easy_strerror(res));
                 return false;
             }
         }
     }
-    if(chunk.size == 0)
+    if(body.empty())
     {
-        free(chunk.memory);
         m_err_code = ERR_CURL_EMPTY;
         m_err_msg = "empty http response";
         return false;
     }
-    m_raw_resp = std::string(chunk.memory, chunk.size);
-    free(chunk.memory);
+    m_raw_resp.swap(body);
     Json::Reader reader;
     if(!reader.parse(m_raw_resp, m_json_resp, false))
     {
         m_json_resp = Json::Value(Json::nullValue);
         m_err_code = ERR_JSON;
-        m_err_msg = "json parse error(s):\n" + reader.getFormatedErrorMessages();
+        m_err_msg = "json parse error(s):\n" + reader.getFormattedErrorMessages();
 		return false;
     }
     if(m_json_resp.isObject() && m_json_resp.isMember("errors"))
