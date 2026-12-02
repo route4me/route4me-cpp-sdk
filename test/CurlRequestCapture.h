@@ -3,7 +3,7 @@
 #include <string>
 
 struct CapturedRequest {
-    std::string method;
+    std::string method = "GET";
     std::string url;
     std::string payload;
 };

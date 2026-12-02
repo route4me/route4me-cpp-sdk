@@ -204,7 +204,8 @@ int CRoute4Me::get_multiple_routes()
     props["limit"] = 10;
     props["offset"] = 0;
     props["api_key"] = m_key;
-    if(!validate(props, CRoute4Me::get__multiple_routes_req, sizeof(CRoute4Me::get__multiple_routes_req)/sizeof(CRoute4Me::key2tp)))
+    if(!validate(props, CRoute4Me::get__multiple_routes_req, sizeof(CRoute4Me::get__multiple_routes_req)/sizeof(CRoute4Me::key2tp),
+                 m, sizeof(m)/sizeof(*m)))
         return m_err_code;
     Json::Value null;
     request(CRoute4Me::REQ_GET, CRoute4Me::R4_ROUTE_HOST, props, null);
@@ -1492,7 +1493,7 @@ int CRoute4Me::get_address(const char* route_id, const char* dest_id)
                  m, sizeof(m)/sizeof(const char*)))
         return m_err_code;
     Json::Value null;
-    request(CRoute4Me::REQ_GET, CRoute4Me::R4_ROUTE_HOST, props, null);
+    request(CRoute4Me::REQ_GET, CRoute4Me::R4_ADDRESS_HOST, props, null);
     return m_err_code;
 }
 ///////////////////////////////////////////////////////////////////////////////
