@@ -766,19 +766,18 @@ int CRoute4Me::run_optimization(const CAddressArray& addr, Json::Value& content)
         return m_err_code;
     Json::Value props;
     props["api_key"] = m_key;
-    static const int N = 2;
-    static const char *m[N] = {"directions", "optimized_callback_url"};
-    for(int i = 0; i < N; i++)
-    {
-        if(content.isMember(m[i]))
-        {
-            props[m[i]] = content[m[i]];
-            content.removeMember(m[i]);
-        }
-    }
     Json::Value byformat;
     byformat["addresses"] = addr.m_list;
-    byformat["parameters"] = content;
+    Json::Value& parameters = byformat["parameters"];
+    parameters = content;
+    for (const char* field : {"directions", "optimized_callback_url"})
+    {
+        if (parameters.isMember(field))
+        {
+            props[field] = parameters[field];
+            parameters.removeMember(field);
+        }
+    }
     request(CRoute4Me::REQ_POST, CRoute4Me::R4_API_HOST, props, byformat);
     return m_err_code;
 }
