@@ -420,6 +420,18 @@ public:
     */
     int remove_address_book_contacts_by_areas_v5(const Json::Value& filter);
 
+    /** Retrieve depot addresses. On success get_json_resp() holds the server JSON. */
+    int get_address_book_depots_v5();
+    /** Read the status of an address book job once using its nonempty ID.
+    * The envelope also exposes the runningTime header in seconds as a string.
+    * HTTP 303 exposes the result location and final job state (processed or failed).
+    */
+    int get_address_book_job_status_v5(const char* job_id);
+    /** Retrieve the result of an address book job once using its nonempty ID.
+    * The HTTP status and server JSON are available in get_json_resp()["status"] and ["data"].
+    */
+    int get_address_book_job_result_v5(const char* job_id);
+
     /** \brief add avoidance zone
     * \param territory_id
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -1022,8 +1034,9 @@ private:
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
-    enum class JsonResponseMode { normal, strict, job, raw };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status };
     int request_device_history(const Json::Value& filters, bool raw);
+    int get_address_book_job_v5(const char* job_id, JsonResponseMode mode);
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                       JsonResponseMode mode = JsonResponseMode::normal);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,

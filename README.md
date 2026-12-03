@@ -615,6 +615,9 @@ constructor API key in the query string:
 | `get_address_book_contact_v5(id)` | GET `/show?address_id=...` |
 | `search_address_book_contacts_v5(filters)` | GET `/index/all` with explicit `offset` and `limit` |
 | `get_address_book_contacts_by_ids_v5(ids)` | POST `/show` with `{"address_ids":[...]}` |
+| `get_address_book_depots_v5()` | GET `/depots` |
+| `get_address_book_job_status_v5(id)` | GET `/job-tracker/status/{id}` |
+| `get_address_book_job_result_v5(id)` | GET `/job-tracker/result/{id}` |
 | `update_address_book_contact_v5(id, data)` | PUT `/{id}` with the supplied JSON object |
 | `remove_address_book_contacts_by_ids_v5(ids)` | DELETE `/delete` with `{"address_ids":[...]}` |
 | `remove_address_book_contacts_by_areas_v5(filter)` | DELETE `/delete-by-areas` with `{"filter":{...}}` |
@@ -632,21 +635,30 @@ and returns the server JSON without a job
 envelope. The area filter can contain `query`, `bounding_box` and `selected_areas`;
 it is sent as supplied without filling in defaults or removing fields.
 
-The two v5 deletion methods expose a job response in `get_json_resp()`:
+The two v5 deletion methods and both job reads expose a job response in `get_json_resp()`:
 `{"status":202,"jobId":"...","location":"...","data":null}`. `status` is
 the HTTP status; `jobId` and `location` come from `X-Job-Id` and `Location`
 headers (empty strings if absent). `data` contains the server JSON, or null
-for an empty HTTP 202 response. A 202 response means the job was accepted,
-not that contacts have already been deleted. The SDK does not follow the job
-location automatically. These methods reject non-success HTTP status codes,
-invalid JSON and empty responses other than 202; the raw response remains
-available. Other methods retain their existing response behavior.
+for an empty HTTP 202 response. A 202 response to a deletion means the job was
+accepted. Pass the job ID to the status or result method to read the next state.
+Each call makes one GET request and encodes the ID as a single path segment.
+
+A status read can return HTTP 200 while the job runs. Its `runningTime` field
+contains the `X-R4M-Async-Job-Running-Time` header in seconds as a string, or
+an empty string if absent. HTTP 303 exposes the result `location` and the
+server's `data.status` (`processed` or `failed`) when a body is present.
+The caller chooses when to request the result. A result read reports HTTP
+errors through the SDK error code and preserves the raw response body.
+The depot list returns the server's JSON directly.
 
 Set `ROUTE4ME_API_KEY` and select an operation in the `AddressBookV5`
 example. Running it without arguments prints usage:
 
 ```text
 AddressBookV5 get CONTACT_ID
+AddressBookV5 depots
+AddressBookV5 job-status JOB_ID
+AddressBookV5 job-result JOB_ID
 AddressBookV5 get-many IDS_JSON_FILE
 AddressBookV5 update CONTACT_ID CONTACT_JSON_FILE
 AddressBookV5 delete-many IDS_JSON_FILE
