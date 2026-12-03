@@ -84,6 +84,9 @@ const char *CRoute4Me::USER_SERVICE = "https://www.route4me.com/api.v4/user.php"
 const char *CRoute4Me::VALIDATE_SESSION = "https://www.route4me.com/datafeed/session/validate_session.php";
 const char *CRoute4Me::CONFIG_SERVICE = "https://route4me.com/api.v4/configuration-settings.php";
 const char *CRoute4Me::VEHICLES_SERVICE = "https://www.route4me.com/api/vehicles/view_vehicles.php";
+const char *CRoute4Me::TELEMATICS_VENDORS_HOST = "https://telematics.route4me.com/api/vendors.php";
+const char *CRoute4Me::OA_VENDORS_HOST = "https://oa.route4me.com/api/v1/vendors";
+const char *CRoute4Me::R5_VEHICLE_PROFILES_HOST = "https://wh.route4me.com/modules/api/v5.0/vehicle-profiles";
 const char *CRoute4Me::PREVIEW_SERVICE = "https://www.route4me.com/actions/upload/csv-xls-preview.php";
 const char *CRoute4Me::UPLOAD_SERVICE = "https://www.route4me.com/actions/upload/upload.php";
 const char *CRoute4Me::UPLOAD_GEOCODING = "https://www.route4me.com/actions/upload/csv-xls-geocode.php";
@@ -1087,6 +1090,24 @@ int CRoute4Me::get_activity_feed()
     return get_activity_feed(Json::Value(Json::objectValue));
 }
 
+int CRoute4Me::get_account_activities(int offset, int limit)
+{
+    if (offset < 0 || limit < 0) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "offset and limit must be non-negative";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["offset"] = offset;
+    query["limit"] = limit;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/activity/feed", query, body);
+    return m_err_code;
+}
+
 int CRoute4Me::get_activity_feed(const Json::Value& filters)
 {
     if (!validate(filters))
@@ -1387,6 +1408,103 @@ int CRoute4Me::reverse_geocoding(const char *addresses, const char *format)
     return m_err_code;
 }
 
+int CRoute4Me::get_telematics_vendors()
+{
+    return search_telematics_vendors(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_telematics_vendor(const char* vendor_id)
+{
+    if (!vendor_id || !*vendor_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: vendor_id";
+        return m_err_code;
+    }
+    Json::Value filters(Json::objectValue);
+    filters["vendor_id"] = vendor_id;
+    return search_telematics_vendors(filters);
+}
+
+int CRoute4Me::search_telematics_vendors(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    for (const char* field : {"s", "country", "size", "feature", "vendors"}) {
+        if (filters.isMember(field) && !filters[field].isString()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect string param: ") + field;
+            return m_err_code;
+        }
+    }
+    for (const char* field : {"page", "per_page"}) {
+        if (!filters.isMember(field))
+            continue;
+        const Json::Value& value = filters[field];
+        if (value.type() != Json::intValue && value.type() != Json::uintValue) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect integer param: ") + field;
+            return m_err_code;
+        }
+        if (!value.isUInt64()) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = std::string("expect non-negative param: ") + field;
+            return m_err_code;
+        }
+    }
+    if (filters.isMember("is_integrated")) {
+        const Json::Value& flag = filters["is_integrated"];
+        if (!flag.isBool() && flag.type() != Json::intValue && flag.type() != Json::uintValue) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect is_integrated as bool or integer 0/1";
+            return m_err_code;
+        }
+        if (!flag.isBool() && (!flag.isUInt64() || flag.asUInt64() > 1)) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect is_integrated as 0 or 1";
+            return m_err_code;
+        }
+    }
+
+    Json::Value props(filters);
+    props["api_key"] = m_key;
+    for (auto it = props.begin(); it != props.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        // Preserve wide integers and encode any exponent sign in real values.
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, TELEMATICS_VENDORS_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::compare_telematics_vendors(const char* vendor_ids)
+{
+    if (!vendor_ids || !*vendor_ids) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: vendors";
+        return m_err_code;
+    }
+    Json::Value filters(Json::objectValue);
+    filters["vendors"] = vendor_ids;
+    return search_telematics_vendors(filters);
+}
+
+int CRoute4Me::get_oa_vendors()
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, OA_VENDORS_HOST, props, body);
+    return m_err_code;
+}
+
 template <class T> void CRoute4Me::append_url(std::string& url, T arg) const
 {
     std::stringstream ss;
@@ -1535,6 +1653,99 @@ int CRoute4Me::get_vehicles(int offset, int limit)
     return m_err_code;
 }
 
+int CRoute4Me::create_vehicle_profile(const Json::Value& data)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    if (!data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect vehicle profile data as a JSON object";
+        return m_err_code;
+    }
+
+    Json::Value body(data);
+    request_json(REQ_POST, R5_VEHICLE_PROFILES_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::get_vehicle_profiles()
+{
+    return get_vehicle_profiles(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_vehicle_profiles(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+
+    Json::Value props(filters);
+    props["api_key"] = m_key;
+    for (auto it = props.begin(); it != props.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        // Preserve full-width integers and encode '+' in scientific notation
+        // through the shared serializer's string path, using only this copy.
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, R5_VEHICLE_PROFILES_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    if (!profile_id || !*profile_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: profile_id";
+        return m_err_code;
+    }
+    if (method == REQ_PATCH && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect vehicle profile data as a JSON object";
+        return m_err_code;
+    }
+
+    std::string encoded_id;
+    if (!encode_url_component(m_curl, profile_id, encoded_id)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode vehicle profile URL";
+        return m_err_code;
+    }
+    if (encoded_id == ".")
+        encoded_id = "%2E";
+    else if (encoded_id == "..")
+        encoded_id = "%2E%2E";
+    const std::string url = std::string(R5_VEHICLE_PROFILES_HOST) + "/" + encoded_id;
+    Json::Value body(data);
+    request_json(method, url.c_str(), props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::get_vehicle_profile(const char* profile_id)
+{
+    return request_vehicle_profile(REQ_GET, profile_id, Json::Value());
+}
+
+int CRoute4Me::delete_vehicle_profile(const char* profile_id)
+{
+    return request_vehicle_profile(REQ_DELETE, profile_id, Json::Value());
+}
+
+int CRoute4Me::update_vehicle_profile(const char* profile_id, const Json::Value& data)
+{
+    return request_vehicle_profile(REQ_PATCH, profile_id, data);
+}
+
 int CRoute4Me::preview_file(const char *id, const char *format)
 {
     Json::Value props(Json::objectValue);
@@ -1552,16 +1763,32 @@ int CRoute4Me::preview_file(const char *id, const char *format)
 
 int CRoute4Me::upload_file(const char *file_name, const char *format)
 {
+    if (!file_name || !*file_name || !format) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a file path and response format";
+        return m_err_code;
+    }
     Json::Value props(Json::objectValue);
     props["api_key"] = m_key;
     props["format"] = format;
 
-    if (!validate(props)) {
+    return post_form(UPLOAD_SERVICE, props, {{"strFilename", file_name, FormValue::file}});
+}
+
+int CRoute4Me::upload_geocoding_addresses(const Json::Value& rows)
+{
+    if (!rows.isArray()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect an array of address rows";
         return m_err_code;
     }
-    Json::Value body;
-    body["strFilename"] = file_name;
-    request(CRoute4Me::REQ_POST, CRoute4Me::UPLOAD_SERVICE, props, body);
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body(Json::objectValue);
+    body["rows"] = rows;
+    request_json(REQ_POST, "https://www.route4me.com/actions/upload/json-geocode.php", props, body);
     return m_err_code;
 }
 
@@ -1715,9 +1942,14 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
             break;
         curl_mimepart *part = curl_mime_addpart(form.get());
         result = part ? curl_mime_name(part, field.name) : CURLE_OUT_OF_MEMORY;
-        if (result == CURLE_OK)
-            result = field.value ? curl_mime_data(part, field.value, CURL_ZERO_TERMINATED)
-                                 : CURLE_BAD_FUNCTION_ARGUMENT;
+        if (result == CURLE_OK) {
+            if (!field.value)
+                result = CURLE_BAD_FUNCTION_ARGUMENT;
+            else if (field.kind == FormValue::file)
+                result = curl_mime_filedata(part, field.value);
+            else
+                result = curl_mime_data(part, field.value, CURL_ZERO_TERMINATED);
+        }
     }
     if (result != CURLE_OK) {
         m_err_msg = curl_easy_strerror(result);
@@ -1800,6 +2032,10 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             case REQ_DELETE:
             case REQ_PUT:
                 set(CURLOPT_CUSTOMREQUEST, verb == REQ_PUT ? "PUT" : "DELETE");
+                set(CURLOPT_POSTFIELDS, payload.c_str());
+                break;
+            case REQ_PATCH:
+                set(CURLOPT_CUSTOMREQUEST, "PATCH");
                 set(CURLOPT_POSTFIELDS, payload.c_str());
                 break;
             case REQ_POST:

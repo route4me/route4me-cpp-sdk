@@ -150,13 +150,32 @@ static bool checkLegacyEndpoint(CRoute4Me& sdk)
         capturedRequest.headers.empty();
 }
 
+static bool checkAccountActivities(CRoute4Me& sdk)
+{
+    const std::string endpoint = "https://wh.route4me.com/modules/api/v5.0/activity/feed?";
+    auto isPage = [&](const std::string& expected) {
+        return capturedRequest.method == "GET" && capturedRequest.payload.empty() &&
+               capturedRequest.url == endpoint + expected;
+    };
+    sdk.get_account_activities();
+    if (!isPage("api_key=test&limit=30&offset=0"))
+        return false;
+    capturedRequest = {};
+    if (sdk.get_account_activities(-1, 30) != CRoute4Me::ERR_PARAM ||
+        sdk.get_account_activities(0, -1) != CRoute4Me::ERR_PARAM || !capturedRequest.url.empty())
+        return false;
+    sdk.get_account_activities(40, 20);
+    return isPage("api_key=test&limit=20&offset=40");
+}
+
 int main()
 {
     CRoute4Me::init();
     bool passed;
     {
         CRoute4Me sdk("test");
-        passed = checkReads(sdk) && checkWrites(sdk) && checkValidation(sdk) && checkLegacyEndpoint(sdk);
+        passed = checkReads(sdk) && checkWrites(sdk) && checkValidation(sdk) &&
+                 checkAccountActivities(sdk) && checkLegacyEndpoint(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)

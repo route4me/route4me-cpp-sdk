@@ -107,7 +107,8 @@ public:
         REQ_GET,
         REQ_DELETE,
         REQ_PUT,
-        REQ_POST
+        REQ_POST,
+        REQ_PATCH
     };
     struct key2tp
     {
@@ -528,6 +529,9 @@ public:
     /** \brief Get the v4 activity feed without filters. */
     int get_activity_feed();
 
+    /** Retrieve one page of account activities from the v5 activity feed. */
+    int get_account_activities(int offset = 0, int limit = 30);
+
     /** \brief Get the v4 activity feed with query filters.
     * \param filters An object, left unchanged. String filters: route_id,
     * activity_type, device_id, team (e.g. "true"), activity_message. Integer
@@ -631,6 +635,31 @@ public:
     int get_device_location(const char* route_id, int start_date, int end_date,
                             const char* period, bool last_position = false, const char* format = "json");
 
+    /** \brief List the telematics vendor catalog. */
+    int get_telematics_vendors();
+
+    /** \brief Retrieve a telematics catalog vendor by its nonempty identifier. */
+    int get_telematics_vendor(const char* vendor_id);
+
+    /** \brief Search the telematics vendor catalog with query filters.
+    * \param filters A JSON object, left unchanged. String filters include s
+    * (search text), country, size and feature. is_integrated accepts bool or
+    * integer 0/1; page and per_page accept nonnegative integers. Other non-null
+    * scalar query fields are forwarded; empty strings are omitted.
+    * The constructor's API key is always used.
+    * \return 0 on success, otherwise a validation or request error.
+    */
+    int search_telematics_vendors(const Json::Value& filters);
+
+    /** \brief Retrieve catalog vendors for comparison, including their features.
+    * \param vendor_ids Nonempty comma-delimited vendor identifiers.
+    * The unmodified server JSON is available through get_json_resp().
+    */
+    int compare_telematics_vendors(const char* vendor_ids);
+
+    /** \brief List vendors through the separate Route4Me OA endpoint. */
+    int get_oa_vendors();
+
     /**
      * \brief Batch geocoding
      * \param addresses
@@ -706,6 +735,40 @@ public:
     */
     int get_vehicles(int offset, int limit);
 
+    /** \brief Create a v5 vehicle profile.
+    * \param data Profile fields as a JSON object, sent without changing the caller's data.
+    * \return 0 on success; ERR_PARAM_TP for a non-object, or a request error.
+    */
+    int create_vehicle_profile(const Json::Value& data);
+
+    /** \brief List v5 vehicle profiles using the server's default pagination. */
+    int get_vehicle_profiles();
+
+    /** \brief List v5 vehicle profiles with query options.
+    * \param filters A JSON object of non-null scalar query fields, left unchanged.
+    * Options such as with_pagination, page and per_page are forwarded as supplied;
+    * names are not aliased and no pagination defaults are inserted.
+    * Empty string values are omitted by the shared query encoder.
+    * The constructor's API key is used even when filters contains api_key.
+    * \return 0 on success; ERR_SYNTAX for a non-object, ERR_PARAM_TP for arrays,
+    * objects or null option values, or a request error.
+    */
+    int get_vehicle_profiles(const Json::Value& filters);
+
+    /** \brief Get a v5 vehicle profile by a nonempty identifier, encoded as one URL path component. */
+    int get_vehicle_profile(const char* profile_id);
+
+    /** \brief Delete a v5 vehicle profile by a nonempty identifier, encoded as one URL path component. */
+    int delete_vehicle_profile(const char* profile_id);
+
+    /** \brief Update a v5 vehicle profile using PATCH.
+    * \param profile_id Nonempty profile identifier, encoded as one URL path component.
+    * \param data A JSON object of fields to update, left unchanged.
+    * \return 0 on success; ERR_PARAM for a missing identifier, ERR_PARAM_TP for a
+    * non-object body, or a request error.
+    */
+    int update_vehicle_profile(const char* profile_id, const Json::Value& data);
+
     /** \brief Preview file
      * \param - id
      * \param - format - "json" by default
@@ -720,6 +783,9 @@ public:
     int upload_file(const char* file_name, const char* format = "json");
 
     int upload_geocoding(const char* id);
+
+    /** Upload an array of address rows for batch geocoding in temporary storage. */
+    int upload_geocoding_addresses(const Json::Value& rows);
 
     // TODO section:
     /**
@@ -741,8 +807,10 @@ protected:
 private:
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
+    int request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int get_automatic_territories_job(const char* operation, const char* job_id);
-    struct FormField { const char *name; const char *value; };
+    enum class FormValue { text, file };
+    struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
@@ -759,7 +827,8 @@ public:
     *SCHEDULE_CALENDAR_SERVICE, *R5_SCHEDULES_HOST, *R5_ROUTE_SCHEDULES_HOST,
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
     *MERGE_SERVICE, *SHARE_SERVICE, *ADDRESS_VISITED_SERVICE, *GEOCODER, *STREET_SERVICE, *USER_LICENSE_SERVICE,
-    *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE,
+    *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE, *R5_VEHICLE_PROFILES_HOST,
+    *TELEMATICS_VENDORS_HOST, *OA_VENDORS_HOST,
     *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING;
     static const char *Driving, *Walking, *Trucking; // TravelMode
     static const char *MI, *KM; // DistanceUnit
