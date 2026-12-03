@@ -256,6 +256,33 @@ ActivityFeed log ROUTE_ID user_message "A custom activity message"
 The `log` mode creates an activity. Offline CI tests capture requests without
 calling Route4Me or reading an API key.
 
+## Route schedules
+
+`get_schedule_calendar()` reads the schedule calendar. The filtered overload
+accepts date strings (`date_from_string`, `date_to_string`), integer `member_id`
+and `timezone_offset_minutes`, and boolean `orders`, `ab` and `routes_count`.
+The timezone offset is sent exactly as supplied. Filters and update bodies are
+left unchanged, and the constructor supplies the API key.
+
+The recurring schedule methods use
+`https://wh.route4me.com/modules/api/v5.0/recurring-routes`:
+
+| Method | Request |
+| --- | --- |
+| `update_schedule(id, data)` | `PUT /schedules/{id}` with an object body |
+| `get_route_schedules()` | `GET /route-schedules` |
+| `update_route_schedule(route_id, data)` | `PUT /route-schedules/{route_id}` with an object body |
+| `delete_route_schedule(route_id)` | `DELETE /route-schedules/{route_id}` |
+| `delete_route_schedule_items(route_id)` | `DELETE /route-schedules/{route_id}/items` |
+
+The `RouteSchedules` example is built but not run by CI. Without arguments it
+prints usage. Set `ROUTE4ME_API_KEY` before selecting `calendar`, `list`,
+`update-schedule`, `update-route`, `delete-route` or `delete-items`. Calendar
+filters and update bodies can be read from JSON files; for a routes-count
+calendar, use `{"routes_count":true}`. Update and delete modes change stored data.
+The SDK does not expose a bulk schedule deletion operation or a documented
+route-specific calendar filter.
+
 ## Vehicle profiles
 
 The v5 vehicle-profile methods use
@@ -372,6 +399,10 @@ For example, a search file can contain:
 ```
 
 ### More examples
+
+To authenticate a member, set `ROUTE4ME_API_KEY`, `ROUTE4ME_MEMBER_EMAIL`
+and `ROUTE4ME_MEMBER_PASSWORD` in the environment, then run
+`./build/test/Login authenticate`. The example prints the SDK request status.
 
 Set `ROUTE4ME_API_KEY` and run `./build/test/GetOrderById ORDER_ID` to
 retrieve one order. To update it, put the numeric `order_id` and the order

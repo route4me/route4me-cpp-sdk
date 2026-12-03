@@ -553,6 +553,39 @@ public:
     int log_activity(const char* route_id, const char* activity_type,
                      const char* activity_message);
 
+    /** \brief Get schedule calendar data, optionally filtered.
+    * String filters: date_from_string and date_to_string (YYYY-MM-DD).
+    * Integer filters: member_id and timezone_offset_minutes (sent as supplied).
+    * Boolean filters: orders, ab and routes_count.
+    * Additional non-null scalar filters are passed through; input is unchanged.
+    */
+    int get_schedule_calendar();
+    int get_schedule_calendar(const Json::Value& filters);
+
+    /** \brief Update a recurring schedule using an object body.
+    * \param schedule_uid Nonempty schedule identifier, encoded as one path segment.
+    * \param data Schedule fields, left unchanged. For example name, timezone,
+    * schedule (a JSON string), and schedule_blacklist (an array of date strings).
+    */
+    int update_schedule(const char* schedule_uid, const Json::Value& data);
+
+    /** \brief List recurring route schedules without pagination. */
+    int get_route_schedules();
+
+    /** \brief Update a route's recurring schedule using an object body.
+    * \param route_id Nonempty route identifier, encoded as one path segment.
+    * \param data Fields such as schedule_uid, member_id and vehicle_id; unchanged.
+    */
+    int update_route_schedule(const char* route_id, const Json::Value& data);
+
+    /** \brief Delete the recurring schedule associated with a nonempty route ID. */
+    int delete_route_schedule(const char* route_id);
+
+    /** \brief Delete the items of a route's recurring schedule.
+    * \param route_id Nonempty route identifier, encoded as one path segment.
+    */
+    int delete_route_schedule_items(const char* route_id);
+
     /** \brief get all users
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
@@ -812,6 +845,8 @@ protected:
 private:
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
                                      const Json::Value& data, bool single_connection);
+    int request_schedule_item(ReqType method, const char* endpoint, const char* id,
+                              const Json::Value& data, const char* suffix = "");
     int request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
@@ -829,6 +864,7 @@ public:
     static const char *R4_API_HOST, *R4_SHOW_ROUTE_HOST, *R4_DUPLICATE_ROUTE_HOST, *R4_ROUTE_HOST, *R4_SET_GPS_HOST,
     *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ACTIVITIES, *R4_ACTIVITY_FEED, *R4_USERS,
     *R4_TERRITORY_HOST, *R5_TERRITORIES_HOST, *R5_AUTOMATIC_TERRITORIES_HOST,
+    *SCHEDULE_CALENDAR_SERVICE, *R5_SCHEDULES_HOST, *R5_ROUTE_SCHEDULES_HOST,
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
     *MERGE_SERVICE, *SHARE_SERVICE, *ADDRESS_VISITED_SERVICE, *GEOCODER, *STREET_SERVICE, *USER_LICENSE_SERVICE,
     *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE, *R5_VEHICLE_PROFILES_HOST,
