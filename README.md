@@ -319,6 +319,69 @@ Create, update and delete change account data. The example is built with the
 other examples; it is not registered as a test. Offline tests capture requests
 without contacting Route4Me or reading credentials.
 
+## Address book groups
+
+`get_address_book_groups()` lists groups with a GET request to
+`https://wh.route4me.com/modules/api/v5.0/address-book/groups`. It uses the
+constructor's API key, sends no body or pagination defaults, and exposes the
+server JSON through `get_json_resp()`.
+
+Set `ROUTE4ME_API_KEY` and run `./build/test/GetAddressBookGroups --list` to make
+one request. Running the example without arguments prints usage. CI builds the
+example and runs request tests with synthetic credentials, without contacting
+the service. The existing v4 contact methods keep their current behavior.
+
+## Telematics gateway
+
+`register_telematics_member(member_id)` calls the v4 gateway registration endpoint
+using the constructor's API key. The returned gateway API token is used by
+`get_telematics_connections(api_token)`,
+`get_telematics_connection(api_token, connection_token)`,
+`create_telematics_connection(api_token, data)`,
+`update_telematics_connection(api_token, connection_token, data)` and
+`delete_telematics_connection(api_token, connection_token)`.
+These calls use `https://api.route4me.com/api.v4/telematics/connections.php` with
+the supplied tokens in the query; they do not add the constructor's API key.
+Tokens must be nonempty and are URL encoded. Create and update send JSON objects
+unchanged, including any vendor credential fields and `validate_remote_credentials`
+option. API responses are available through `get_json_resp()`.
+
+`get_telematics_gateway_connections(api_token)` lists connections at the separate
+production gateway, `https://production-api-telematics.route4me.com/api/connections`,
+using the same token query authentication. Choose `gateway-list` in the example
+to call this endpoint instead of the v4 connection list.
+
+`get_telematics_vendors_info(api_token)` calls the token-authenticated
+`/api.v4/telematics/vendors.php` endpoint for gateway vendor connection information.
+This differs from the public vendor catalog at `telematics.route4me.com`.
+
+`sync_pending_telematics_data(data)` posts an unchanged JSON object to
+`https://wh.route4me.com/modules/api/v5.0/vehicles/sync/pending`, using the
+constructor's API key. Supply `vehicle_alias`, `r4m_telematics_gateway_connection_id`
+and `r4m_telematics_gateway_vehicle_id` with any additional vehicle fields.
+
+The `Telematics` example prints usage with no arguments. To run one operation,
+set `ROUTE4ME_API_KEY` for `register` or `sync`, or
+`ROUTE4ME_TELEMATICS_API_TOKEN` for the other modes. The `get`, `update` and
+`delete` modes also require `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`.
+
+```text
+Telematics register MEMBER_ID
+Telematics list
+Telematics gateway-list
+Telematics get
+Telematics create CREDENTIALS_JSON_FILE
+Telematics update CREDENTIALS_JSON_FILE
+Telematics delete
+Telematics vendors-info
+Telematics sync VEHICLE_JSON_FILE
+```
+
+Registration, creation, updates, deletion and synchronization change account data.
+The example reports only completion or an error code, since gateway responses can
+contain credentials. It is built but not run by CI; offline request tests use
+synthetic tokens and never contact Route4Me or a telematics provider.
+
 ## Vendor catalogs
 
 The vendor catalog methods use `https://telematics.route4me.com/api/vendors.php`:
@@ -350,6 +413,45 @@ For example, a search file can contain:
 ```json
 {"s":"Fleet","country":"GB","size":"global","feature":"vehicle_tracking","is_integrated":1,"page":1,"per_page":15}
 ```
+
+## Address book v4 operations
+
+`search_address_book_contacts(filters)` accepts a JSON object with optional
+`query`, `fields` (comma-separated) and `display` strings, plus nonnegative
+integer `offset` and `limit`. Use `display` values `routed` or `unrouted` to
+select those contacts. Omit `query` to list a page of contacts. No pagination
+defaults are added. Other non-null scalar options are forwarded, empty strings
+are omitted, and the constructor supplies the API key. The filter object is
+left unchanged.
+
+`remove_address_book_contacts_by_ids(ids)` sends a DELETE request with the JSON
+body `{"address_ids":[...]}`. Supply a nonempty array of integer or nonempty string
+IDs; their types and values are preserved. Both new methods use
+`https://www.route4me.com/api.v4/address_book.php`.
+
+The existing lookup, update and single-ID deletion methods retain their query
+parameters and behavior. `get_address_book_contacts_by_text(text)` and the
+no-argument `get_address_book_contacts()` still use `limit=10` and `offset=0`.
+
+Set `ROUTE4ME_API_KEY` and select one operation in the `AddressBookOperations`
+example. Running it without arguments prints usage:
+
+```text
+AddressBookOperations get CONTACT_ID
+AddressBookOperations update CONTACT_ID CONTACT_JSON_FILE
+AddressBookOperations delete CONTACT_ID
+AddressBookOperations delete-many IDS_JSON_FILE
+AddressBookOperations search FILTERS_JSON_FILE
+```
+
+An update file can contain `{"address_alias":"Receiving desk"}`. A deletion
+file contains only the ID array, for example `[12345,"67890"]`. A search file
+can contain
+`{"query":"Depot","fields":"address_id,address_alias","offset":20,"limit":10,"display":"unrouted"}`.
+To list a page, use `{"offset":20,"limit":10}`.
+Update and delete actions change stored contacts. The example is built by CI;
+only request-capture tests run, without provider calls or credentials. These
+operations demonstrate v4 behavior and do not add v5 address-book methods.
 
 ### More examples
 

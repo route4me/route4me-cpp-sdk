@@ -58,6 +58,7 @@ const char *CRoute4Me::R4_ADDRESS_HOST = "https://www.route4me.com/api.v4/addres
 const char *CRoute4Me::R4_DUPLICATE_ROUTE_HOST = "https://www.route4me.com/actions/duplicate_route.php";
 const char *CRoute4Me::R4_ADD_ROUTE_NOTES = "https://www.route4me.com/actions/addRouteNotes.php";
 const char *CRoute4Me::R4_ADDRESS_BOOK = "https://www.route4me.com/api.v4/address_book.php";
+const char *CRoute4Me::R5_ADDRESS_BOOK_GROUPS = "https://wh.route4me.com/modules/api/v5.0/address-book/groups";
 const char *CRoute4Me::R4_AVOIDANCE_HOST = "https://www.route4me.com/api.v4/avoidance.php";
 const char *CRoute4Me::R4_ORDER_HOST = "https://www.route4me.com/api.v4/order.php";
 const char *CRoute4Me::R4_ACTIVITIES = "https://www.route4me.com/api/get_activities.php";
@@ -90,6 +91,11 @@ const char *CRoute4Me::R5_VEHICLE_PROFILES_HOST = "https://wh.route4me.com/modul
 const char *CRoute4Me::PREVIEW_SERVICE = "https://www.route4me.com/actions/upload/csv-xls-preview.php";
 const char *CRoute4Me::UPLOAD_SERVICE = "https://www.route4me.com/actions/upload/upload.php";
 const char *CRoute4Me::UPLOAD_GEOCODING = "https://www.route4me.com/actions/upload/csv-xls-geocode.php";
+const char *CRoute4Me::TELEMATICS_REGISTER_HOST = "https://api.route4me.com/api.v4/telematics/register.php";
+const char *CRoute4Me::TELEMATICS_CONNECTIONS_HOST = "https://api.route4me.com/api.v4/telematics/connections.php";
+const char *CRoute4Me::TELEMATICS_VENDORS_INFO_HOST = "https://api.route4me.com/api.v4/telematics/vendors.php";
+const char *CRoute4Me::R5_TELEMATICS_SYNC_HOST = "https://wh.route4me.com/modules/api/v5.0/vehicles/sync/pending";
+const char *CRoute4Me::TELEMATICS_GATEWAY_CONNECTIONS_HOST = "https://production-api-telematics.route4me.com/api/connections";
 
 const char *CRoute4Me::Driving = "Driving";
 const char *CRoute4Me::Walking = "Walking";
@@ -444,6 +450,42 @@ int CRoute4Me::get_address_book_contacts_by_text(const char* searchText)
     return m_err_code;
 }
 
+int CRoute4Me::search_address_book_contacts(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    for (const char* field : {"query", "fields", "display"}) {
+        if (filters.isMember(field) && !filters[field].isString()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect string param: ") + field;
+            return m_err_code;
+        }
+    }
+    for (const char* field : {"offset", "limit"}) {
+        if (filters.isMember(field) &&
+            !((filters[field].type() == Json::intValue && filters[field].asInt64() >= 0) ||
+              filters[field].type() == Json::uintValue)) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect nonnegative integer param: ") + field;
+            return m_err_code;
+        }
+    }
+    Json::Value query(filters);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isObject() || it->isArray()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, R4_ADDRESS_BOOK, query, body);
+    return m_err_code;
+}
+
 int CRoute4Me::get_address_book_contacts(const char * address_id)
 {
     Json::Value props(Json::objectValue);
@@ -471,6 +513,17 @@ int CRoute4Me::get_address_book_contacts()
     return m_err_code;
 }
 
+int CRoute4Me::get_address_book_groups()
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, R5_ADDRESS_BOOK_GROUPS, props, body);
+    return m_err_code;
+}
+
 int CRoute4Me::update_address_book_contacts(const char* address_id, Json::Value &body)
 {
     Json::Value props(Json::objectValue);
@@ -492,6 +545,36 @@ int CRoute4Me::remove_address_book_contacts(const char * address_id)
         return m_err_code;
     Json::Value null;
     request(CRoute4Me::REQ_DELETE, CRoute4Me::R4_ADDRESS_BOOK, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::remove_address_book_contacts_by_ids(const Json::Value& address_ids)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if (!address_ids.isArray()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect an array of address identifiers";
+        return m_err_code;
+    }
+    if (address_ids.empty()) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect at least one address identifier";
+        return m_err_code;
+    }
+    for (const auto& id : address_ids) {
+        if (!(id.type() == Json::intValue || id.type() == Json::uintValue ||
+              (id.isString() && !id.asString().empty()))) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect integer or nonempty string address identifiers";
+            return m_err_code;
+        }
+    }
+    Json::Value body(Json::objectValue);
+    body["address_ids"] = address_ids;
+    request_json(REQ_DELETE, R4_ADDRESS_BOOK, query, body);
     return m_err_code;
 }
 
@@ -1680,6 +1763,117 @@ int CRoute4Me::get_vehicles(int offset, int limit)
     }
     Json::Value null;
     request(CRoute4Me::REQ_GET, CRoute4Me::VEHICLES_SERVICE, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::register_telematics_member(Json::Int64 member_id)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    props["member_id"] = Json::Value(member_id).asString();
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, TELEMATICS_REGISTER_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::request_telematics_connection(ReqType method, const char* api_token,
+                                            const char* connection_token, const Json::Value& data,
+                                            bool single_connection)
+{
+    Json::Value props(Json::objectValue);
+    if (!validate(props))
+        return m_err_code;
+    if (!api_token || !*api_token || (single_connection && (!connection_token || !*connection_token))) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty telematics token parameters";
+        return m_err_code;
+    }
+    if ((method == REQ_POST || method == REQ_PUT) && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect telematics connection data as a JSON object";
+        return m_err_code;
+    }
+    props["api_token"] = api_token;
+    if (single_connection)
+        props["connection_token"] = connection_token;
+    Json::Value body(data);
+    request_json(method, TELEMATICS_CONNECTIONS_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::get_telematics_connections(const char* api_token)
+{
+    return request_telematics_connection(REQ_GET, api_token, nullptr, Json::Value(), false);
+}
+
+int CRoute4Me::get_telematics_gateway_connections(const char* api_token)
+{
+    Json::Value props(Json::objectValue);
+    if (!validate(props))
+        return m_err_code;
+    if (!api_token || !*api_token) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty telematics API token";
+        return m_err_code;
+    }
+    props["api_token"] = api_token;
+    Json::Value body;
+    request_json(REQ_GET, TELEMATICS_GATEWAY_CONNECTIONS_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::get_telematics_connection(const char* api_token, const char* connection_token)
+{
+    return request_telematics_connection(REQ_GET, api_token, connection_token, Json::Value(), true);
+}
+
+int CRoute4Me::create_telematics_connection(const char* api_token, const Json::Value& data)
+{
+    return request_telematics_connection(REQ_POST, api_token, nullptr, data, false);
+}
+
+int CRoute4Me::update_telematics_connection(const char* api_token, const char* connection_token,
+                                          const Json::Value& data)
+{
+    return request_telematics_connection(REQ_PUT, api_token, connection_token, data, true);
+}
+
+int CRoute4Me::delete_telematics_connection(const char* api_token, const char* connection_token)
+{
+    return request_telematics_connection(REQ_DELETE, api_token, connection_token, Json::Value(), true);
+}
+
+int CRoute4Me::get_telematics_vendors_info(const char* api_token)
+{
+    Json::Value props(Json::objectValue);
+    if (!validate(props))
+        return m_err_code;
+    if (!api_token || !*api_token) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty telematics API token";
+        return m_err_code;
+    }
+    props["api_token"] = api_token;
+    Json::Value body;
+    request_json(REQ_GET, TELEMATICS_VENDORS_INFO_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::sync_pending_telematics_data(const Json::Value& data)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    if (!data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect telematics sync data as a JSON object";
+        return m_err_code;
+    }
+    Json::Value body(data);
+    request_json(REQ_POST, R5_TELEMATICS_SYNC_HOST, props, body);
     return m_err_code;
 }
 

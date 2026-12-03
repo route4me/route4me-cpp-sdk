@@ -318,6 +318,14 @@ public:
     */
     int get_address_book_contacts_by_text(const char*);
 
+    /** \brief Search or list v4 address book contacts with explicit query options.
+    * Optional string fields: query, fields (comma-separated), and display.
+    * Optional nonnegative integer fields: offset and limit; no defaults are added.
+    * Other non-null scalar options are forwarded. Input is unchanged, and the
+    * constructor supplies the API key. Empty string options are omitted.
+    */
+    int search_address_book_contacts(const Json::Value& filters);
+
     /** \brief get all contacts from address book
     * \param props - contact data as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -328,6 +336,12 @@ public:
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int get_address_book_contacts();
+
+    /** \brief List address book groups through the v5 API.
+    * Uses the constructor's API key and leaves the server JSON in get_json_resp().
+    * \return \c 0 if the response was successfully received, \c error code otherwise.
+    */
+    int get_address_book_groups();
 
     /** \brief update contacts in address book
     * \param text - search pattern
@@ -341,6 +355,12 @@ public:
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int remove_address_book_contacts(const char* text);
+
+    /** \brief Remove v4 address book contacts using a JSON address_ids body.
+    * \param address_ids Nonempty array of integer or nonempty string identifiers.
+    * Identifier values and the caller's array are left unchanged.
+    */
+    int remove_address_book_contacts_by_ids(const Json::Value& address_ids);
 
     /** \brief add avoidance zone
     * \param territory_id
@@ -777,6 +797,44 @@ public:
     */
     int update_vehicle_profile(const char* profile_id, const Json::Value& data);
 
+    /** \brief Register a member with the v4 telematics gateway using the constructor's API key. */
+    int register_telematics_member(Json::Int64 member_id);
+
+    /** \brief List v4 connections using a nonempty gateway API token. */
+    int get_telematics_connections(const char* api_token);
+
+    /** \brief List connections at production-api-telematics.route4me.com/api/connections.
+    * Uses a nonempty gateway API token; this is separate from the v4 connection endpoint.
+    */
+    int get_telematics_gateway_connections(const char* api_token);
+
+    /** \brief Get a v4 connection using nonempty gateway API and connection tokens. */
+    int get_telematics_connection(const char* api_token, const char* connection_token);
+
+    /** \brief Create a v4 connection with an unchanged JSON object of vendor credentials.
+    * The nonempty api_token is sent in the query; the constructor's API key is not used.
+    */
+    int create_telematics_connection(const char* api_token, const Json::Value& data);
+
+    /** \brief Update a v4 connection with an unchanged JSON object of vendor credentials. */
+    int update_telematics_connection(const char* api_token, const char* connection_token,
+                                    const Json::Value& data);
+
+    /** \brief Delete a v4 connection using nonempty gateway API and connection tokens. */
+    int delete_telematics_connection(const char* api_token, const char* connection_token);
+
+    /** \brief Get gateway vendor connection information using a nonempty API token.
+    * This is separate from the public vendor catalog and uses /api.v4/telematics/vendors.php.
+    */
+    int get_telematics_vendors_info(const char* api_token);
+
+    /** \brief Synchronize pending vehicle telematics data using the constructor's API key.
+    * Sends the supplied JSON object unchanged to /modules/api/v5.0/vehicles/sync/pending.
+    * Supply vehicle_alias, r4m_telematics_gateway_connection_id and
+    * r4m_telematics_gateway_vehicle_id along with any other vehicle fields.
+    */
+    int sync_pending_telematics_data(const Json::Value& data);
+
     /** \brief Preview file
      * \param - id
      * \param - format - "json" by default
@@ -813,6 +871,8 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
+                                     const Json::Value& data, bool single_connection);
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
     int request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data);
@@ -830,14 +890,16 @@ public:
             duplicate_route_req[], delete_route_req[], add_address_req[], add_address_notes_req[],\
             get_address_book_contact_req[];
     static const char *R4_API_HOST, *R4_SHOW_ROUTE_HOST, *R4_DUPLICATE_ROUTE_HOST, *R4_ROUTE_HOST, *R4_SET_GPS_HOST,
-    *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ACTIVITIES, *R4_ACTIVITY_FEED, *R4_USERS,
+    *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R5_ADDRESS_BOOK_GROUPS, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ACTIVITIES, *R4_ACTIVITY_FEED, *R4_USERS,
     *R4_TERRITORY_HOST, *R5_TERRITORIES_HOST, *R5_AUTOMATIC_TERRITORIES_HOST,
     *SCHEDULE_CALENDAR_SERVICE, *R5_SCHEDULES_HOST, *R5_ROUTE_SCHEDULES_HOST,
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
     *MERGE_SERVICE, *SHARE_SERVICE, *ADDRESS_VISITED_SERVICE, *GEOCODER, *STREET_SERVICE, *USER_LICENSE_SERVICE,
     *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE, *R5_VEHICLE_PROFILES_HOST,
     *TELEMATICS_VENDORS_HOST, *OA_VENDORS_HOST,
-    *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING;
+    *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING,
+    *TELEMATICS_REGISTER_HOST, *TELEMATICS_CONNECTIONS_HOST, *TELEMATICS_VENDORS_INFO_HOST,
+    *R5_TELEMATICS_SYNC_HOST, *TELEMATICS_GATEWAY_CONNECTIONS_HOST;
     static const char *Driving, *Walking, *Trucking; // TravelMode
     static const char *MI, *KM; // DistanceUnit
     static const char *Highways, *Tolls, *MinimizeHighways, *MinimizeTolls, *None; // Avoid
