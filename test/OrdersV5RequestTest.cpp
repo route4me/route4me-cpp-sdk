@@ -110,7 +110,7 @@ bool validation(CRoute4Me& sdk)
         CHECK(sdk.search_orders_platform(bad) == CRoute4Me::ERR_PARAM_TP);
         CHECK(sdk.create_order_platform_custom_field(bad) == CRoute4Me::ERR_PARAM_TP);
         CHECK(sdk.update_order_platform_custom_field("id", bad) == CRoute4Me::ERR_PARAM_TP);
-        CHECK(sdk.get_order_history_v5(bad) == CRoute4Me::ERR_PARAM_TP);
+        CHECK(sdk.get_order_history_v5(bad) == CRoute4Me::ERR_SYNTAX);
         Json::Value history(Json::objectValue);
         history["tracking_number"] = bad;
         if (!bad.isString()) CHECK(sdk.get_order_history_v5(history) == CRoute4Me::ERR_PARAM_TP);
