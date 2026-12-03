@@ -575,6 +575,46 @@ Existing v4 lookup, search, update and deletion methods are unchanged. CI
 builds the example, checks its no-argument usage path and runs offline
 request/response fixtures without provider calls.
 
+## Order custom field definitions (v4)
+
+`get_order_custom_user_fields()`, `create_order_custom_user_field(data)`,
+`update_order_custom_user_field(data)` and `delete_order_custom_user_field(id)`
+use `https://api.route4me.com/api.v4/order_custom_user_fields.php` with the
+constructor's API key in the query. They send GET, POST, PUT and DELETE,
+respectively. The list request has no body or pagination defaults. Create and
+update accept JSON objects and preserve their contents, including nested type
+information, arrays, nulls and extension fields. Update data should include
+`order_custom_field_id`. Delete accepts a positive signed 64-bit ID and sends
+`{"order_custom_field_id":id}` as its JSON body.
+
+Responses are available through `get_json_resp()` and `get_raw_resp()`. These
+methods report HTTP failures and malformed JSON through the SDK's error codes.
+They manage field definitions; they do not change the existing order methods
+or implement the separate v5 custom-field routes.
+
+Build the examples, set `ROUTE4ME_API_KEY` in the environment, and select one
+action. Create, update and delete change the account's field definitions.
+
+```text
+./build/test/OrderCustomFields list
+./build/test/OrderCustomFields create field.json
+./build/test/OrderCustomFields update changes.json
+./build/test/OrderCustomFields delete 12345
+```
+
+For example, `field.json` can contain:
+
+```json
+{"order_custom_field_name":"delivery_option","order_custom_field_label":"Delivery option","order_custom_field_type":"dropdown","order_custom_field_type_info":{"short_label":"Option","allowed_values":["standard","priority"]}}
+```
+
+To change a label, `changes.json` can contain
+`{"order_custom_field_id":12345,"order_custom_field_label":"Service option"}`.
+The example validates JSON input before making a request and executes exactly
+one selected action. With no arguments it only prints usage. Hosted CI builds
+the example and runs deterministic request regressions with synthetic responses
+and credentials; it does not contact the service.
+
 ## Address barcodes
 
 `get_address_barcodes(filters)` and `save_address_barcodes(data)` use
