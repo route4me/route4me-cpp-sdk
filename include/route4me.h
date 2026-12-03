@@ -675,8 +675,9 @@ protected:
 private:
     struct FormField { const char *name; const char *value; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
+    bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
-                         curl_mime *form, curl_httppost *legacy_form);
+                         curl_mime *form, curl_httppost *legacy_form, bool json_headers = false);
 
 public:
     static key2tp get_route_q_req[], set_gps_req[], get_route_address_req[],\

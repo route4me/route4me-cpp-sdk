@@ -17,7 +17,7 @@ if(BUILD_TESTING)
             add_executable(RequestLifetimeTest RequestLifetimeTest.cpp)
             target_link_libraries(RequestLifetimeTest PRIVATE route4me)
             target_link_options(RequestLifetimeTest PRIVATE "${curl_wrap_flags}"
-                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_mime_free")
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_mime_free,--wrap=curl_slist_free_all")
             add_test(NAME RequestLifetimeTest COMMAND RequestLifetimeTest)
         endif()
     endif()

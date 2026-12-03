@@ -9,7 +9,9 @@ static bool matches(const char* method, const std::set<std::string>& expected,
                     const Json::Value& expectedBody = Json::Value())
 {
     const std::string prefix = "https://www.route4me.com/api.v4/activity_feed.php?";
-    if (capturedRequest.method != method || !capturedRequest.url.starts_with(prefix))
+    const std::vector<std::string> headers = {"Content-Type: application/json", "Accept: application/json"};
+    if (capturedRequest.method != method || !capturedRequest.url.starts_with(prefix) ||
+        capturedRequest.headers != headers)
         return false;
     std::set<std::string> fields;
     std::istringstream query(capturedRequest.url.substr(prefix.size()));
@@ -140,10 +142,12 @@ static bool checkLegacyEndpoint(CRoute4Me& sdk)
 {
     const std::string prefix = "https://www.route4me.com/api/get_activities.php?";
     sdk.get_activities_by_type("user_message");
-    if (capturedRequest.method != "GET" || !capturedRequest.url.starts_with(prefix))
+    if (capturedRequest.method != "GET" || !capturedRequest.url.starts_with(prefix) ||
+        !capturedRequest.headers.empty())
         return false;
     sdk.log_custom_activity("route-123", "user_message", "message");
-    return capturedRequest.method == "POST" && capturedRequest.url.starts_with(prefix);
+    return capturedRequest.method == "POST" && capturedRequest.url.starts_with(prefix) &&
+        capturedRequest.headers.empty();
 }
 
 int main()

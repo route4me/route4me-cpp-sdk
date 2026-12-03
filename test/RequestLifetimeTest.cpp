@@ -10,6 +10,7 @@ struct Transfer {
     std::string method = "GET";
     std::string url;
     std::string body;
+    std::vector<std::string> headers;
     bool multipart = false;
 };
 
@@ -26,6 +27,10 @@ curl_mime *active_form = nullptr;
 curl_mime *attached_form = nullptr;
 int released_forms = 0;
 bool freed_attached_form = false;
+curl_slist *attached_headers = nullptr;
+int released_headers = 0;
+bool freed_attached_headers = false;
+CURLcode header_option_result = CURLE_OK;
 
 class TestClient : public CRoute4Me {
 public:
@@ -79,6 +84,31 @@ bool test_form_lifetime()
     return true;
 }
 
+bool test_header_lifetime()
+{
+    TestClient sdk;
+    const std::vector<std::string> expected = {"Content-Type: application/json", "Accept: application/json"};
+    // Cover successful transfer, transfer failure, and failure while attaching headers.
+    for (int failure = 0; failure < 3; ++failure) {
+        const auto before = sent.size();
+        const int released_before = released_headers;
+        transfer_result = failure == 1 ? CURLE_COULDNT_CONNECT : CURLE_OK;
+        header_option_result = failure == 2 ? CURLE_BAD_FUNCTION_ARGUMENT : CURLE_OK;
+        const int result = sdk.log_activity("route-1", "user_message", "test message");
+        transfer_result = CURLE_OK;
+        header_option_result = CURLE_OK;
+        if (result != (failure ? CRoute4Me::ERR_CURL_RESP : 0) ||
+            sent.size() != before + (failure == 2 ? 0 : 1) ||
+            released_headers != released_before + 1 || attached_headers || freed_attached_headers)
+            return false;
+        if (failure != 2 && sent.back().headers != expected)
+            return false;
+        if (sdk.get_activities_by_type("user_message") != 0 || !sent.back().headers.empty())
+            return false;
+    }
+    return true;
+}
+
 bool test_put(long status, const char *target, const char *expected_method)
 {
     sent.clear();
@@ -110,6 +140,7 @@ extern "C" void __wrap_curl_easy_reset(CURL *handle)
     response = nullptr;
     response_callback = nullptr;
     attached_form = nullptr;
+    attached_headers = nullptr;
     __real_curl_easy_reset(handle);
 }
 
@@ -128,6 +159,7 @@ extern "C" CURLcode __wrap_curl_easy_setopt(CURL *, CURLoption option, ...)
 {
     va_list args;
     va_start(args, option);
+    CURLcode option_result = CURLE_OK;
     switch (option) {
         case CURLOPT_URL:
             pending.url = va_arg(args, const char *);
@@ -165,12 +197,29 @@ extern "C" CURLcode __wrap_curl_easy_setopt(CURL *, CURLoption option, ...)
             if (active_form)
                 transfer_method = "POST";
             break;
+        case CURLOPT_HTTPHEADER:
+            attached_headers = va_arg(args, curl_slist *);
+            pending.headers.clear();
+            for (auto *header = attached_headers; header; header = header->next)
+                pending.headers.emplace_back(header->data);
+            option_result = header_option_result;
+            break;
         default:
             break;
     }
     pending.method = custom_method.empty() ? transfer_method : custom_method;
     va_end(args);
-    return CURLE_OK;
+    return option_result;
+}
+
+extern "C" void __real_curl_slist_free_all(curl_slist *);
+extern "C" void __wrap_curl_slist_free_all(curl_slist *headers)
+{
+    if (headers) {
+        freed_attached_headers = freed_attached_headers || headers == attached_headers;
+        ++released_headers;
+    }
+    __real_curl_slist_free_all(headers);
 }
 
 extern "C" CURLcode __wrap_curl_easy_getinfo(CURL *, CURLINFO info, ...)
@@ -206,6 +255,10 @@ int main()
     bool ok = test_form_lifetime();
     if (!ok)
         std::cerr << "Multipart state or ownership survived a completed or failed request" << std::endl;
+    if (!test_header_lifetime()) {
+        std::cerr << "JSON headers remained attached, leaked, or changed a legacy request" << std::endl;
+        ok = false;
+    }
 
     const char *same = "https://EXAMPLE.invalid:443/results/42";
     struct Case { long status; const char *url; const char *method; };
