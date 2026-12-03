@@ -1,7 +1,9 @@
 #include "CurlRequestCapture.h"
+#include "AddressBookSearchRemoval.h"
 
 #include <cstdarg>
 #include <cstring>
+#include <deque>
 #include <iostream>
 #include <sstream>
 #include <string_view>
@@ -23,6 +25,26 @@ std::vector<std::string> responseHeaders;
 long responseStatus = 200;
 CURLcode transferResult = CURLE_OK;
 bool failInfo = false, failHeader = false, rejectEscape = false;
+struct Reply {
+    std::string body;
+    long status = 200;
+    CURLcode transfer = CURLE_OK;
+    std::vector<std::string> headers;
+};
+std::deque<Reply> replies;
+std::vector<CapturedRequest> requests;
+std::vector<bool> jobHeaderCapture;
+bool sequence = false, unexpectedRequest = false;
+
+void respond(std::initializer_list<Reply> planned)
+{
+    replies.assign(planned);
+    requests.clear();
+    jobHeaderCapture.clear();
+    sequence = true;
+    unexpectedRequest = false;
+    failInfo = failHeader = rejectEscape = false;
+}
 
 bool detached()
 {
@@ -229,6 +251,150 @@ bool checkValidation(CRoute4Me& sdk)
     rejectEscape = false;
     return escaped && sdk.get_address_book_contact_v5("42") == 0;
 }
+
+Json::Value page()
+{
+    Json::Value filters(Json::objectValue);
+    filters["offset"] = 20;
+    filters["limit"] = 2;
+    filters["query"] = "Depot";
+    return filters;
+}
+
+bool checkSearch(CRoute4Me& sdk)
+{
+    Json::Value filters = page();
+    filters["api_key"] = "ignored";
+    filters["query"] = "Depot + &?#";
+    filters["fields"] = "address_id,address_alias";
+    filters["display"] = "unrouted";
+    const auto original = filters;
+    respond({{"{\"results\":[]}"}});
+    if (sdk.search_address_book_contacts_v5(filters) != 0 || filters != original ||
+        !matches("GET", "/index/all", Json::Value(),
+            "api_key=key%26value&display=unrouted&fields=address_id%2Caddress_alias&limit=2&offset=20&query=Depot%20%2B%20%26%3F%23") ||
+        jobHeaderCapture != std::vector<bool>{false} || sdk.get_json_resp().isMember("jobId"))
+        return false;
+    filters = page();
+    filters["offset"] = Json::UInt64(18446744073709551615ULL);
+    filters["limit"] = Json::Int64(5000000000LL);
+    const auto wide = filters;
+    respond({{"{\"results\":[]}"}});
+    if (sdk.search_address_book_contacts_v5(filters) != 0 || filters != wide ||
+        !matches("GET", "/index/all", Json::Value(),
+            "api_key=key%26value&limit=5000000000&offset=18446744073709551615&query=Depot"))
+        return false;
+    filters = page();
+    filters["extension"] = 1e31;
+    const auto numeric = filters;
+    respond({{"{\"results\":[]}"}});
+    if (sdk.search_address_book_contacts_v5(filters) != 0 || filters != numeric ||
+        capturedRequest.url.find("%2B") == std::string::npos || capturedRequest.url.find('+') != std::string::npos)
+        return false;
+    for (const auto& invalid : {Json::Value(), Json::Value("text"), Json::Value(Json::arrayValue)}) {
+        respond({});
+        if (sdk.search_address_book_contacts_v5(invalid) != CRoute4Me::ERR_SYNTAX || !requests.empty())
+            return false;
+    }
+    for (const char* field : {"offset", "limit"}) {
+        filters = page();
+        filters.removeMember(field);
+        respond({});
+        if (sdk.search_address_book_contacts_v5(filters) != CRoute4Me::ERR_PARAM || !requests.empty())
+            return false;
+        for (const auto& value : {Json::Value(), Json::Value(-1), Json::Value(true), Json::Value(1.5), Json::Value("2")}) {
+            filters = page();
+            filters[field] = value;
+            respond({});
+            if (sdk.search_address_book_contacts_v5(filters) != CRoute4Me::ERR_PARAM_TP || !requests.empty())
+                return false;
+        }
+    }
+    filters = page();
+    filters["limit"] = 0;
+    respond({});
+    if (sdk.search_address_book_contacts_v5(filters) != CRoute4Me::ERR_PARAM_TP || !requests.empty())
+        return false;
+    for (const char* field : {"query", "fields", "display", "extension"}) {
+        filters = page();
+        filters[field] = Json::Value(Json::arrayValue);
+        respond({});
+        if (sdk.search_address_book_contacts_v5(filters) != CRoute4Me::ERR_PARAM_TP || !requests.empty())
+            return false;
+    }
+    return detached() && !unexpectedRequest;
+}
+
+bool checkSearchedRemoval(CRoute4Me& sdk)
+{
+    const auto filters = page();
+    const std::string selected = "{\"results\":[{\"address_id\":5000000000},{\"address_id\":18446744073709551615}],\"total\":9000}";
+    Json::ArrayIndex count = 0;
+    respond({{selected}, {"", 202, CURLE_OK, {"HTTP/2 202\r\n", "X-Job-Id: selected-page\r\n"}}});
+    Json::Value expected(Json::objectValue);
+    expected["address_ids"] = ids();
+    if (address_book_example::remove_searched_page(sdk, filters, count) != 0 || count != 2 ||
+        requests.size() != 2 || !replies.empty() || unexpectedRequest ||
+        requests[0].method != "GET" || !requests[0].payload.empty() ||
+        requests[0].url != endpoint + "/index/all?api_key=key%26value&limit=2&offset=20&query=Depot" ||
+        !matches("DELETE", "/delete", expected) ||
+        jobHeaderCapture != std::vector<bool>({false, true}) || sdk.get_json_resp()["status"] != 202 ||
+        sdk.get_json_resp()["jobId"] != "selected-page")
+        return false;
+    // A nonzero total does not cause another page to be fetched.
+    respond({{"{\"results\":[],\"total\":9000}"}});
+    if (address_book_example::remove_searched_page(sdk, filters, count) != 0 || count != 0 ||
+        requests.size() != 1 || !replies.empty() || unexpectedRequest || !detached())
+        return false;
+    for (const char* invalid : {
+            "{}", "null", "[]", "{\"results\":null}", "{\"results\":{}}",
+            "{\"results\":[42]}", "{\"results\":[{\"address_id\":1},{}]}",
+            "{\"results\":[{\"address_id\":1},{\"address_id\":null}]}",
+            "{\"results\":[{\"address_id\":1},{\"address_id\":\"2\"}]}",
+            "{\"results\":[{\"address_id\":1},{\"address_id\":true}]}",
+            "{\"results\":[{\"address_id\":1},{\"address_id\":2.5}]}",
+            "{\"results\":[{\"address_id\":1},{\"address_id\":0}]}",
+            "{\"results\":[{\"address_id\":1},{\"address_id\":-2}]}",
+            "{\"results\":[{\"address_id\":1},{\"address_id\":1}]}",
+            "{\"results\":[{\"address_id\":1},{\"address_id\":2},{\"address_id\":3}]}"}) {
+        respond({{invalid}});
+        if (address_book_example::remove_searched_page(sdk, filters, count) != CRoute4Me::ERR_JSON ||
+            count != 0 || requests.size() != 1 || unexpectedRequest || !detached())
+            return false;
+    }
+    for (const auto& failure : {Reply{selected, 403}, Reply{selected, 500},
+                                Reply{"invalid JSON"}, Reply{"{\"results\":[]} trailing"},
+                                Reply{"{\"results\":[],\"results\":[{\"address_id\":1}]}"},
+                                Reply{"{\"results\":[{\"address_id\":1,\"address_id\":2}]}"},
+                                Reply{"{\"results\":[{\"address_id\":1}],}"},
+                                Reply{"{/* comment */\"results\":[{\"address_id\":1}]}"},
+                                Reply{""}, Reply{"", 202},
+                                Reply{"{\"errors\":[\"rejected\"],\"results\":[{\"address_id\":1}]}"},
+                                Reply{selected, 200, CURLE_COULDNT_CONNECT}}) {
+        respond({failure});
+        const int result = address_book_example::remove_searched_page(sdk, filters, count);
+        const int expectedError = failure.transfer != CURLE_OK ? CRoute4Me::ERR_CURL_RESP :
+            failure.status >= 400 ? CRoute4Me::ERR_HTTP : failure.body.empty() ? CRoute4Me::ERR_CURL_EMPTY :
+            failure.body.starts_with("{\"errors\"") ? CRoute4Me::ERR_API : CRoute4Me::ERR_JSON;
+        if (result != expectedError || sdk.get_err_code() != expectedError || count != 0 ||
+            requests.size() != 1 || unexpectedRequest || !detached() ||
+            jobHeaderCapture != std::vector<bool>{false})
+            return false;
+    }
+    respond({{selected}});
+    failInfo = true;
+    const int infoError = address_book_example::remove_searched_page(sdk, filters, count);
+    failInfo = false;
+    if (infoError != CRoute4Me::ERR_CURL_RESP || count != 0 || requests.size() != 1 || !detached())
+        return false;
+    respond({{selected}, {"{\"message\":\"rejected\"}", 500}});
+    if (address_book_example::remove_searched_page(sdk, filters, count) != CRoute4Me::ERR_HTTP ||
+        count != 2 || requests.size() != 2 || !replies.empty() || unexpectedRequest || !detached())
+        return false;
+    respond({{selected}, {"", 202}});
+    return address_book_example::remove_searched_page(sdk, filters, count) == 0 && count == 2 &&
+        requests.size() == 2 && replies.empty() && !unexpectedRequest && detached();
+}
 } // namespace
 
 extern "C" void __real_curl_easy_reset(CURL*);
@@ -277,6 +443,20 @@ extern "C" CURLcode __wrap_curl_easy_perform(CURL*)
     capturedRequest = pending;
     if (!customMethod.empty())
         capturedRequest.method = customMethod;
+    requests.push_back(capturedRequest);
+    jobHeaderCapture.push_back(headerCallback != nullptr);
+    if (sequence) {
+        if (replies.empty()) {
+            unexpectedRequest = true;
+            return CURLE_ABORTED_BY_CALLBACK;
+        }
+        auto reply = std::move(replies.front());
+        replies.pop_front();
+        responseBody = std::move(reply.body);
+        responseStatus = reply.status;
+        transferResult = reply.transfer;
+        responseHeaders = std::move(reply.headers);
+    }
     if (transferResult != CURLE_OK)
         return transferResult;
     for (auto line : responseHeaders) {
@@ -316,7 +496,8 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = checkRequests(sdk) && checkJobs(sdk) && checkErrors(sdk) && checkValidation(sdk);
+        passed = checkRequests(sdk) && checkJobs(sdk) && checkErrors(sdk) && checkValidation(sdk) &&
+                 checkSearch(sdk) && checkSearchedRemoval(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)

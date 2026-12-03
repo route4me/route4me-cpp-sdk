@@ -684,6 +684,48 @@ int CRoute4Me::get_address_book_contact_v5(const char* address_id)
     return m_err_code;
 }
 
+int CRoute4Me::search_address_book_contacts_v5(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    for (const char* field : {"offset", "limit"}) {
+        if (!filters.isMember(field)) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = std::string("expect explicit page param: ") + field;
+            return m_err_code;
+        }
+        const auto& value = filters[field];
+        if (!((value.type() == Json::intValue && value.asInt64() >= 0) ||
+              value.type() == Json::uintValue) || (std::strcmp(field, "limit") == 0 && value.asUInt64() == 0)) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect nonnegative integer offset and positive integer limit: ") + field;
+            return m_err_code;
+        }
+    }
+    for (const char* field : {"query", "fields", "display"}) {
+        if (filters.isMember(field) && !filters[field].isString()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect string param: ") + field;
+            return m_err_code;
+        }
+    }
+    Json::Value query(filters);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isObject() || it->isArray()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    const std::string url = std::string(address_book_v5) + "/index/all";
+    Json::Value body;
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::update_address_book_contact_v5(const char* address_id, const Json::Value& data)
 {
     Json::Value query(Json::objectValue);
@@ -743,7 +785,8 @@ int CRoute4Me::request_address_book_ids_v5(ReqType method, const char* operation
     Json::Value body(Json::objectValue);
     body["address_ids"] = address_ids;
     const std::string url = std::string(address_book_v5) + "/" + operation;
-    request_json(method, url.c_str(), query, body, method == REQ_DELETE);
+    request_json(method, url.c_str(), query, body,
+                 method == REQ_DELETE ? JsonResponseMode::job : JsonResponseMode::normal);
     return m_err_code;
 }
 
@@ -771,7 +814,7 @@ int CRoute4Me::remove_address_book_contacts_by_areas_v5(const Json::Value& filte
     Json::Value body(Json::objectValue);
     body["filter"] = filter;
     const std::string url = std::string(address_book_v5) + "/delete-by-areas";
-    request_json(REQ_DELETE, url.c_str(), query, body, true);
+    request_json(REQ_DELETE, url.c_str(), query, body, JsonResponseMode::job);
     return m_err_code;
 }
 
@@ -2565,15 +2608,17 @@ bool CRoute4Me::request(ReqType method, const char *url, Json::Value& props, Jso
 }
 
 bool CRoute4Me::request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
-                            bool job_response)
+                            JsonResponseMode mode)
 {
-    return perform_request(method, url, props, content, nullptr, nullptr, true, job_response);
+    return perform_request(method, url, props, content, nullptr, nullptr, true, mode);
 }
 
 bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                                 curl_mime *form, curl_httppost *legacy_form, bool json_headers,
-                                bool job_response)
+                                JsonResponseMode mode)
 {
+    const bool job_response = mode == JsonResponseMode::job;
+    const bool strict_json_response = mode == JsonResponseMode::strict;
     if (!m_curl) {
         m_err_code = ERR_CURL;
         m_err_msg = "cannot init curl lib";
@@ -2583,8 +2628,9 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     std::string body;
     std::string req;
     std::optional<JobHeaders> job_headers;
-    if (job_response) {
+    if (job_response)
         job_headers.emplace();
+    if (job_response || strict_json_response) {
         m_raw_resp.clear();
         m_json_resp = Json::Value();
     }
@@ -2684,7 +2730,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         m_err_msg = curl_easy_strerror(res);
         return false;
     }
-    if (job_response) {
+    if (job_response || strict_json_response) {
         long status = 0;
         res = curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &status);
         if (res != CURLE_OK) {
@@ -2700,7 +2746,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         }
         Json::Value data;
         if (m_raw_resp.empty()) {
-            if (status != 202) {
+            if (!job_response || status != 202) {
                 m_err_code = ERR_CURL_EMPTY;
                 m_err_msg = "empty http response";
                 return false;
@@ -2708,24 +2754,30 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         } else {
             Json::CharReaderBuilder reader;
             reader["failIfExtra"] = true;
+            if (strict_json_response)
+                Json::CharReaderBuilder::strictMode(&reader.settings_);
             std::istringstream input(m_raw_resp);
             std::string errors;
             if (!Json::parseFromStream(reader, input, &data, &errors)) {
                 m_err_code = ERR_JSON;
-                m_err_msg = "invalid JSON job response";
+                m_err_msg = job_response ? "invalid JSON job response" : "invalid JSON response";
                 return false;
             }
             if (data.isObject() && data.isMember("errors")) {
                 m_json_resp = data;
                 m_err_code = ERR_API;
-                m_err_msg = "route4me API errors in job response";
+                m_err_msg = job_response ? "route4me API errors in job response" : "route4me API errors in response";
                 return false;
             }
         }
-        m_json_resp["status"] = static_cast<int>(status);
-        m_json_resp["jobId"] = job_headers->id;
-        m_json_resp["location"] = job_headers->location;
-        m_json_resp["data"] = data;
+        if (job_response) {
+            m_json_resp["status"] = static_cast<int>(status);
+            m_json_resp["jobId"] = job_headers->id;
+            m_json_resp["location"] = job_headers->location;
+            m_json_resp["data"] = data;
+        } else {
+            m_json_resp = std::move(data);
+        }
         return true;
     }
     if(body.empty())

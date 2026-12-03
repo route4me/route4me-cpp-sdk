@@ -113,6 +113,10 @@ TARGET_LINK_LIBRARIES(AddressBookOperations route4me)
 
 ADD_EXECUTABLE(AddressBookV5 AddressBookV5.cpp)
 TARGET_LINK_LIBRARIES(AddressBookV5 route4me)
+if(BUILD_TESTING)
+    add_test(NAME AddressBookV5Usage COMMAND AddressBookV5)
+    set_tests_properties(AddressBookV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AddressBookV5 ")
+endif()
 
 ADD_EXECUTABLE(Notes Notes.cpp)
 TARGET_LINK_LIBRARIES(Notes route4me)
