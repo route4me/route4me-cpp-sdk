@@ -58,6 +58,7 @@ const char *CRoute4Me::R4_ADDRESS_HOST = "https://www.route4me.com/api.v4/addres
 const char *CRoute4Me::R4_DUPLICATE_ROUTE_HOST = "https://www.route4me.com/actions/duplicate_route.php";
 const char *CRoute4Me::R4_ADD_ROUTE_NOTES = "https://www.route4me.com/actions/addRouteNotes.php";
 const char *CRoute4Me::R4_ADDRESS_BOOK = "https://www.route4me.com/api.v4/address_book.php";
+const char *CRoute4Me::R5_ADDRESS_BOOK_GROUPS = "https://wh.route4me.com/modules/api/v5.0/address-book/groups";
 const char *CRoute4Me::R4_AVOIDANCE_HOST = "https://www.route4me.com/api.v4/avoidance.php";
 const char *CRoute4Me::R4_ORDER_HOST = "https://www.route4me.com/api.v4/order.php";
 const char *CRoute4Me::R4_ACTIVITIES = "https://www.route4me.com/api/get_activities.php";
@@ -465,6 +466,17 @@ int CRoute4Me::get_address_book_contacts()
     }
     Json::Value null;
     request(CRoute4Me::REQ_GET, CRoute4Me::R4_ADDRESS_BOOK, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::get_address_book_groups()
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, R5_ADDRESS_BOOK_GROUPS, props, body);
     return m_err_code;
 }
 
