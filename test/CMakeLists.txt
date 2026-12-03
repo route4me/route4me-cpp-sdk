@@ -64,6 +64,12 @@ if(BUILD_TESTING)
             target_link_options(OAActivityFeedRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAActivityFeedRequestTest COMMAND OAActivityFeedRequestTest)
+
+            add_executable(OrderCustomFieldRequestTest OrderCustomFieldRequestTest.cpp)
+            target_link_libraries(OrderCustomFieldRequestTest PRIVATE route4me)
+            target_link_options(OrderCustomFieldRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OrderCustomFieldRequestTest COMMAND OrderCustomFieldRequestTest)
         endif()
     endif()
 endif()
@@ -134,6 +140,13 @@ TARGET_LINK_LIBRARIES(Users route4me)
 
 ADD_EXECUTABLE(Orders Orders.cpp)
 TARGET_LINK_LIBRARIES(Orders route4me)
+
+add_executable(OrderCustomFields OrderCustomFields.cpp)
+target_link_libraries(OrderCustomFields PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OrderCustomFieldsUsage COMMAND OrderCustomFields)
+    set_tests_properties(OrderCustomFieldsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OrderCustomFields ")
+endif()
 
 foreach(order_example IN ITEMS GetOrderById UpdateOrder)
     add_executable(${order_example} ${order_example}.cpp)
