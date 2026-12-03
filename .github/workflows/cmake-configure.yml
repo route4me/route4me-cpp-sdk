@@ -47,11 +47,19 @@ jobs:
       - name: Build the SDK and examples and run offline tests
         run: |
           set -euo pipefail
+          # Public master immediately before #153 merged. Keep the consumer's
+          # headers independent of this checkout's SDK headers.
+          revision=e6dabfec69fd780da0fba9938903788dc14784ee
+          git fetch --no-tags --depth=1 origin "$revision"
+          test "$(git rev-parse FETCH_HEAD)" = "$revision"
+          mkdir -p "$RUNNER_TEMP/route4me-pre-153"
+          git archive "$revision" include | tar -x -C "$RUNNER_TEMP/route4me-pre-153"
           g++ --version
           getconf GNU_LIBC_VERSION
           cmake --version
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ \
             -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DROUTE4ME_COMPATIBILITY_INCLUDE_DIR="$RUNNER_TEMP/route4me-pre-153/include" \
             -DCMAKE_CXX_FLAGS="-Werror=deprecated-declarations"
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure --no-tests=error

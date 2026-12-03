@@ -8,6 +8,7 @@ if(BUILD_TESTING)
         set(curl_wrap_flags "LINKER:--wrap=curl_easy_setopt,--wrap=curl_easy_perform,--wrap=curl_easy_reset")
         check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
         if(ROUTE4ME_LINKER_HAS_WRAP)
+            add_subdirectory(compatibility)
             foreach(request_test IN ITEMS
                     AvoidanceZoneRequestTest
                     AddressBookRequestTest
@@ -59,6 +60,10 @@ if(BUILD_TESTING)
             add_test(NAME AddressBookV5RequestTest COMMAND AddressBookV5RequestTest)
         endif()
     endif()
+endif()
+
+if(ROUTE4ME_COMPATIBILITY_INCLUDE_DIR AND NOT TARGET ExistingConsumerCompatibilityTest)
+    message(FATAL_ERROR "The requested compatibility check requires Linux offline tests with linker wrapping")
 endif()
 
 if(NOT ROUTE4ME_BUILD_EXAMPLES)
