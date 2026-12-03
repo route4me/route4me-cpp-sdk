@@ -924,6 +924,29 @@ public:
     */
     int update_vehicle_profile(const char* profile_id, const Json::Value& data);
 
+    /** Create a capacity profile from an unchanged JSON object. Capacity profiles
+     * use /vehicle-capacity-profiles, separately from commercial vehicle profiles.
+     */
+    int create_vehicle_capacity_profile(const Json::Value& data);
+
+    /** List capacity profiles using server pagination defaults. */
+    int get_vehicle_capacity_profiles();
+
+    /** List capacity profiles with explicit scalar query options, left unchanged.
+     * Names are sent as provided (for example page and per_page); no pagination
+     * aliases or defaults are added. filters accepts a JSON-encoded string;
+     * nested arrays/objects and nulls are rejected.
+     * The constructor API key overrides an options.api_key value.
+     */
+    int get_vehicle_capacity_profiles(const Json::Value& options);
+
+    /** Get or delete a capacity profile by a nonempty, URL-encoded ID. */
+    int get_vehicle_capacity_profile(const char* profile_id);
+    int delete_vehicle_capacity_profile(const char* profile_id);
+
+    /** PATCH an unchanged JSON object to the capacity profile identified by ID. */
+    int update_vehicle_capacity_profile(const char* profile_id, const Json::Value& data);
+
     /** \brief Register a member with the v4 telematics gateway using the constructor's API key. */
     int register_telematics_member(Json::Int64 member_id);
 
@@ -996,6 +1019,7 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
@@ -1031,7 +1055,7 @@ public:
     *SCHEDULE_CALENDAR_SERVICE, *R5_SCHEDULES_HOST, *R5_ROUTE_SCHEDULES_HOST,
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
     *MERGE_SERVICE, *SHARE_SERVICE, *ADDRESS_VISITED_SERVICE, *GEOCODER, *STREET_SERVICE, *USER_LICENSE_SERVICE,
-    *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE, *R5_VEHICLE_PROFILES_HOST,
+    *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE, *R5_VEHICLE_PROFILES_HOST, *R5_VEHICLE_CAPACITY_PROFILES_HOST,
     *TELEMATICS_VENDORS_HOST, *OA_VENDORS_HOST,
     *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING,
     *TELEMATICS_REGISTER_HOST, *TELEMATICS_CONNECTIONS_HOST, *TELEMATICS_VENDORS_INFO_HOST,

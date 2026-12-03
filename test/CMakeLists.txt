@@ -77,11 +77,17 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME GPSTrackingRequestTest COMMAND GPSTrackingRequestTest)
 
-            add_executable(OrderCustomFieldRequestTest OrderCustomFieldRequestTest.cpp)
+            add_executable(OrderCustomFieldRequestTest OrderCustomFieldRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrderCustomFieldRequestTest PRIVATE route4me)
             target_link_options(OrderCustomFieldRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OrderCustomFieldRequestTest COMMAND OrderCustomFieldRequestTest)
+
+            add_executable(VehicleCapacityProfileRequestTest VehicleCapacityProfileRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(VehicleCapacityProfileRequestTest PRIVATE route4me)
+            target_link_options(VehicleCapacityProfileRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME VehicleCapacityProfileRequestTest COMMAND VehicleCapacityProfileRequestTest)
         endif()
     endif()
 endif()
@@ -364,6 +370,13 @@ TARGET_LINK_LIBRARIES(Vendors route4me)
 
 ADD_EXECUTABLE(VehicleProfiles VehicleProfiles.cpp)
 TARGET_LINK_LIBRARIES(VehicleProfiles route4me)
+
+add_executable(VehicleCapacityProfiles VehicleCapacityProfiles.cpp)
+target_link_libraries(VehicleCapacityProfiles PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME VehicleCapacityProfilesUsage COMMAND VehicleCapacityProfiles)
+    set_tests_properties(VehicleCapacityProfilesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: VehicleCapacityProfiles ")
+endif()
 
 ADD_EXECUTABLE(Telematics Telematics.cpp)
 TARGET_LINK_LIBRARIES(Telematics route4me)
