@@ -249,6 +249,10 @@ calling Route4Me or reading an API key.
 
 ### More examples
 
+For reverse geocoding, set `ROUTE4ME_API_KEY` and run
+`./build/test/ReverseGeocoding 33.945705,-118.391105` to retrieve an address
+for those coordinates. Running the example without arguments prints usage.
+
 Please see test/*.cpp for more examples, which are to demonstrate examples of Route & GPS calls and some optimization problems (single driver, round trip, multiple driver, time window, re-optimization).
 
 ...

@@ -179,6 +179,10 @@ TARGET_LINK_LIBRARIES(BatchGeocoding route4me)
 
 ADD_EXECUTABLE(ReverseGeocoding ReverseGeocoding.cpp)
 TARGET_LINK_LIBRARIES(ReverseGeocoding route4me)
+if(BUILD_TESTING)
+    add_test(NAME ReverseGeocodingUsage COMMAND ReverseGeocoding)
+    set_tests_properties(ReverseGeocodingUsage PROPERTIES PASS_REGULAR_EXPRESSION "ReverseGeocoding LATITUDE,LONGITUDE")
+endif()
 
 ADD_EXECUTABLE(GetSingleStreet GetSingleStreet.cpp)
 TARGET_LINK_LIBRARIES(GetSingleStreet route4me)
