@@ -198,6 +198,17 @@ public:
     */
     int update_route(const char *route_id, const Json::Value& value);
 
+    /** Update a route with an unchanged JSON object and scalar query options.
+     * Options include reoptimize and remaining. The explicit route ID and the
+     * constructor API key take precedence. Existing overloads are unchanged.
+     */
+    int update_route(const char* route_id, const Json::Value& body, const Json::Value& options);
+
+    /** Reoptimize/resequence a route through the v3 GET endpoint. The optimize
+     * value is sent unchanged; disable_optimization is sent as 0 or 1.
+     */
+    int resequence_route(const char* route_id, const char* optimize, bool disable_optimization = false);
+
     /** \brief Clone the route
     * \param route id
     * \param to - redirect to page or return JSON for "none"
@@ -234,6 +245,11 @@ public:
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int get_address(const char* route_id, const char* destination_id);
+
+    /** Update a destination through PUT /api.v4/address.php. The JSON object
+     * is sent unchanged, including custom_fields when supplied by the caller.
+     */
+    int update_address(const char* route_id, const char* destination_id, const Json::Value& body);
 
     /** \brief Add route notes
     * \param route_id

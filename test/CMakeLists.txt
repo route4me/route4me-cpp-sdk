@@ -88,6 +88,12 @@ if(BUILD_TESTING)
             target_link_options(VehicleCapacityProfileRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehicleCapacityProfileRequestTest COMMAND VehicleCapacityProfileRequestTest)
+
+            add_executable(RouteOperationsRequestTest RouteOperationsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteOperationsRequestTest PRIVATE route4me)
+            target_link_options(RouteOperationsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteOperationsRequestTest COMMAND RouteOperationsRequestTest)
         endif()
     endif()
 endif()
@@ -123,6 +129,13 @@ TARGET_LINK_LIBRARIES(GetRouteByText route4me)
 
 ADD_EXECUTABLE(UpdateRoute UpdateRoute.cpp)
 TARGET_LINK_LIBRARIES(UpdateRoute route4me)
+
+add_executable(RouteOperations RouteOperations.cpp)
+target_link_libraries(RouteOperations PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteOperationsUsage COMMAND RouteOperations)
+    set_tests_properties(RouteOperationsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteOperations ")
+endif()
 
 ADD_EXECUTABLE(RouteDestinations RouteDestinations.cpp)
 TARGET_LINK_LIBRARIES(RouteDestinations route4me)
