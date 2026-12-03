@@ -8,7 +8,7 @@ if(BUILD_TESTING)
         set(curl_wrap_flags "LINKER:--wrap=curl_easy_setopt,--wrap=curl_easy_perform,--wrap=curl_easy_reset")
         check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
         if(ROUTE4ME_LINKER_HAS_WRAP)
-            foreach(request_test IN ITEMS AddressBookRequestTest AuthenticateUserInputTest OptimizationRequestTest RouteRetrievalTest RouteNotesRequestTest ActivityFeedRequestTest)
+            foreach(request_test IN ITEMS AddressBookRequestTest AuthenticateUserInputTest OptimizationRequestTest RouteRetrievalTest RouteNotesRequestTest ActivityFeedRequestTest TerritoryRequestTest)
                 add_executable(${request_test} ${request_test}.cpp CurlRequestCapture.cpp)
                 target_link_libraries(${request_test} PRIVATE route4me)
                 target_link_options(${request_test} PRIVATE "${curl_wrap_flags}")
@@ -98,6 +98,9 @@ TARGET_LINK_LIBRARIES(Zones route4me)
 
 ADD_EXECUTABLE(Territory Territory.cpp)
 TARGET_LINK_LIBRARIES(Territory route4me)
+
+ADD_EXECUTABLE(TerritoryOperations TerritoryOperations.cpp)
+TARGET_LINK_LIBRARIES(TerritoryOperations route4me)
 
 ADD_EXECUTABLE(GetAllRoutes GetMultipleRoutes.cpp)
 TARGET_LINK_LIBRARIES(GetAllRoutes route4me)

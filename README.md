@@ -105,6 +105,31 @@ examples, and registers offline tests. Disable examples with
 `-DROUTE4ME_BUILD_EXAMPLES=OFF` or tests with `-DBUILD_TESTING=OFF`. Running an
 API example separately requires credentials.
 
+`TerritoryOperations` demonstrates territory updates, automatic-territory job
+creation, job status and result retrieval, and the v5 territory list. Set
+`ROUTE4ME_API_KEY` in the environment, then select exactly one operation; running
+the example without arguments prints its usage. For example:
+
+```bash
+./build/test/TerritoryOperations update TERRITORY_ID territory-update.json
+./build/test/TerritoryOperations create automatic-territories.json
+./build/test/TerritoryOperations status JOB_ID
+./build/test/TerritoryOperations result JOB_ID
+./build/test/TerritoryOperations list 1
+```
+
+The create payload is a JSON object with `addresses` containing objects with
+string `id` and numeric `lat` and `lng`; `mode` defaults to `0` and `params`
+defaults to `[]`. For example, `automatic-territories.json` can contain:
+
+```json
+{"addresses":[{"id":"1","lat":39.86374,"lng":-86.199121}],"mode":0,"params":[]}
+```
+
+Job status is retrieved once per invocation. These examples are built in CI;
+only the offline request tests are registered with CTest. The existing
+`get_all_territories()` continues to use the v4 territory endpoint.
+
 In a CMake client, use `add_subdirectory(path/to/route4me-cpp-sdk)` and
 `target_link_libraries(your_target PRIVATE route4me)`. This propagates the
 SDK header path and both link dependencies. When upgrading from the bundled
