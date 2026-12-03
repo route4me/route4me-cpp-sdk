@@ -86,6 +86,7 @@ const char *CRoute4Me::R4_ADDRESS_BOOK = "https://www.route4me.com/api.v4/addres
 const char *CRoute4Me::R5_ADDRESS_BOOK_GROUPS = "https://wh.route4me.com/modules/api/v5.0/address-book/groups";
 const char *CRoute4Me::R4_AVOIDANCE_HOST = "https://www.route4me.com/api.v4/avoidance.php";
 const char *CRoute4Me::R4_ORDER_HOST = "https://www.route4me.com/api.v4/order.php";
+const char *CRoute4Me::R4_ORDER_CUSTOM_FIELDS_HOST = "https://api.route4me.com/api.v4/order_custom_user_fields.php";
 const char *CRoute4Me::R4_ACTIVITIES = "https://www.route4me.com/api/get_activities.php";
 const char *CRoute4Me::R4_ACTIVITY_FEED = "https://www.route4me.com/api.v4/activity_feed.php";
 const char *CRoute4Me::SCHEDULE_CALENDAR_SERVICE = "https://api.route4me.com/api/schedule_calendar_data.php";
@@ -1124,6 +1125,49 @@ int CRoute4Me::remove_territory(const char* territory_id) {
     return m_err_code;
 }
 
+
+int CRoute4Me::request_order_custom_user_field(ReqType method, const Json::Value& data)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    if (method != REQ_GET && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect order custom field data as a JSON object";
+        return m_err_code;
+    }
+    Json::Value body(data);
+    request_json(method, R4_ORDER_CUSTOM_FIELDS_HOST, props, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_order_custom_user_fields()
+{
+    return request_order_custom_user_field(REQ_GET, Json::Value());
+}
+
+int CRoute4Me::create_order_custom_user_field(const Json::Value& data)
+{
+    return request_order_custom_user_field(REQ_POST, data);
+}
+
+int CRoute4Me::update_order_custom_user_field(const Json::Value& data)
+{
+    return request_order_custom_user_field(REQ_PUT, data);
+}
+
+int CRoute4Me::delete_order_custom_user_field(Json::Int64 field_id)
+{
+    if (field_id <= 0) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect positive order custom field ID";
+        return m_err_code;
+    }
+    Json::Value body(Json::objectValue);
+    body["order_custom_field_id"] = field_id;
+    return request_order_custom_user_field(REQ_DELETE, body);
+}
 
 int CRoute4Me::add_order(Json::Value& body)
 {

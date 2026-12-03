@@ -491,6 +491,24 @@ public:
     */
     int remove_territory(const char* territory_id);
 
+    /** \brief List v4 order custom field definitions using the constructor's API key. */
+    int get_order_custom_user_fields();
+
+    /** \brief Create a v4 order custom field definition.
+     * Sends the supplied JSON object unchanged, including nested type information.
+     * Results are available through get_json_resp().
+     */
+    int create_order_custom_user_field(const Json::Value& data);
+
+    /** \brief Update a v4 order custom field definition.
+     * Supply order_custom_field_id and the fields to change in a JSON object.
+     * The object is sent unchanged; omitted fields are not inserted.
+     */
+    int update_order_custom_user_field(const Json::Value& data);
+
+    /** \brief Delete a v4 order custom field definition by its positive integer ID. */
+    int delete_order_custom_user_field(Json::Int64 field_id);
+
     /** \brief add order
     * \param new data as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -947,6 +965,7 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    int request_order_custom_user_field(ReqType method, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
                                      const Json::Value& data, bool single_connection);
@@ -975,7 +994,7 @@ public:
             duplicate_route_req[], delete_route_req[], add_address_req[], add_address_notes_req[],\
             get_address_book_contact_req[];
     static const char *R4_API_HOST, *R4_SHOW_ROUTE_HOST, *R4_DUPLICATE_ROUTE_HOST, *R4_ROUTE_HOST, *R4_SET_GPS_HOST,
-    *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R5_ADDRESS_BOOK_GROUPS, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ACTIVITIES, *R4_ACTIVITY_FEED, *R4_USERS,
+    *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R5_ADDRESS_BOOK_GROUPS, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ORDER_CUSTOM_FIELDS_HOST, *R4_ACTIVITIES, *R4_ACTIVITY_FEED, *R4_USERS,
     *R4_TERRITORY_HOST, *R5_TERRITORIES_HOST, *R5_AUTOMATIC_TERRITORIES_HOST,
     *SCHEDULE_CALENDAR_SERVICE, *R5_SCHEDULES_HOST, *R5_ROUTE_SCHEDULES_HOST,
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
