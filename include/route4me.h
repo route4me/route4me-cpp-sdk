@@ -890,6 +890,32 @@ public:
     */
     int get_vehicles(int offset, int limit);
 
+    /** Read v5 vehicles by state: active, all, pending or deleted.
+     * An optional search_query filters the list. Read JSON with get_json_resp().
+     */
+    int get_vehicles_by_state(const char* state, const char* search_query = nullptr);
+
+    /** Submit an asynchronous v5 lifecycle action for explicit vehicle IDs.
+     * IDs must be a nonempty JSON array of nonempty strings, left unchanged.
+     * Read the job envelope {status, jobId, location, data} with get_json_resp().
+     */
+    int bulk_activate_vehicles(const Json::Value& vehicle_ids);
+    int bulk_deactivate_vehicles(const Json::Value& vehicle_ids);
+    int bulk_restore_vehicles(const Json::Value& vehicle_ids);
+    int bulk_delete_vehicles(const Json::Value& vehicle_ids);
+
+    /** Submit a nonempty array of vehicle objects, each with a nonempty string
+     * vehicle_id, as {vehicles: [...]}. All supplied fields are preserved.
+     * The response uses the lifecycle job envelope described above.
+     */
+    int bulk_update_vehicles(const Json::Value& vehicles);
+
+    /** Read a v5 vehicle job using a nonempty ID encoded as one path component.
+     * Returns the job envelope; does not follow Location or poll automatically.
+     */
+    int get_vehicle_job_status(const char* job_id);
+    int get_vehicle_job_result(const char* job_id);
+
     /** \brief Create a v5 vehicle profile.
     * \param data Profile fields as a JSON object, sent without changing the caller's data.
     * \return 0 on success; ERR_PARAM_TP for a non-object, or a request error.
@@ -1036,6 +1062,8 @@ private:
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     enum class JsonResponseMode { normal, strict, job, raw, job_status };
+    int request_vehicle_lifecycle(const char* action, const Json::Value& vehicle_ids);
+    int request_vehicle_job(const char* kind, const char* job_id);
     int request_device_history(const Json::Value& filters, bool raw);
     int get_address_book_job_v5(const char* job_id, JsonResponseMode mode);
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
