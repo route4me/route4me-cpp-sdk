@@ -299,6 +299,25 @@ public:
     */
     int get_optimizations(const char* states, int limit, int offset);
 
+    /** Update optimization settings, addresses or orders with an unchanged JSON
+    * object body. Optional non-null scalar query options include reoptimize,
+    * redirect, device_type and route_destination_id. The explicit optimization
+    * ID and constructor API key take precedence over options.
+    */
+    int update_optimization(const char* optimization_problem_id, const Json::Value& body,
+                            const Json::Value& options = Json::Value(Json::objectValue));
+
+    /** Retrieve a hybrid optimization for target_date_string (yyyy-MM-dd) and
+    * a local timezone offset in minutes. The date must be nonempty.
+    */
+    int get_hybrid_optimization(const char* target_date_string, int timezone_offset_minutes);
+
+    /** Predict optimization time from a JSON object, normally containing
+    * parameters and addresses. The body is sent unchanged and the server
+    * response remains available through the usual response accessors.
+    */
+    int predict_optimization_time(const Json::Value& body);
+
     /** \brief Removes optimization problem.
     * \param fields
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
