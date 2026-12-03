@@ -604,6 +604,50 @@ A retrieval file can contain
 The save action stores scans. Running the example without arguments prints
 usage. CI captures requests with dummy credentials and makes no provider calls.
 
+## GPS history and user locations
+
+`get_device_location_history(filters)` reads JSON from
+`https://api.route4me.com/api/track/get_device_location.php`. Supply a nonempty
+string `route_id`. Optional fields are integer `member_id`, `start_date` and
+`end_date`, string `time_period`, and boolean `last_position`. Integer timestamps
+keep their full width. The method selects `format=json`; an explicit different
+format is rejected. Filters are left unchanged and the constructor's API key is
+used in the query.
+
+`get_device_location_history_raw(filters)` uses the same endpoint and accepts
+`format` values `json`, `xml`, `csv` and `txt`. Omitted format and optional filters
+stay omitted, allowing the service's default format. Read the exact response
+bytes from `get_raw_resp()`; `get_json_resp()` is null. Empty successful responses
+are accepted. HTTP and transport failures return an SDK error. Raw responses
+are not inspected for JSON error fields; their content remains unchanged.
+
+`get_user_locations()` and `search_user_locations(query)` read
+`https://api.route4me.com/api/track/view_user_locations.php`. The search query is
+a nonempty member ID, name or email string. These methods and JSON history
+preserve the service's JSON structure in `get_json_resp()` and report HTTP,
+malformed/empty JSON and API `errors` responses as SDK errors.
+
+Set `ROUTE4ME_API_KEY` and select a read action:
+
+```text
+GPSTracking history FILTERS.json
+GPSTracking raw FILTERS.json
+GPSTracking users
+GPSTracking search-users "Driver name"
+```
+
+A JSON history file can contain `{"route_id":"ROUTE_ID","time_period":"all_time"}`.
+For a custom range, use
+`{"route_id":"ROUTE_ID","time_period":"custom","start_date":1476910800,"end_date":1477515540}`.
+An open-ended range can omit `end_date`. For raw CSV output, add `"format":"csv"`
+and select `raw`. Named periods include `today`, `yesterday`, `thismonth`,
+`7days`, `14days`, `30days`, `60days`, `90days` and `all_time`.
+
+The existing `get_device_location()` and `asset_tracking()` behavior is unchanged.
+These additions do not implement vehicle locations, a route-specific user filter,
+or the separate asset-route lookup. CI builds the example, checks its no-argument
+usage and exercises offline request/response fixtures with dummy credentials.
+
 ### More examples
 
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run

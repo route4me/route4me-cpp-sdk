@@ -64,6 +64,12 @@ if(BUILD_TESTING)
             target_link_options(OAActivityFeedRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAActivityFeedRequestTest COMMAND OAActivityFeedRequestTest)
+
+            add_executable(GPSTrackingRequestTest GPSTrackingRequestTest.cpp)
+            target_link_libraries(GPSTrackingRequestTest PRIVATE route4me)
+            target_link_options(GPSTrackingRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME GPSTrackingRequestTest COMMAND GPSTrackingRequestTest)
         endif()
     endif()
 endif()
@@ -256,6 +262,13 @@ TARGET_LINK_LIBRARIES(AssetTracking route4me)
 
 ADD_EXECUTABLE(GetLocationHistory GetLocationHistory.cpp)
 TARGET_LINK_LIBRARIES(GetLocationHistory route4me)
+
+ADD_EXECUTABLE(GPSTracking GPSTracking.cpp)
+TARGET_LINK_LIBRARIES(GPSTracking route4me)
+if(BUILD_TESTING)
+    add_test(NAME GPSTrackingUsage COMMAND GPSTracking)
+    set_tests_properties(GPSTrackingUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: GPSTracking")
+endif()
 
 ADD_EXECUTABLE(AddAddressToOptimization AddAddressToOptimization.cpp)
 TARGET_LINK_LIBRARIES(AddAddressToOptimization route4me)

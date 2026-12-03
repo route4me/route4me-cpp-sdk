@@ -1,0 +1,55 @@
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <route4me.h>
+
+int main(int argc, char** argv)
+{
+    const std::string action = argc > 1 ? argv[1] : "";
+    if (!((action == "users" && argc == 2) ||
+          ((action == "history" || action == "raw" || action == "search-users") && argc == 3 && *argv[2]))) {
+        std::cout << "Usage: GPSTracking history FILTERS.json | raw FILTERS.json | users | search-users QUERY\n"
+                  << "Set ROUTE4ME_API_KEY. Every action reads location data.\n";
+        return argc == 1 ? 0 : 1;
+    }
+    Json::Value filters(Json::objectValue);
+    if (action == "history" || action == "raw") {
+        Json::CharReaderBuilder reader;
+        Json::CharReaderBuilder::strictMode(&reader.settings_);
+        std::string errors;
+        std::ifstream input(argv[2]);
+        if (!input || !Json::parseFromStream(reader, input, &filters, &errors) || !filters.isObject()) {
+            std::cerr << "Supply one JSON history filter object.\n";
+            return 1;
+        }
+    }
+    const char* key = std::getenv("ROUTE4ME_API_KEY");
+    if (!key || !*key) {
+        std::cerr << "Set ROUTE4ME_API_KEY to run this example.\n";
+        return 1;
+    }
+    CRoute4Me::init();
+    int result;
+    {
+        CRoute4Me sdk(key);
+        if (action == "history")
+            result = sdk.get_device_location_history(filters);
+        else if (action == "raw")
+            result = sdk.get_device_location_history_raw(filters);
+        else if (action == "users")
+            result = sdk.get_user_locations();
+        else
+            result = sdk.search_user_locations(argv[2]);
+        if (result == 0) {
+            if (action == "raw") {
+                const auto& raw = sdk.get_raw_resp();
+                std::cout.write(raw.data(), static_cast<std::streamsize>(raw.size()));
+            } else
+                std::cout << Json::StyledWriter().write(sdk.get_json_resp());
+        } else
+            std::cerr << "Location request failed with SDK error " << result << '\n';
+    }
+    CRoute4Me::cleanup();
+    return result == 0 ? 0 : 1;
+}
