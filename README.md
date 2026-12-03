@@ -163,6 +163,10 @@ values retain their full width. The explicit optimization ID and constructor
 API key override corresponding options. Existing optimization endpoints are
 unchanged.
 
+The three new methods reject non-success HTTP status codes, empty replies,
+malformed or ambiguous JSON, and API error objects. They clear earlier response
+data before sending a new request; existing methods retain their behavior.
+
 Use that same update operation for settings, order-bearing addresses and an
 individual destination; these are different payloads of the same endpoint:
 
@@ -198,8 +202,8 @@ OptimizationOperations predict BODY.json
 The route-ID action uses the existing `get_route_q` method with
 `optimization_problem_id` and `wait_for_final_state=1`, then reads the first
 `routes[].route_id`. It makes one request, does not poll, and keeps the complete
-response available. A missing or empty route list produces no route ID.
-Malformed route data produces an example error. Running the example without
+response available. An empty route array produces no route ID. Missing,
+malformed or ambiguous route data produces an example error. Running the example without
 arguments prints usage; CI builds it and tests only its usage and offline
 request/response fixtures, with no provider calls.
 

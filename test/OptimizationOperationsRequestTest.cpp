@@ -4,6 +4,7 @@
 #include <cstdarg>
 #include <cstring>
 #include <iostream>
+#include <sstream>
 #include <vector>
 #include <curl/curl.h>
 
@@ -18,6 +19,7 @@ curl_write_callback receiver = nullptr;
 void* receiverData = nullptr;
 unsigned transfers = 0;
 CURLcode transferResult = CURLE_OK;
+long responseStatus = 200;
 bool rejectEscape = false;
 const std::string endpoint = "https://www.route4me.com/api.v4/optimization_problem.php";
 const std::vector<std::string> jsonHeaders = {"Content-Type: application/json", "Accept: application/json"};
@@ -28,6 +30,7 @@ void prepare(const std::string& body = "{\"ok\":true}")
     response = body;
     transfers = 0;
     transferResult = CURLE_OK;
+    responseStatus = 200;
     rejectEscape = false;
 }
 
@@ -39,7 +42,11 @@ bool matches(const char* method, const std::string& url, const Json::Value& body
     if (body.isNull())
         return captured.body.empty();
     Json::Value parsed;
-    return Json::Reader().parse(captured.body, parsed) && parsed == body;
+    Json::CharReaderBuilder reader;
+    Json::CharReaderBuilder::strictMode(&reader.settings_);
+    std::string errors;
+    std::istringstream input(captured.body);
+    return Json::parseFromStream(reader, input, &parsed, &errors) && parsed == body;
 }
 
 bool checkUpdates(CRoute4Me& sdk)
@@ -135,13 +142,15 @@ bool checkRouteId(CRoute4Me& sdk)
         !matches("GET", endpoint + "?api_key=key%26value&optimization_problem_id=opt%2F1&wait_for_final_state=1",
                  Json::Value(), false) || sdk.get_json_resp()["routes"].size() != 2)
         return false;
-    for (const char* missing : {"{}", "{\"routes\":null}", "{\"routes\":[]}", "{\"routes\":[{}]}"}) {
-        prepare(missing);
-        id = "stale";
-        if (optimization_example::first_route_id(sdk, "opt", id) != 0 || !id.empty() || transfers != 1)
-            return false;
-    }
-    for (const char* malformed : {"[]", "{\"routes\":{}}", "{\"routes\":[null]}", "{\"routes\":[{\"route_id\":2}]}"}) {
+    prepare("{\"routes\":[]}");
+    id = "stale";
+    if (optimization_example::first_route_id(sdk, "opt", id) != 0 || !id.empty() || transfers != 1)
+        return false;
+    for (const char* malformed : {"[]", "{}", "{\"status\":false}", "{\"routes\":null}",
+            "{\"routes\":{}}", "{\"routes\":[null]}", "{\"routes\":[{}]}",
+            "{\"routes\":[{\"route_id\":null}]}", "{\"routes\":[{\"route_id\":\"\"}]}",
+            "{\"routes\":[{\"route_id\":2}]}", "{\"routes\":[]} trailing",
+            "{\"routes\":[],\"routes\":[{\"route_id\":\"ambiguous\"}]}"}) {
         prepare(malformed);
         id = "stale";
         if (optimization_example::first_route_id(sdk, "opt", id) != CRoute4Me::ERR_JSON || !id.empty() || transfers != 1)
@@ -213,6 +222,41 @@ bool checkFailures(CRoute4Me& sdk)
     prepare();
     return sdk.predict_optimization_time(object) == 0 && receiver == nullptr && receiverData == nullptr;
 }
+
+bool checkStrictResponses(CRoute4Me& sdk)
+{
+    const Json::Value object(Json::objectValue);
+    struct Failure { long status; const char* body; int expected; };
+    for (int operation = 0; operation < 3; ++operation) {
+        const auto call = [&]() {
+            if (operation == 0) return sdk.update_optimization("opt", object);
+            if (operation == 1) return sdk.get_hybrid_optimization("2027-01-02", 0);
+            return sdk.predict_optimization_time(object);
+        };
+        for (const auto& failure : {
+                Failure{400, "{\"ok\":true}", CRoute4Me::ERR_HTTP},
+                Failure{503, "{\"ok\":true}", CRoute4Me::ERR_HTTP},
+                Failure{202, "", CRoute4Me::ERR_CURL_EMPTY},
+                Failure{204, "", CRoute4Me::ERR_CURL_EMPTY},
+                Failure{200, "not JSON", CRoute4Me::ERR_JSON},
+                Failure{200, "{} trailing", CRoute4Me::ERR_JSON},
+                Failure{200, "{\"ok\":false,\"ok\":true}", CRoute4Me::ERR_JSON},
+                Failure{200, "{\"errors\":[\"rejected\"]}", CRoute4Me::ERR_API}}) {
+            prepare("{\"stale\":true}");
+            if (call() != 0 || !sdk.get_json_resp()["stale"].asBool())
+                return false;
+            prepare(failure.body);
+            responseStatus = failure.status;
+            if (call() != failure.expected || sdk.get_err_code() != failure.expected || transfers != 1 ||
+                sdk.get_raw_resp() != failure.body || sdk.get_json_resp().isMember("stale") || receiver || receiverData)
+                return false;
+            prepare();
+            if (call() != 0 || sdk.get_err_code() != 0 || !sdk.get_json_resp()["ok"].asBool())
+                return false;
+        }
+    }
+    return true;
+}
 }
 
 extern "C" void __real_curl_easy_reset(CURL*);
@@ -264,7 +308,7 @@ extern "C" CURLcode __wrap_curl_easy_getinfo(CURL*, CURLINFO info, ...)
     if (info != CURLINFO_RESPONSE_CODE) return CURLE_UNKNOWN_OPTION;
     va_list args;
     va_start(args, info);
-    *va_arg(args, long*) = 200;
+    *va_arg(args, long*) = responseStatus;
     va_end(args);
     return CURLE_OK;
 }
@@ -282,7 +326,7 @@ int main()
     {
         CRoute4Me sdk("key&value");
         passed = checkUpdates(sdk) && checkPredictionAndHybrid(sdk) && checkRouteId(sdk) &&
-                 checkLegacy(sdk) && checkFailures(sdk);
+                 checkLegacy(sdk) && checkFailures(sdk) && checkStrictResponses(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed) std::cerr << "Optimization operation or compatibility contract failed\n";

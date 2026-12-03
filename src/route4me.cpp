@@ -1336,7 +1336,7 @@ int CRoute4Me::update_optimization(const char* optimization_problem_id, const Js
     if (!validate(query))
         return m_err_code;
     Json::Value payload(body);
-    request_json(REQ_PUT, R4_API_HOST, query, payload);
+    request_json(REQ_PUT, R4_API_HOST, query, payload, JsonResponseMode::strict);
     return m_err_code;
 }
 
@@ -1354,7 +1354,8 @@ int CRoute4Me::get_hybrid_optimization(const char* target_date_string, int timez
     if (!validate(query))
         return m_err_code;
     Json::Value body;
-    request_json(REQ_GET, "https://api.route4me.com/api.v4/hybrid_date_optimization.php", query, body);
+    request_json(REQ_GET, "https://api.route4me.com/api.v4/hybrid_date_optimization.php", query, body,
+                 JsonResponseMode::strict);
     return m_err_code;
 }
 
@@ -1370,7 +1371,8 @@ int CRoute4Me::predict_optimization_time(const Json::Value& body)
     if (!validate(query))
         return m_err_code;
     Json::Value payload(body);
-    request_json(REQ_POST, "https://api.route4me.com/api.v4/predict-optimization-time.php", query, payload);
+    request_json(REQ_POST, "https://api.route4me.com/api.v4/predict-optimization-time.php", query, payload,
+                 JsonResponseMode::strict);
     return m_err_code;
 }
 
