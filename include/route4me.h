@@ -291,13 +291,13 @@ public:
     */
     int get_optimization(const char* optimization_problem_id);
 
-    /** \brief Returns optimization problem.
-    * \param states list of addresses for the optimization problem
-    * \param offset
-    * \param limit
+    /** \brief List a page of optimization problems.
+    * \param states comma-separated optimization states
+    * \param limit maximum number of problems to return
+    * \param offset number of problems to skip
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
-    int get_optimizations(const char* states, int offset, int limit);
+    int get_optimizations(const char* states, int limit, int offset);
 
     /** \brief Removes optimization problem.
     * \param fields

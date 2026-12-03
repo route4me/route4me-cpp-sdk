@@ -33,6 +33,21 @@ static bool check_optimization(CRoute4Me &sdk)
     return true;
 }
 
+static bool check_optimization_reads(CRoute4Me& sdk)
+{
+    const std::string endpoint = "https://www.route4me.com/api.v4/optimization_problem.php";
+    capturedRequest = {};
+    sdk.get_optimization("opt/1");
+    if (capturedRequest.method != "GET" || !capturedRequest.payload.empty() ||
+        capturedRequest.url != endpoint + "?api_key=test&optimization_problem_id=opt%2F1")
+        return false;
+
+    capturedRequest = {};
+    sdk.get_optimizations("1,2", 10, 5);
+    return capturedRequest.method == "GET" && capturedRequest.payload.empty() &&
+        capturedRequest.url == endpoint + "?api_key=test&limit=10&offset=5&state=1%2C2";
+}
+
 static bool check_destination_removal(CRoute4Me& sdk)
 {
     capturedRequest = {};
@@ -63,7 +78,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("test");
-        passed = check_optimization(sdk) && check_destination_removal(sdk);
+        passed = check_optimization(sdk) && check_optimization_reads(sdk) && check_destination_removal(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)
