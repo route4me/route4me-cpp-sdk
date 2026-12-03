@@ -602,6 +602,31 @@ public:
     int get_device_location(const char* route_id, int start_date, int end_date,
                             const char* period, bool last_position = false, const char* format = "json");
 
+    /** \brief List the telematics vendor catalog. */
+    int get_telematics_vendors();
+
+    /** \brief Retrieve a telematics catalog vendor by its nonempty identifier. */
+    int get_telematics_vendor(const char* vendor_id);
+
+    /** \brief Search the telematics vendor catalog with query filters.
+    * \param filters A JSON object, left unchanged. String filters include s
+    * (search text), country, size and feature. is_integrated accepts bool or
+    * integer 0/1; page and per_page accept nonnegative integers. Other non-null
+    * scalar query fields are forwarded; empty strings are omitted.
+    * The constructor's API key is always used.
+    * \return 0 on success, otherwise a validation or request error.
+    */
+    int search_telematics_vendors(const Json::Value& filters);
+
+    /** \brief Retrieve catalog vendors for comparison, including their features.
+    * \param vendor_ids Nonempty comma-delimited vendor identifiers.
+    * The unmodified server JSON is available through get_json_resp().
+    */
+    int compare_telematics_vendors(const char* vendor_ids);
+
+    /** \brief List vendors through the separate Route4Me OA endpoint. */
+    int get_oa_vendors();
+
     /**
      * \brief Batch geocoding
      * \param addresses
@@ -767,6 +792,7 @@ public:
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
     *MERGE_SERVICE, *SHARE_SERVICE, *ADDRESS_VISITED_SERVICE, *GEOCODER, *STREET_SERVICE, *USER_LICENSE_SERVICE,
     *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE, *R5_VEHICLE_PROFILES_HOST,
+    *TELEMATICS_VENDORS_HOST, *OA_VENDORS_HOST,
     *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING;
     static const char *Driving, *Walking, *Trucking; // TravelMode
     static const char *MI, *KM; // DistanceUnit

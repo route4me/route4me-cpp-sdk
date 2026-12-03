@@ -81,6 +81,8 @@ const char *CRoute4Me::USER_SERVICE = "https://www.route4me.com/api.v4/user.php"
 const char *CRoute4Me::VALIDATE_SESSION = "https://www.route4me.com/datafeed/session/validate_session.php";
 const char *CRoute4Me::CONFIG_SERVICE = "https://route4me.com/api.v4/configuration-settings.php";
 const char *CRoute4Me::VEHICLES_SERVICE = "https://www.route4me.com/api/vehicles/view_vehicles.php";
+const char *CRoute4Me::TELEMATICS_VENDORS_HOST = "https://telematics.route4me.com/api/vendors.php";
+const char *CRoute4Me::OA_VENDORS_HOST = "https://oa.route4me.com/api/v1/vendors";
 const char *CRoute4Me::R5_VEHICLE_PROFILES_HOST = "https://wh.route4me.com/modules/api/v5.0/vehicle-profiles";
 const char *CRoute4Me::PREVIEW_SERVICE = "https://www.route4me.com/actions/upload/csv-xls-preview.php";
 const char *CRoute4Me::UPLOAD_SERVICE = "https://www.route4me.com/actions/upload/upload.php";
@@ -1289,6 +1291,103 @@ int CRoute4Me::reverse_geocoding(const char *addresses, const char *format)
     }
     Json::Value null;
     request(CRoute4Me::REQ_POST, CRoute4Me::GEOCODER, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::get_telematics_vendors()
+{
+    return search_telematics_vendors(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_telematics_vendor(const char* vendor_id)
+{
+    if (!vendor_id || !*vendor_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: vendor_id";
+        return m_err_code;
+    }
+    Json::Value filters(Json::objectValue);
+    filters["vendor_id"] = vendor_id;
+    return search_telematics_vendors(filters);
+}
+
+int CRoute4Me::search_telematics_vendors(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    for (const char* field : {"s", "country", "size", "feature", "vendors"}) {
+        if (filters.isMember(field) && !filters[field].isString()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect string param: ") + field;
+            return m_err_code;
+        }
+    }
+    for (const char* field : {"page", "per_page"}) {
+        if (!filters.isMember(field))
+            continue;
+        const Json::Value& value = filters[field];
+        if (value.type() != Json::intValue && value.type() != Json::uintValue) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect integer param: ") + field;
+            return m_err_code;
+        }
+        if (!value.isUInt64()) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = std::string("expect non-negative param: ") + field;
+            return m_err_code;
+        }
+    }
+    if (filters.isMember("is_integrated")) {
+        const Json::Value& flag = filters["is_integrated"];
+        if (!flag.isBool() && flag.type() != Json::intValue && flag.type() != Json::uintValue) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect is_integrated as bool or integer 0/1";
+            return m_err_code;
+        }
+        if (!flag.isBool() && (!flag.isUInt64() || flag.asUInt64() > 1)) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect is_integrated as 0 or 1";
+            return m_err_code;
+        }
+    }
+
+    Json::Value props(filters);
+    props["api_key"] = m_key;
+    for (auto it = props.begin(); it != props.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        // Preserve wide integers and encode any exponent sign in real values.
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, TELEMATICS_VENDORS_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::compare_telematics_vendors(const char* vendor_ids)
+{
+    if (!vendor_ids || !*vendor_ids) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: vendors";
+        return m_err_code;
+    }
+    Json::Value filters(Json::objectValue);
+    filters["vendors"] = vendor_ids;
+    return search_telematics_vendors(filters);
+}
+
+int CRoute4Me::get_oa_vendors()
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, OA_VENDORS_HOST, props, body);
     return m_err_code;
 }
 
