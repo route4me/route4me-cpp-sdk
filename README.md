@@ -480,6 +480,7 @@ constructor API key in the query string:
 | Method | HTTP request |
 | --- | --- |
 | `get_address_book_contact_v5(id)` | GET `/show?address_id=...` |
+| `search_address_book_contacts_v5(filters)` | GET `/index/all` with explicit `offset` and `limit` |
 | `get_address_book_contacts_by_ids_v5(ids)` | POST `/show` with `{"address_ids":[...]}` |
 | `update_address_book_contact_v5(id, data)` | PUT `/{id}` with the supplied JSON object |
 | `remove_address_book_contacts_by_ids_v5(ids)` | DELETE `/delete` with `{"address_ids":[...]}` |
@@ -488,7 +489,14 @@ constructor API key in the query string:
 Single IDs must be nonempty strings. Update IDs are encoded as one path
 component. ID arrays must be nonempty and contain integers, including full-width
 64-bit values. The methods preserve the caller's objects, arrays and nested
-values. The area filter can contain `query`, `bounding_box` and `selected_areas`;
+values. Search requires an explicit nonnegative integer `offset` and positive
+integer `limit`; it makes one request without fetching more pages. Optional
+`query`, `fields` and `display` values are strings. Other non-null scalar query
+options are forwarded, numeric values retain their full width, and the
+constructor API key overrides any supplied key. The search rejects HTTP errors,
+empty responses and malformed or ambiguous JSON (including duplicate keys),
+and returns the server JSON without a job
+envelope. The area filter can contain `query`, `bounding_box` and `selected_areas`;
 it is sent as supplied without filling in defaults or removing fields.
 
 The two v5 deletion methods expose a job response in `get_json_resp()`:
@@ -501,7 +509,7 @@ location automatically. These methods reject non-success HTTP status codes,
 invalid JSON and empty responses other than 202; the raw response remains
 available. Other methods retain their existing response behavior.
 
-Set `ROUTE4ME_API_KEY` and select an operation in the build-only `AddressBookV5`
+Set `ROUTE4ME_API_KEY` and select an operation in the `AddressBookV5`
 example. Running it without arguments prints usage:
 
 ```text
@@ -510,6 +518,8 @@ AddressBookV5 get-many IDS_JSON_FILE
 AddressBookV5 update CONTACT_ID CONTACT_JSON_FILE
 AddressBookV5 delete-many IDS_JSON_FILE
 AddressBookV5 delete-areas FILTER_JSON_FILE
+AddressBookV5 search FILTERS_JSON_FILE
+AddressBookV5 delete-searched FILTERS_JSON_FILE
 ```
 
 An ID file contains an array such as `[12345,67890]`; an update file can contain
@@ -519,11 +529,22 @@ An ID file contains an array such as `[12345,67890]`; an update file can contain
 {"query":"Depot","bounding_box":null,"selected_areas":[{"type":"circle","value":{"center":{"lat":38.024654,"lng":-77.338814},"distance":10000}}]}
 ```
 
-Search-result deletion in the referenced SDK examples is a separate workflow:
-retrieve matching contacts, collect their IDs, then submit a bulk ID deletion.
-It does not establish a separate delete-by-search endpoint. Existing v4
-lookup, search, update and deletion methods are unchanged. CI builds the new
-example and runs offline request/response fixtures without provider calls.
+For example, a search file can contain
+`{"query":"ToDelete","fields":"address_id,address_alias","offset":20,"limit":10}`.
+Include `address_id` when selecting fields for deletion.
+The explicit `delete-searched` action retrieves exactly that page, checks every
+returned row for a positive, unique integer `address_id`, and submits one bulk
+ID deletion only after the entire page passes validation. A missing/malformed
+`results` array, invalid or duplicate IDs, or more results than the requested
+limit stop the operation before deletion. Zero matches produce a message and
+no deletion request. HTTP, JSON and transfer errors also stop the workflow;
+deletion errors are reported without retrying. An accepted deletion still
+uses the job response described above. The example does not fetch later pages
+or use a separate delete-by-search endpoint.
+
+Existing v4 lookup, search, update and deletion methods are unchanged. CI
+builds the example, checks its no-argument usage path and runs offline
+request/response fixtures without provider calls.
 
 ## Address barcodes
 
