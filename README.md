@@ -535,13 +535,17 @@ The two v5 deletion methods and both job reads expose a job response in `get_jso
 `{"status":202,"jobId":"...","location":"...","data":null}`. `status` is
 the HTTP status; `jobId` and `location` come from `X-Job-Id` and `Location`
 headers (empty strings if absent). `data` contains the server JSON, or null
-for an empty HTTP 202 response. A 202 response means the job was accepted,
-not that contacts have already been deleted. The SDK does not follow the job
-location automatically. These methods reject non-success HTTP status codes,
-invalid JSON and empty responses other than 202; the raw response remains
-available. To check a job, pass the returned job ID to the status or result
-method. Each call makes one GET request and encodes the ID as a single path
-segment. The depot list returns the server's JSON directly.
+for an empty HTTP 202 response. A 202 response to a deletion means the job was
+accepted. Pass the job ID to the status or result method to read the next state.
+Each call makes one GET request and encodes the ID as a single path segment.
+
+A status read can return HTTP 200 while the job runs. Its `runningTime` field
+contains the `X-R4M-Async-Job-Running-Time` header in seconds as a string, or
+an empty string if absent. HTTP 303 exposes the result `location` and the
+server's `data.status` (`processed` or `failed`) when a body is present.
+The caller chooses when to request the result. A result read reports HTTP
+errors through the SDK error code and preserves the raw response body.
+The depot list returns the server's JSON directly.
 
 Set `ROUTE4ME_API_KEY` and select an operation in the `AddressBookV5`
 example. Running it without arguments prints usage:

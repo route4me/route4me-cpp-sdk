@@ -327,17 +327,40 @@ bool checkSearch(CRoute4Me& sdk)
 
 bool checkDepotAndJobReads(CRoute4Me& sdk)
 {
-    respond({{"", 202, CURLE_OK, {"Location: /pending/42\r\n", "X-Job-Id: 42\r\n"}}});
+    respond({{R"({"status":"processing","code":200})", 200, CURLE_OK,
+              {"HTTP/2 200\r\n", "X-R4M-Async-Job-Running-Time: 17\r\n"}}});
     if (sdk.get_address_book_job_status_v5("job /42?") != 0 ||
         !matches("GET", "/job-tracker/status/job%20%2F42%3F") || requests.size() != 1 ||
-        sdk.get_json_resp()["status"] != 202 || sdk.get_json_resp()["jobId"] != "42" ||
-        sdk.get_json_resp()["location"] != "/pending/42" || !sdk.get_json_resp()["data"].isNull())
+        sdk.get_json_resp()["status"] != 200 || sdk.get_json_resp()["runningTime"] != "17" ||
+        sdk.get_json_resp()["data"]["status"] != "processing")
+        return false;
+
+    for (const std::string state : {"processed", "failed"}) {
+        const std::string finalBody = "{\"status\":\"" + state + "\",\"code\":303}";
+        respond({{finalBody, 303, CURLE_OK, {"HTTP/1.1 100 Continue\r\n", "X-R4M-Async-Job-Running-Time: 999\r\n",
+                                            "HTTP/2 303\r\n", "Location: https://result.invalid/job/42\r\n"}}});
+        if (sdk.get_address_book_job_status_v5("42") != 0 || !matches("GET", "/job-tracker/status/42") ||
+            requests.size() != 1 || sdk.get_json_resp()["status"] != 303 || sdk.get_json_resp()["runningTime"] != "" ||
+            sdk.get_json_resp()["location"] != "https://result.invalid/job/42" ||
+            sdk.get_json_resp()["data"]["status"] != state || sdk.get_raw_resp() != finalBody)
+            return false;
+    }
+
+    respond({{"", 303, CURLE_OK, {"Location: /job-result/42\r\n"}}});
+    if (sdk.get_address_book_job_status_v5("42") != 0 || requests.size() != 1 ||
+        sdk.get_json_resp()["location"] != "/job-result/42" || !sdk.get_json_resp()["data"].isNull())
+        return false;
+
+    respond({{"{}", 302}, {"{}", 303}});
+    if (sdk.get_address_book_job_status_v5("42") != CRoute4Me::ERR_HTTP ||
+        sdk.get_address_book_job_result_v5("42") != CRoute4Me::ERR_HTTP || requests.size() != 2)
         return false;
 
     respond({{R"({"status":true,"processed":4})"}});
     if (sdk.get_address_book_job_result_v5("..") != 0 || !matches("GET", "/job-tracker/result/%2E%2E") ||
         sdk.get_json_resp()["status"] != 200 || sdk.get_json_resp()["jobId"] != "" ||
-        sdk.get_json_resp()["data"]["processed"] != 4 || requests.size() != 1)
+        sdk.get_json_resp()["data"]["processed"] != 4 || sdk.get_json_resp().isMember("runningTime") ||
+        requests.size() != 1)
         return false;
 
     respond({{R"({"message":"unknown job"})", 404}});

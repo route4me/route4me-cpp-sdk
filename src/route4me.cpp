@@ -777,7 +777,7 @@ int CRoute4Me::get_address_book_depots_v5()
     return m_err_code;
 }
 
-int CRoute4Me::get_address_book_job_v5(const char* operation, const char* job_id)
+int CRoute4Me::get_address_book_job_v5(const char* job_id, JsonResponseMode mode)
 {
     Json::Value query(Json::objectValue);
     query["api_key"] = m_key;
@@ -794,20 +794,21 @@ int CRoute4Me::get_address_book_job_v5(const char* operation, const char* job_id
         m_err_msg = "cannot encode address book job ID";
         return m_err_code;
     }
-    const std::string url = std::string(address_book_v5) + "/job-tracker/" + operation + "/" + encoded;
+    const char* tracker = mode == JsonResponseMode::job_status ? "/job-tracker/status/" : "/job-tracker/result/";
+    const std::string url = std::string(address_book_v5) + tracker + encoded;
     Json::Value body;
-    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::job);
+    request_json(REQ_GET, url.c_str(), query, body, mode);
     return m_err_code;
 }
 
 int CRoute4Me::get_address_book_job_status_v5(const char* job_id)
 {
-    return get_address_book_job_v5("status", job_id);
+    return get_address_book_job_v5(job_id, JsonResponseMode::job_status);
 }
 
 int CRoute4Me::get_address_book_job_result_v5(const char* job_id)
 {
-    return get_address_book_job_v5("result", job_id);
+    return get_address_book_job_v5(job_id, JsonResponseMode::job);
 }
 
 int CRoute4Me::request_address_book_ids_v5(ReqType method, const char* operation,
@@ -2546,6 +2547,7 @@ using CurlString = std::unique_ptr<char, decltype(&curl_free)>;
 struct JobHeaders {
     std::string id;
     std::string location;
+    std::optional<std::string> running_time;
 };
 
 size_t read_job_headers(char* contents, size_t size, size_t count, void* context)
@@ -2560,6 +2562,8 @@ size_t read_job_headers(char* contents, size_t size, size_t count, void* context
         if (line.starts_with("HTTP/")) {
             headers.id.clear();
             headers.location.clear();
+            if (headers.running_time)
+                headers.running_time->clear();
         } else {
             const auto colon = line.find(':');
             if (colon != std::string_view::npos) {
@@ -2572,6 +2576,9 @@ size_t read_job_headers(char* contents, size_t size, size_t count, void* context
                     headers.id = value;
                 else if (colon == 8 && curl_strnequal(contents, "location", 8))
                     headers.location = value;
+                else if (headers.running_time && colon == sizeof("x-r4m-async-job-running-time") - 1 &&
+                         curl_strnequal(contents, "x-r4m-async-job-running-time", colon))
+                    *headers.running_time = value;
             }
         }
     } catch (const std::bad_alloc&) {
@@ -2669,7 +2676,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
                                 curl_mime *form, curl_httppost *legacy_form, bool json_headers,
                                 JsonResponseMode mode)
 {
-    const bool job_response = mode == JsonResponseMode::job;
+    const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
     const bool strict_json_response = mode == JsonResponseMode::strict;
     if (!m_curl) {
         m_err_code = ERR_CURL;
@@ -2682,6 +2689,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     std::optional<JobHeaders> job_headers;
     if (job_response)
         job_headers.emplace();
+    if (mode == JsonResponseMode::job_status)
+        job_headers->running_time.emplace();
     if (job_response || strict_json_response) {
         m_raw_resp.clear();
         m_json_resp = Json::Value();
@@ -2791,14 +2800,15 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             return false;
         }
         m_raw_resp.swap(body);
-        if (status < 200 || status >= 300) {
+        const bool job_result_available = mode == JsonResponseMode::job_status && status == 303;
+        if ((status < 200 || status >= 300) && !job_result_available) {
             m_err_code = ERR_HTTP;
             m_err_msg = "HTTP status " + std::to_string(status);
             return false;
         }
         Json::Value data;
         if (m_raw_resp.empty()) {
-            if (!job_response || status != 202) {
+            if (!(job_response && status == 202) && !(job_result_available && !job_headers->location.empty())) {
                 m_err_code = ERR_CURL_EMPTY;
                 m_err_msg = "empty http response";
                 return false;
@@ -2806,7 +2816,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         } else {
             Json::CharReaderBuilder reader;
             reader["failIfExtra"] = true;
-            if (strict_json_response)
+            if (strict_json_response || (job_response && method == REQ_GET))
                 Json::CharReaderBuilder::strictMode(&reader.settings_);
             std::istringstream input(m_raw_resp);
             std::string errors;
@@ -2826,6 +2836,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             m_json_resp["status"] = static_cast<int>(status);
             m_json_resp["jobId"] = job_headers->id;
             m_json_resp["location"] = job_headers->location;
+            if (job_headers->running_time)
+                m_json_resp["runningTime"] = *job_headers->running_time;
             m_json_resp["data"] = data;
         } else {
             m_json_resp = std::move(data);
