@@ -318,6 +318,14 @@ public:
     */
     int get_address_book_contacts_by_text(const char*);
 
+    /** \brief Search or list v4 address book contacts with explicit query options.
+    * Optional string fields: query, fields (comma-separated), and display.
+    * Optional nonnegative integer fields: offset and limit; no defaults are added.
+    * Other non-null scalar options are forwarded. Input is unchanged, and the
+    * constructor supplies the API key. Empty string options are omitted.
+    */
+    int search_address_book_contacts(const Json::Value& filters);
+
     /** \brief get all contacts from address book
     * \param props - contact data as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -341,6 +349,12 @@ public:
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int remove_address_book_contacts(const char* text);
+
+    /** \brief Remove v4 address book contacts using a JSON address_ids body.
+    * \param address_ids Nonempty array of integer or nonempty string identifiers.
+    * Identifier values and the caller's array are left unchanged.
+    */
+    int remove_address_book_contacts_by_ids(const Json::Value& address_ids);
 
     /** \brief add avoidance zone
     * \param territory_id

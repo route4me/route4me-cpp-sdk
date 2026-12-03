@@ -444,6 +444,42 @@ int CRoute4Me::get_address_book_contacts_by_text(const char* searchText)
     return m_err_code;
 }
 
+int CRoute4Me::search_address_book_contacts(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    for (const char* field : {"query", "fields", "display"}) {
+        if (filters.isMember(field) && !filters[field].isString()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect string param: ") + field;
+            return m_err_code;
+        }
+    }
+    for (const char* field : {"offset", "limit"}) {
+        if (filters.isMember(field) &&
+            !((filters[field].type() == Json::intValue && filters[field].asInt64() >= 0) ||
+              filters[field].type() == Json::uintValue)) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect nonnegative integer param: ") + field;
+            return m_err_code;
+        }
+    }
+    Json::Value query(filters);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isObject() || it->isArray()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, R4_ADDRESS_BOOK, query, body);
+    return m_err_code;
+}
+
 int CRoute4Me::get_address_book_contacts(const char * address_id)
 {
     Json::Value props(Json::objectValue);
@@ -492,6 +528,36 @@ int CRoute4Me::remove_address_book_contacts(const char * address_id)
         return m_err_code;
     Json::Value null;
     request(CRoute4Me::REQ_DELETE, CRoute4Me::R4_ADDRESS_BOOK, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::remove_address_book_contacts_by_ids(const Json::Value& address_ids)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if (!address_ids.isArray()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect an array of address identifiers";
+        return m_err_code;
+    }
+    if (address_ids.empty()) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect at least one address identifier";
+        return m_err_code;
+    }
+    for (const auto& id : address_ids) {
+        if (!(id.type() == Json::intValue || id.type() == Json::uintValue ||
+              (id.isString() && !id.asString().empty()))) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect integer or nonempty string address identifiers";
+            return m_err_code;
+        }
+    }
+    Json::Value body(Json::objectValue);
+    body["address_ids"] = address_ids;
+    request_json(REQ_DELETE, R4_ADDRESS_BOOK, query, body);
     return m_err_code;
 }
 

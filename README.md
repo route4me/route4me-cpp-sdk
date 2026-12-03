@@ -347,6 +347,45 @@ For example, a search file can contain:
 {"s":"Fleet","country":"GB","size":"global","feature":"vehicle_tracking","is_integrated":1,"page":1,"per_page":15}
 ```
 
+## Address book v4 operations
+
+`search_address_book_contacts(filters)` accepts a JSON object with optional
+`query`, `fields` (comma-separated) and `display` strings, plus nonnegative
+integer `offset` and `limit`. Use `display` values `routed` or `unrouted` to
+select those contacts. Omit `query` to list a page of contacts. No pagination
+defaults are added. Other non-null scalar options are forwarded, empty strings
+are omitted, and the constructor supplies the API key. The filter object is
+left unchanged.
+
+`remove_address_book_contacts_by_ids(ids)` sends a DELETE request with the JSON
+body `{"address_ids":[...]}`. Supply a nonempty array of integer or nonempty string
+IDs; their types and values are preserved. Both new methods use
+`https://www.route4me.com/api.v4/address_book.php`.
+
+The existing lookup, update and single-ID deletion methods retain their query
+parameters and behavior. `get_address_book_contacts_by_text(text)` and the
+no-argument `get_address_book_contacts()` still use `limit=10` and `offset=0`.
+
+Set `ROUTE4ME_API_KEY` and select one operation in the `AddressBookOperations`
+example. Running it without arguments prints usage:
+
+```text
+AddressBookOperations get CONTACT_ID
+AddressBookOperations update CONTACT_ID CONTACT_JSON_FILE
+AddressBookOperations delete CONTACT_ID
+AddressBookOperations delete-many IDS_JSON_FILE
+AddressBookOperations search FILTERS_JSON_FILE
+```
+
+An update file can contain `{"address_alias":"Receiving desk"}`. A deletion
+file contains only the ID array, for example `[12345,"67890"]`. A search file
+can contain
+`{"query":"Depot","fields":"address_id,address_alias","offset":20,"limit":10,"display":"unrouted"}`.
+To list a page, use `{"offset":20,"limit":10}`.
+Update and delete actions change stored contacts. The example is built by CI;
+only request-capture tests run, without provider calls or credentials. These
+operations demonstrate v4 behavior and do not add v5 address-book methods.
+
 ### More examples
 
 To authenticate a member, set `ROUTE4ME_API_KEY`, `ROUTE4ME_MEMBER_EMAIL`
