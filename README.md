@@ -366,6 +366,50 @@ Create, update and delete change account data. The example is built with the
 other examples; it is not registered as a test. Offline tests capture requests
 without contacting Route4Me or reading credentials.
 
+## Vehicle capacity profiles
+
+Capacity profiles use the separate
+`https://wh.route4me.com/modules/api/v5.0/vehicle-capacity-profiles` resource.
+Use `create_vehicle_capacity_profile(data)` for POST, `get_vehicle_capacity_profiles()`
+for GET, and `get_vehicle_capacity_profile(id)`,
+`update_vehicle_capacity_profile(id, data)` and `delete_vehicle_capacity_profile(id)`
+for GET, PATCH and DELETE on `/{id}`. IDs must be nonempty and are URL encoded.
+The constructor's API key is sent in the query. These methods return server JSON
+through `get_json_resp()` and report HTTP and malformed-response failures.
+
+Create and update preserve the supplied JSON object. Typical capacity fields
+are `name`, `max_volume`, `max_weight`, `max_items_number`, `max_revenue`,
+`max_volume_unit` and `max_weight_unit`. These are capacity limits, distinct from
+the commercial attributes managed by `get_vehicle_profiles()` and
+`update_vehicle_profile()`.
+
+The list overload accepts an object of non-null scalar query options. For example,
+`{"page":1,"per_page":25,"max_volume":99.99}` selects a page and a capacity value.
+Option names are sent as provided: `per_page` is not renamed to `perPage`, and
+no pagination defaults or aliases are inserted. Numeric values retain their
+full width, booleans are sent as `true`/`false`, and empty strings are omitted.
+Nested `filters` objects and `order_by` arrays are not supported by this overload.
+The no-argument overload leaves pagination to the service; neither overload
+automatically fetches subsequent pages.
+
+Set `ROUTE4ME_API_KEY` and run exactly one selected action:
+
+```text
+./build/test/VehicleCapacityProfiles list
+./build/test/VehicleCapacityProfiles list options.json
+./build/test/VehicleCapacityProfiles create capacity.json
+./build/test/VehicleCapacityProfiles get 123
+./build/test/VehicleCapacityProfiles update 123 changes.json
+./build/test/VehicleCapacityProfiles delete 123
+```
+
+For example, `capacity.json` can contain
+`{"name":"Delivery van","max_volume":20,"max_volume_unit":"cu m","max_weight":1000,"max_weight_unit":"kg","max_items_number":50,"max_revenue":5000}`.
+Create, update and delete change account data. Without arguments the example
+only prints usage. Hosted CI builds it and runs offline request tests with
+synthetic credentials, sharing the simulated transport with the order-field
+regressions. No provider calls are made by the tests.
+
 ## Address book groups
 
 `get_address_book_groups()` lists groups with a GET request to

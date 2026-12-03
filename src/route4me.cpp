@@ -114,6 +114,7 @@ const char *CRoute4Me::VEHICLES_SERVICE = "https://www.route4me.com/api/vehicles
 const char *CRoute4Me::TELEMATICS_VENDORS_HOST = "https://telematics.route4me.com/api/vendors.php";
 const char *CRoute4Me::OA_VENDORS_HOST = "https://oa.route4me.com/api/v1/vendors";
 const char *CRoute4Me::R5_VEHICLE_PROFILES_HOST = "https://wh.route4me.com/modules/api/v5.0/vehicle-profiles";
+const char *CRoute4Me::R5_VEHICLE_CAPACITY_PROFILES_HOST = "https://wh.route4me.com/modules/api/v5.0/vehicle-capacity-profiles";
 const char *CRoute4Me::PREVIEW_SERVICE = "https://www.route4me.com/actions/upload/csv-xls-preview.php";
 const char *CRoute4Me::UPLOAD_SERVICE = "https://www.route4me.com/actions/upload/upload.php";
 const char *CRoute4Me::UPLOAD_GEOCODING = "https://www.route4me.com/actions/upload/csv-xls-geocode.php";
@@ -2390,6 +2391,84 @@ int CRoute4Me::delete_vehicle_profile(const char* profile_id)
 int CRoute4Me::update_vehicle_profile(const char* profile_id, const Json::Value& data)
 {
     return request_vehicle_profile(REQ_PATCH, profile_id, data);
+}
+
+int CRoute4Me::get_vehicle_capacity_profiles()
+{
+    return get_vehicle_capacity_profiles(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_vehicle_capacity_profiles(const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar capacity profile query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric() || it->isBool())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, R5_VEHICLE_CAPACITY_PROFILES_HOST, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if ((method == REQ_POST || method == REQ_PATCH) && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect capacity profile data as a JSON object";
+        return m_err_code;
+    }
+    std::string url(R5_VEHICLE_CAPACITY_PROFILES_HOST);
+    if (method != REQ_POST) {
+        if (!profile_id || !*profile_id) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect nonempty capacity profile ID";
+            return m_err_code;
+        }
+        std::string encoded;
+        if (!encode_url_component(m_curl, profile_id, encoded)) {
+            m_err_code = ERR_CURL;
+            m_err_msg = "cannot encode capacity profile URL";
+            return m_err_code;
+        }
+        if (encoded == ".") encoded = "%2E";
+        else if (encoded == "..") encoded = "%2E%2E";
+        url += "/" + encoded;
+    }
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::create_vehicle_capacity_profile(const Json::Value& data)
+{
+    return request_vehicle_capacity_profile(REQ_POST, nullptr, data);
+}
+
+int CRoute4Me::get_vehicle_capacity_profile(const char* profile_id)
+{
+    return request_vehicle_capacity_profile(REQ_GET, profile_id, Json::Value());
+}
+
+int CRoute4Me::delete_vehicle_capacity_profile(const char* profile_id)
+{
+    return request_vehicle_capacity_profile(REQ_DELETE, profile_id, Json::Value());
+}
+
+int CRoute4Me::update_vehicle_capacity_profile(const char* profile_id, const Json::Value& data)
+{
+    return request_vehicle_capacity_profile(REQ_PATCH, profile_id, data);
 }
 
 int CRoute4Me::preview_file(const char *id, const char *format)

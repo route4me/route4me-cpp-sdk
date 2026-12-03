@@ -1,25 +1,14 @@
-#include "CurlRequestCapture.h"
+#include "SimulatedCurl.h"
 
-#include <cstdarg>
 #include <iostream>
 #include <sstream>
-#include <string_view>
 #include <curl/curl.h>
 #include <route4me.h>
 
 namespace {
-CapturedRequest pending, captured;
-std::string customMethod;
-curl_write_callback receiver = nullptr;
-void* receiverData = nullptr;
-std::string response = "{\"status\":true,\"extension\":null}";
-long status = 200;
-CURLcode transferResult = CURLE_OK;
-bool failInfo = false, failSetopt = false;
-unsigned transfers = 0;
+using namespace simulated_curl;
 const std::string endpoint = "https://api.route4me.com/api.v4/order_custom_user_fields.php";
 
-bool detached() { return !receiver && !receiverData; }
 
 bool matches(const std::string& method, const Json::Value& body = Json::Value())
 {
@@ -173,82 +162,6 @@ bool checkErrorsAndReuse(CRoute4Me& sdk)
     response = "[]";
     return sdk.get_order_custom_user_fields() == 0 && matches("GET");
 }
-}
-
-extern "C" void __real_curl_easy_reset(CURL*);
-extern "C" void __wrap_curl_easy_reset(CURL* handle)
-{
-    pending = {};
-    customMethod.clear();
-    receiver = nullptr;
-    receiverData = nullptr;
-    __real_curl_easy_reset(handle);
-}
-
-extern "C" CURLcode __wrap_curl_easy_setopt(CURL*, CURLoption option, ...)
-{
-    if (failSetopt && option == CURLOPT_URL)
-        return CURLE_OUT_OF_MEMORY;
-    va_list args;
-    va_start(args, option);
-    if (option == CURLOPT_URL)
-        pending.url = va_arg(args, const char*);
-    else if (option == CURLOPT_CUSTOMREQUEST)
-        customMethod = va_arg(args, const char*);
-    else if (option == CURLOPT_HTTPGET && va_arg(args, long))
-        pending.method = "GET";
-    else if (option == CURLOPT_POST && va_arg(args, long))
-        pending.method = "POST";
-    else if (option == CURLOPT_POSTFIELDS) {
-        pending.payload = va_arg(args, const char*);
-        pending.method = "POST";
-    } else if (option == CURLOPT_WRITEFUNCTION)
-        receiver = va_arg(args, curl_write_callback);
-    else if (option == CURLOPT_WRITEDATA)
-        receiverData = va_arg(args, void*);
-    else if (option == CURLOPT_HTTPHEADER) {
-        for (auto* header = va_arg(args, curl_slist*); header; header = header->next)
-            pending.headers.emplace_back(header->data);
-    }
-    va_end(args);
-    return CURLE_OK;
-}
-
-extern "C" CURLcode __wrap_curl_easy_perform(CURL*)
-{
-    ++transfers;
-    captured = pending;
-    if (!customMethod.empty())
-        captured.method = customMethod;
-    if (transferResult != CURLE_OK)
-        return transferResult;
-    if (!receiver || !receiverData)
-        return CURLE_FAILED_INIT;
-    if (!response.empty() && receiver(response.data(), 1, response.size(), receiverData) != response.size())
-        return CURLE_WRITE_ERROR;
-    return CURLE_OK;
-}
-
-extern "C" CURLcode __wrap_curl_easy_getinfo(CURL*, CURLINFO info, ...)
-{
-    if (failInfo || (info != CURLINFO_RESPONSE_CODE && info != CURLINFO_REDIRECT_URL))
-        return CURLE_BAD_FUNCTION_ARGUMENT;
-    va_list args;
-    va_start(args, info);
-    if (info == CURLINFO_RESPONSE_CODE)
-        *va_arg(args, long*) = status;
-    else
-        *va_arg(args, char**) = nullptr; // This fixture supplies no Location header.
-    va_end(args);
-    return CURLE_OK;
-}
-
-extern "C" char* __real_curl_easy_escape(CURL*, const char*, int);
-extern "C" char* __wrap_curl_easy_escape(CURL* handle, const char* text, int length)
-{
-    if (std::string_view(text, length) == "escape-failure")
-        return nullptr;
-    return __real_curl_easy_escape(handle, text, length);
 }
 
 int main()
