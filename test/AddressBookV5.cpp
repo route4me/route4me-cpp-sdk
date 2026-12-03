@@ -8,23 +8,26 @@
 int main(int argc, char** argv)
 {
     const std::string action = argc > 1 ? argv[1] : "";
-    if (!(((action == "get" || action == "get-many" || action == "delete-many" ||
-            action == "delete-areas" || action == "search" || action == "delete-searched") && argc == 3) ||
-          (action == "update" && argc == 4))) {
+    const bool readById = action == "get" || action == "job-status" || action == "job-result";
+    const bool fileAction = action == "get-many" || action == "delete-many" || action == "delete-areas" ||
+                            action == "search" || action == "delete-searched";
+    const bool valid = ((readById || fileAction) && argc == 3) || (action == "update" && argc == 4) ||
+                       (action == "depots" && argc == 2);
+    if (!valid) {
         std::cout << "Usage: AddressBookV5 get ID | get-many IDS.json | update ID CONTACT.json |\n"
                   << "  delete-many IDS.json | delete-areas FILTER.json | search FILTERS.json |\n"
-                  << "  delete-searched FILTERS.json\n"
+                  << "  delete-searched FILTERS.json | depots | job-status JOB_ID | job-result JOB_ID\n"
                   << "Search actions require explicit offset and positive limit; only that page is processed.\n"
                   << "Set ROUTE4ME_API_KEY. Update and delete actions change stored contacts.\n"
                   << "A deletion status of 202 means queued, not completed.\n";
         return argc == 1 ? 0 : 1;
     }
-    if ((action == "get" || action == "update") && !*argv[2]) {
-        std::cerr << "Supply a nonempty contact ID.\n";
+    if ((readById || action == "update") && !*argv[2]) {
+        std::cerr << "Supply a nonempty ID.\n";
         return 1;
     }
     Json::Value data;
-    if (action != "get") {
+    if (fileAction || action == "update") {
         std::ifstream input(argv[argc - 1]);
         Json::CharReaderBuilder reader;
         reader["failIfExtra"] = true;
@@ -48,6 +51,12 @@ int main(int argc, char** argv)
         Json::ArrayIndex matches = 0;
         if (action == "get")
             result = sdk.get_address_book_contact_v5(argv[2]);
+        else if (action == "depots")
+            result = sdk.get_address_book_depots_v5();
+        else if (action == "job-status")
+            result = sdk.get_address_book_job_status_v5(argv[2]);
+        else if (action == "job-result")
+            result = sdk.get_address_book_job_result_v5(argv[2]);
         else if (action == "get-many")
             result = sdk.get_address_book_contacts_by_ids_v5(data);
         else if (action == "update")

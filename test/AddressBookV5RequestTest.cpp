@@ -325,6 +325,44 @@ bool checkSearch(CRoute4Me& sdk)
     return detached() && !unexpectedRequest;
 }
 
+bool checkDepotAndJobReads(CRoute4Me& sdk)
+{
+    respond({{"", 202, CURLE_OK, {"Location: /pending/42\r\n", "X-Job-Id: 42\r\n"}}});
+    if (sdk.get_address_book_job_status_v5("job /42?") != 0 ||
+        !matches("GET", "/job-tracker/status/job%20%2F42%3F") || requests.size() != 1 ||
+        sdk.get_json_resp()["status"] != 202 || sdk.get_json_resp()["jobId"] != "42" ||
+        sdk.get_json_resp()["location"] != "/pending/42" || !sdk.get_json_resp()["data"].isNull())
+        return false;
+
+    respond({{R"({"status":true,"processed":4})"}});
+    if (sdk.get_address_book_job_result_v5("..") != 0 || !matches("GET", "/job-tracker/result/%2E%2E") ||
+        sdk.get_json_resp()["status"] != 200 || sdk.get_json_resp()["jobId"] != "" ||
+        sdk.get_json_resp()["data"]["processed"] != 4 || requests.size() != 1)
+        return false;
+
+    respond({{R"({"message":"unknown job"})", 404}});
+    if (sdk.get_address_book_job_result_v5("missing") != CRoute4Me::ERR_HTTP || !sdk.get_json_resp().isNull() ||
+        sdk.get_raw_resp() != R"({"message":"unknown job"})" || requests.size() != 1)
+        return false;
+
+    respond({});
+    rejectEscape = true;
+    if (sdk.get_address_book_job_result_v5(nullptr) != CRoute4Me::ERR_PARAM ||
+        sdk.get_address_book_job_status_v5("") != CRoute4Me::ERR_PARAM ||
+        sdk.get_address_book_job_status_v5("escape-failure") != CRoute4Me::ERR_CURL || !requests.empty())
+        return false;
+
+    respond({{R"([{"address_id":42,"is_depot":true}])"}});
+    if (sdk.get_address_book_depots_v5() != 0 || !matches("GET", "/depots") ||
+        !sdk.get_json_resp().isArray() || sdk.get_json_resp().size() != 1 ||
+        sdk.get_json_resp()[0]["address_id"] != 42 || jobHeaderCapture != std::vector<bool>{false})
+        return false;
+
+    respond({{"invalid JSON"}});
+    return sdk.get_address_book_depots_v5() == CRoute4Me::ERR_JSON && sdk.get_json_resp().isNull() &&
+           requests.size() == 1 && detached();
+}
+
 bool checkSearchedRemoval(CRoute4Me& sdk)
 {
     const auto filters = page();
@@ -497,7 +535,7 @@ int main()
     {
         CRoute4Me sdk("key&value");
         passed = checkRequests(sdk) && checkJobs(sdk) && checkErrors(sdk) && checkValidation(sdk) &&
-                 checkSearch(sdk) && checkSearchedRemoval(sdk);
+                 checkSearch(sdk) && checkSearchedRemoval(sdk) && checkDepotAndJobReads(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)

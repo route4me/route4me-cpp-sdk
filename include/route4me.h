@@ -401,6 +401,17 @@ public:
     */
     int remove_address_book_contacts_by_areas_v5(const Json::Value& filter);
 
+    /** Retrieve depot addresses. On success get_json_resp() holds the server JSON. */
+    int get_address_book_depots_v5();
+    /** Read the status of an address book job once using its nonempty ID.
+    * Returns the same HTTP status, jobId, location and data as a v5 job submission.
+    */
+    int get_address_book_job_status_v5(const char* job_id);
+    /** Retrieve the result of an address book job once using its nonempty ID.
+    * The HTTP status and server JSON are available in get_json_resp()["status"] and ["data"].
+    */
+    int get_address_book_job_result_v5(const char* job_id);
+
     /** \brief add avoidance zone
     * \param territory_id
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -928,6 +939,7 @@ protected:
 
 private:
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
+    int get_address_book_job_v5(const char* operation, const char* job_id);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
                                      const Json::Value& data, bool single_connection);
     int set_member_destination_flag(const char* endpoint, const char* route_id, const char* address_id,

@@ -39,6 +39,17 @@ bool encode_url_component(CURL *curl, std::string_view input, std::string& outpu
     return true;
 }
 
+bool encode_path_segment(CURL* curl, std::string_view value, std::string& encoded)
+{
+    if (!encode_url_component(curl, value, encoded))
+        return false;
+    if (encoded == ".")
+        encoded = "%2E";
+    else if (encoded == "..")
+        encoded = "%2E%2E";
+    return true;
+}
+
 bool append_query_name(CURL* curl, std::string_view name, std::string& url)
 {
     // libcurl leaves RFC 3986 unreserved ASCII bytes unchanged.
@@ -742,20 +753,61 @@ int CRoute4Me::update_address_book_contact_v5(const char* address_id, const Json
         return m_err_code;
     }
     std::string encoded;
-    if (!encode_url_component(m_curl, address_id, encoded)) {
+    if (!encode_path_segment(m_curl, address_id, encoded)) {
         m_err_code = ERR_CURL;
         m_err_msg = "cannot encode address identifier";
         return m_err_code;
     }
-    if (encoded == ".")
-        encoded = "%2E";
-    else if (encoded == "..")
-        encoded = "%2E%2E";
     const std::string url = std::string(address_book_v5) + "/" + encoded;
     query["api_key"] = m_key;
     Json::Value body(data);
     request_json(REQ_PUT, url.c_str(), query, body);
     return m_err_code;
+}
+
+int CRoute4Me::get_address_book_depots_v5()
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    const std::string url = std::string(address_book_v5) + "/depots";
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_address_book_job_v5(const char* operation, const char* job_id)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if (!job_id || !*job_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a nonempty address book job ID";
+        return m_err_code;
+    }
+    std::string encoded;
+    if (!encode_path_segment(m_curl, job_id, encoded)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode address book job ID";
+        return m_err_code;
+    }
+    const std::string url = std::string(address_book_v5) + "/job-tracker/" + operation + "/" + encoded;
+    Json::Value body;
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::job);
+    return m_err_code;
+}
+
+int CRoute4Me::get_address_book_job_status_v5(const char* job_id)
+{
+    return get_address_book_job_v5("status", job_id);
+}
+
+int CRoute4Me::get_address_book_job_result_v5(const char* job_id)
+{
+    return get_address_book_job_v5("result", job_id);
 }
 
 int CRoute4Me::request_address_book_ids_v5(ReqType method, const char* operation,
