@@ -12,12 +12,14 @@
 #include <new>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include "../include/route4me.h"
 
 namespace {
 const char* address_barcodes_host = "https://wh.route4me.com/modules/api/v5.0/address-barcodes";
+const char* address_book_v5 = "https://wh.route4me.com/modules/api/v5.0/address-book/addresses";
 
 bool encode_url_component(CURL *curl, std::string_view input, std::string& output)
 {
@@ -640,6 +642,115 @@ int CRoute4Me::remove_address_book_contacts_by_ids(const Json::Value& address_id
     Json::Value body(Json::objectValue);
     body["address_ids"] = address_ids;
     request_json(REQ_DELETE, R4_ADDRESS_BOOK, query, body);
+    return m_err_code;
+}
+
+int CRoute4Me::get_address_book_contact_v5(const char* address_id)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!address_id || !*address_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a nonempty address identifier";
+        return m_err_code;
+    }
+    query["api_key"] = m_key;
+    query["address_id"] = address_id;
+    Json::Value body;
+    const std::string url = std::string(address_book_v5) + "/show";
+    request_json(REQ_GET, url.c_str(), query, body);
+    return m_err_code;
+}
+
+int CRoute4Me::update_address_book_contact_v5(const char* address_id, const Json::Value& data)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!address_id || !*address_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a nonempty address identifier";
+        return m_err_code;
+    }
+    if (!data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect address data as a JSON object";
+        return m_err_code;
+    }
+    std::string encoded;
+    if (!encode_url_component(m_curl, address_id, encoded)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode address identifier";
+        return m_err_code;
+    }
+    if (encoded == ".")
+        encoded = "%2E";
+    else if (encoded == "..")
+        encoded = "%2E%2E";
+    const std::string url = std::string(address_book_v5) + "/" + encoded;
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    request_json(REQ_PUT, url.c_str(), query, body);
+    return m_err_code;
+}
+
+int CRoute4Me::request_address_book_ids_v5(ReqType method, const char* operation,
+                                         const Json::Value& address_ids)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!address_ids.isArray()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect an array of integer address identifiers";
+        return m_err_code;
+    }
+    if (address_ids.empty()) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect at least one address identifier";
+        return m_err_code;
+    }
+    for (const auto& id : address_ids) {
+        if (id.type() != Json::intValue && id.type() != Json::uintValue) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect integer address identifiers";
+            return m_err_code;
+        }
+    }
+    query["api_key"] = m_key;
+    Json::Value body(Json::objectValue);
+    body["address_ids"] = address_ids;
+    const std::string url = std::string(address_book_v5) + "/" + operation;
+    request_json(method, url.c_str(), query, body, method == REQ_DELETE);
+    return m_err_code;
+}
+
+int CRoute4Me::get_address_book_contacts_by_ids_v5(const Json::Value& address_ids)
+{
+    return request_address_book_ids_v5(REQ_POST, "show", address_ids);
+}
+
+int CRoute4Me::remove_address_book_contacts_by_ids_v5(const Json::Value& address_ids)
+{
+    return request_address_book_ids_v5(REQ_DELETE, "delete", address_ids);
+}
+
+int CRoute4Me::remove_address_book_contacts_by_areas_v5(const Json::Value& filter)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!filter.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect an area filter as a JSON object";
+        return m_err_code;
+    }
+    query["api_key"] = m_key;
+    Json::Value body(Json::objectValue);
+    body["filter"] = filter;
+    const std::string url = std::string(address_book_v5) + "/delete-by-areas";
+    request_json(REQ_DELETE, url.c_str(), query, body, true);
     return m_err_code;
 }
 
@@ -2239,6 +2350,43 @@ static size_t read_http_resp(char *contents, size_t size, size_t nmemb, void *us
 namespace {
 using CurlString = std::unique_ptr<char, decltype(&curl_free)>;
 
+struct JobHeaders {
+    std::string id;
+    std::string location;
+};
+
+size_t read_job_headers(char* contents, size_t size, size_t count, void* context)
+{
+    if (size == 0 || count > std::numeric_limits<size_t>::max() / size)
+        return 0;
+    const size_t bytes = size * count;
+    auto& headers = *static_cast<JobHeaders*>(context);
+    const std::string_view line(contents, bytes);
+    try {
+        // Interim HTTP responses must not supply metadata for the final response.
+        if (line.starts_with("HTTP/")) {
+            headers.id.clear();
+            headers.location.clear();
+        } else {
+            const auto colon = line.find(':');
+            if (colon != std::string_view::npos) {
+                std::string_view value = line.substr(colon + 1);
+                const auto first = value.find_first_not_of(" \t");
+                value = first == std::string_view::npos ? std::string_view() : value.substr(first);
+                const auto last = value.find_last_not_of(" \t\r\n");
+                value = last == std::string_view::npos ? std::string_view() : value.substr(0, last + 1);
+                if (colon == 8 && curl_strnequal(contents, "x-job-id", 8))
+                    headers.id = value;
+                else if (colon == 8 && curl_strnequal(contents, "location", 8))
+                    headers.location = value;
+            }
+        }
+    } catch (const std::bad_alloc&) {
+        return 0;
+    }
+    return bytes;
+}
+
 CurlString url_part(const CURLU *url, CURLUPart part, unsigned flags = 0)
 {
     char *value = nullptr;
@@ -2318,13 +2466,15 @@ bool CRoute4Me::request(ReqType method, const char *url, Json::Value& props, Jso
     return perform_request(method, url, props, content, nullptr, legacy_form.get());
 }
 
-bool CRoute4Me::request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content)
+bool CRoute4Me::request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
+                            bool job_response)
 {
-    return perform_request(method, url, props, content, nullptr, nullptr, true);
+    return perform_request(method, url, props, content, nullptr, nullptr, true, job_response);
 }
 
 bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
-                                curl_mime *form, curl_httppost *legacy_form, bool json_headers)
+                                curl_mime *form, curl_httppost *legacy_form, bool json_headers,
+                                bool job_response)
 {
     if (!m_curl) {
         m_err_code = ERR_CURL;
@@ -2334,6 +2484,12 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     std::string payload;
     std::string body;
     std::string req;
+    std::optional<JobHeaders> job_headers;
+    if (job_response) {
+        job_headers.emplace();
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+    }
     if (!make_arg(m_curl, url, props, req)) {
         m_err_code = ERR_CURL;
         m_err_msg = "cannot encode request URL";
@@ -2368,6 +2524,10 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         set(CURLOPT_URL, target);
         set(CURLOPT_WRITEFUNCTION, read_http_resp);
         set(CURLOPT_WRITEDATA, static_cast<void*>(&body));
+        if (job_response) {
+            set(CURLOPT_HEADERFUNCTION, read_job_headers);
+            set(CURLOPT_HEADERDATA, static_cast<void*>(&*job_headers));
+        }
         set(CURLOPT_USERAGENT, "libcurl-agent/1.0");
         if (headers)
             set(CURLOPT_HTTPHEADER, headers.get());
@@ -2425,6 +2585,50 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         m_err_code = ERR_CURL_RESP;
         m_err_msg = curl_easy_strerror(res);
         return false;
+    }
+    if (job_response) {
+        long status = 0;
+        res = curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &status);
+        if (res != CURLE_OK) {
+            m_err_code = ERR_CURL_RESP;
+            m_err_msg = curl_easy_strerror(res);
+            return false;
+        }
+        m_raw_resp.swap(body);
+        if (status < 200 || status >= 300) {
+            m_err_code = ERR_HTTP;
+            m_err_msg = "HTTP status " + std::to_string(status);
+            return false;
+        }
+        Json::Value data;
+        if (m_raw_resp.empty()) {
+            if (status != 202) {
+                m_err_code = ERR_CURL_EMPTY;
+                m_err_msg = "empty http response";
+                return false;
+            }
+        } else {
+            Json::CharReaderBuilder reader;
+            reader["failIfExtra"] = true;
+            std::istringstream input(m_raw_resp);
+            std::string errors;
+            if (!Json::parseFromStream(reader, input, &data, &errors)) {
+                m_err_code = ERR_JSON;
+                m_err_msg = "invalid JSON job response";
+                return false;
+            }
+            if (data.isObject() && data.isMember("errors")) {
+                m_json_resp = data;
+                m_err_code = ERR_API;
+                m_err_msg = "route4me API errors in job response";
+                return false;
+            }
+        }
+        m_json_resp["status"] = static_cast<int>(status);
+        m_json_resp["jobId"] = job_headers->id;
+        m_json_resp["location"] = job_headers->location;
+        m_json_resp["data"] = data;
+        return true;
     }
     if(body.empty())
     {

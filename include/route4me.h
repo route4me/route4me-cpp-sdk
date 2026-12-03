@@ -376,6 +376,25 @@ public:
     */
     int remove_address_book_contacts_by_ids(const Json::Value& address_ids);
 
+    /** Get one v5 address book contact by a nonempty identifier. */
+    int get_address_book_contact_v5(const char* address_id);
+    /** Get v5 contacts by a nonempty JSON array of integer identifiers. */
+    int get_address_book_contacts_by_ids_v5(const Json::Value& address_ids);
+    /** Update one v5 contact. The identifier is encoded as one path component;
+    * the supplied JSON object is sent without changing the caller's data.
+    */
+    int update_address_book_contact_v5(const char* address_id, const Json::Value& data);
+    /** Submit v5 deletion of a nonempty array of integer identifiers.
+    * On success get_json_resp() contains {status, jobId, location, data}, where
+    * data is the server JSON or null for an empty HTTP 202 response.
+    * A successful submission does not mean that the asynchronous job has finished.
+    */
+    int remove_address_book_contacts_by_ids_v5(const Json::Value& address_ids);
+    /** Submit v5 deletion by an area filter object, sent unchanged as {filter: ...}.
+    * Returns the same job response envelope as remove_address_book_contacts_by_ids_v5.
+    */
+    int remove_address_book_contacts_by_areas_v5(const Json::Value& filter);
+
     /** \brief add avoidance zone
     * \param territory_id
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -883,6 +902,7 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
                                      const Json::Value& data, bool single_connection);
     int set_member_destination_flag(const char* endpoint, const char* route_id, const char* address_id,
@@ -896,9 +916,11 @@ private:
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
-    bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content);
+    bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
+                      bool job_response = false);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
-                         curl_mime *form, curl_httppost *legacy_form, bool json_headers = false);
+                         curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
+                         bool job_response = false);
 
 public:
     static key2tp get_route_q_req[], set_gps_req[], get_route_address_req[],\
