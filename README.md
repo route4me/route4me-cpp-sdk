@@ -247,7 +247,39 @@ ActivityFeed log ROUTE_ID user_message "A custom activity message"
 The `log` mode creates an activity. Offline CI tests capture requests without
 calling Route4Me or reading an API key.
 
-### More examples
+## Vehicle profiles
+
+The v5 vehicle-profile methods use
+`https://wh.route4me.com/modules/api/v5.0/vehicle-profiles`:
+`create_vehicle_profile(data)`, `get_vehicle_profiles()`,
+`get_vehicle_profiles(filters)`, `get_vehicle_profile(id)`,
+`delete_vehicle_profile(id)` and `update_vehicle_profile(id, data)`.
+Updates use PATCH. Create and update accept JSON objects and preserve the caller's
+fields; profile identifiers are encoded as one URL path component.
+
+The filtered list accepts non-null scalar query options, including
+`with_pagination`, `page` and `per_page`. It preserves supplied names and values
+without inserting pagination defaults. Arrays, objects and null option values are
+rejected; empty string values are omitted by the shared query encoder.
+Every request uses the API key from the client constructor.
+The existing `get_vehicles(offset, limit)` method keeps its original endpoint.
+
+The `VehicleProfiles` example prints usage when run without arguments. Set
+`ROUTE4ME_API_KEY` in the environment to run one operation:
+
+```text
+VehicleProfiles list [FILTERS_JSON_FILE]
+VehicleProfiles create PROFILE_JSON_FILE
+VehicleProfiles get PROFILE_ID
+VehicleProfiles update PROFILE_ID CHANGES_JSON_FILE
+VehicleProfiles delete PROFILE_ID
+```
+
+Create, update and delete change account data. The example is built with the
+other examples; it is not registered as a test. Offline tests capture requests
+without contacting Route4Me or reading credentials.
+
+## Vendor catalogs
 
 The vendor catalog methods use `https://telematics.route4me.com/api/vendors.php`:
 `get_telematics_vendors()`, `get_telematics_vendor(id)`,
@@ -278,6 +310,12 @@ For example, a search file can contain:
 ```json
 {"s":"Fleet","country":"GB","size":"global","feature":"vehicle_tracking","is_integrated":1,"page":1,"per_page":15}
 ```
+
+### More examples
+
+For reverse geocoding, set `ROUTE4ME_API_KEY` and run
+`./build/test/ReverseGeocoding 33.945705,-118.391105` to retrieve an address
+for those coordinates. Running the example without arguments prints usage.
 
 Please see test/*.cpp for more examples, which are to demonstrate examples of Route & GPS calls and some optimization problems (single driver, round trip, multiple driver, time window, re-optimization).
 

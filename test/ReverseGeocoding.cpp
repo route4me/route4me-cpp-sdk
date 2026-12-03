@@ -1,31 +1,29 @@
+#include <cstdlib>
 #include <iostream>
-#include "../include/route4me.h"
+#include <route4me.h>
 
-#define KEY "11111111111111111111111111111111"
-
-using namespace std;
-
-int main()
+int main(int argc, char** argv)
 {
-    // global init
+    if (argc != 2) {
+        std::cout << "Usage: ReverseGeocoding LATITUDE,LONGITUDE\n"
+                     "Set ROUTE4ME_API_KEY before making a request.\n";
+        return argc == 1 ? 0 : 1;
+    }
+    const char* key = std::getenv("ROUTE4ME_API_KEY");
+    if (!key || !*key) {
+        std::cerr << "ROUTE4ME_API_KEY is required\n";
+        return 1;
+    }
     CRoute4Me::init();
-
-    CRoute4Me route(KEY, true);
-
-    const char* addrs = "33.945705,-118.391105";
-    const char* format = "json";
-
-    if(route.batch_geocoding(addrs, format) == 0)
+    int result;
     {
-        cout << "Geocoding done:" << endl << Json::FastWriter().write(route.get_json_resp()) << endl;
+        CRoute4Me client(key);
+        result = client.reverse_geocoding(argv[1], "json");
+        if (result == 0)
+            std::cout << client.get_json_resp().toStyledString();
+        else
+            std::cerr << "Reverse geocoding failed with SDK error " << result << '\n';
     }
-    else
-    {
-        cout << "Geocoding failed: " << route.get_err_code() << ": " << route.get_err_msg() << endl;
-    }
-
-    // global cleanup
     CRoute4Me::cleanup();
-
-    return 0;
+    return result == 0 ? 0 : 1;
 }
