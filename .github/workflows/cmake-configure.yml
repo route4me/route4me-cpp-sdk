@@ -51,6 +51,7 @@ jobs:
           getconf GNU_LIBC_VERSION
           cmake --version
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ \
-            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_CXX_FLAGS="-Werror=deprecated-declarations"
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure --no-tests=error

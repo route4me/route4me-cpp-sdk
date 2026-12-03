@@ -14,6 +14,20 @@
 #include <utility>
 #include "../include/route4me.h"
 
+namespace {
+// Subclasses may still populate the protected formpost member. Keep that
+// compatibility path isolated; the SDK's own multipart requests use MIME.
+void free_legacy_form(curl_httppost *form)
+{
+    CURL_IGNORE_DEPRECATION(curl_formfree(form);)
+}
+
+CURLcode set_legacy_form(CURL *handle, curl_httppost *form)
+{
+    CURL_IGNORE_DEPRECATION(return curl_easy_setopt(handle, CURLOPT_HTTPPOST, form);)
+}
+} // namespace
+
 ///////////////////////////////////////////////////////////////////////////////
 // Constants
 
@@ -175,7 +189,7 @@ CRoute4Me::~CRoute4Me()
     if(m_curl)
         curl_easy_cleanup(m_curl);
     if (formpost)
-        curl_formfree(formpost);
+        free_legacy_form(formpost);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1369,8 +1383,8 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
 bool CRoute4Me::request(ReqType method, const char *url, Json::Value& props, Json::Value& content)
 {
     // A form staged by a subclass belongs to its next POST only.
-    std::unique_ptr<curl_httppost, decltype(&curl_formfree)> legacy_form(
-        method == REQ_POST ? std::exchange(formpost, nullptr) : nullptr, curl_formfree);
+    std::unique_ptr<curl_httppost, decltype(&free_legacy_form)> legacy_form(
+        method == REQ_POST ? std::exchange(formpost, nullptr) : nullptr, free_legacy_form);
     return perform_request(method, url, props, content, nullptr, legacy_form.get());
 }
 
@@ -1415,8 +1429,10 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             case REQ_POST:
                 if (form)
                     set(CURLOPT_MIMEPOST, form);
-                else if (legacy_form)
-                    set(CURLOPT_HTTPPOST, legacy_form);
+                else if (legacy_form) {
+                    if (result == CURLE_OK)
+                        result = set_legacy_form(m_curl, legacy_form);
+                }
                 else
                     set(CURLOPT_POSTFIELDS, payload.c_str());
                 break;
