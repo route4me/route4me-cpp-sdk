@@ -319,6 +319,18 @@ Create, update and delete change account data. The example is built with the
 other examples; it is not registered as a test. Offline tests capture requests
 without contacting Route4Me or reading credentials.
 
+## Address book groups
+
+`get_address_book_groups()` lists groups with a GET request to
+`https://wh.route4me.com/modules/api/v5.0/address-book/groups`. It uses the
+constructor's API key, sends no body or pagination defaults, and exposes the
+server JSON through `get_json_resp()`.
+
+Set `ROUTE4ME_API_KEY` and run `./build/test/GetAddressBookGroups --list` to make
+one request. Running the example without arguments prints usage. CI builds the
+example and runs request tests with synthetic credentials, without contacting
+the service. The existing v4 contact methods keep their current behavior.
+
 ## Telematics gateway
 
 `register_telematics_member(member_id)` calls the v4 gateway registration endpoint
