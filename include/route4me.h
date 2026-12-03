@@ -742,6 +742,11 @@ public:
     /** \brief List v4 connections using a nonempty gateway API token. */
     int get_telematics_connections(const char* api_token);
 
+    /** \brief List connections at production-api-telematics.route4me.com/api/connections.
+    * Uses a nonempty gateway API token; this is separate from the v4 connection endpoint.
+    */
+    int get_telematics_gateway_connections(const char* api_token);
+
     /** \brief Get a v4 connection using nonempty gateway API and connection tokens. */
     int get_telematics_connection(const char* api_token, const char* connection_token);
 
@@ -830,7 +835,7 @@ public:
     *TELEMATICS_VENDORS_HOST, *OA_VENDORS_HOST,
     *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING,
     *TELEMATICS_REGISTER_HOST, *TELEMATICS_CONNECTIONS_HOST, *TELEMATICS_VENDORS_INFO_HOST,
-    *R5_TELEMATICS_SYNC_HOST;
+    *R5_TELEMATICS_SYNC_HOST, *TELEMATICS_GATEWAY_CONNECTIONS_HOST;
     static const char *Driving, *Walking, *Trucking; // TravelMode
     static const char *MI, *KM; // DistanceUnit
     static const char *Highways, *Tolls, *MinimizeHighways, *MinimizeTolls, *None; // Avoid

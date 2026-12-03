@@ -303,6 +303,11 @@ Tokens must be nonempty and are URL encoded. Create and update send JSON objects
 unchanged, including any vendor credential fields and `validate_remote_credentials`
 option. API responses are available through `get_json_resp()`.
 
+`get_telematics_gateway_connections(api_token)` lists connections at the separate
+production gateway, `https://production-api-telematics.route4me.com/api/connections`,
+using the same token query authentication. Choose `gateway-list` in the example
+to call this endpoint instead of the v4 connection list.
+
 `get_telematics_vendors_info(api_token)` calls the token-authenticated
 `/api.v4/telematics/vendors.php` endpoint for gateway vendor connection information.
 This differs from the public vendor catalog at `telematics.route4me.com`.
@@ -320,6 +325,7 @@ set `ROUTE4ME_API_KEY` for `register` or `sync`, or
 ```text
 Telematics register MEMBER_ID
 Telematics list
+Telematics gateway-list
 Telematics get
 Telematics create CREDENTIALS_JSON_FILE
 Telematics update CREDENTIALS_JSON_FILE

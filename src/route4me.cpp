@@ -91,6 +91,7 @@ const char *CRoute4Me::TELEMATICS_REGISTER_HOST = "https://api.route4me.com/api.
 const char *CRoute4Me::TELEMATICS_CONNECTIONS_HOST = "https://api.route4me.com/api.v4/telematics/connections.php";
 const char *CRoute4Me::TELEMATICS_VENDORS_INFO_HOST = "https://api.route4me.com/api.v4/telematics/vendors.php";
 const char *CRoute4Me::R5_TELEMATICS_SYNC_HOST = "https://wh.route4me.com/modules/api/v5.0/vehicles/sync/pending";
+const char *CRoute4Me::TELEMATICS_GATEWAY_CONNECTIONS_HOST = "https://production-api-telematics.route4me.com/api/connections";
 
 const char *CRoute4Me::Driving = "Driving";
 const char *CRoute4Me::Walking = "Walking";
@@ -1583,6 +1584,22 @@ int CRoute4Me::request_telematics_connection(ReqType method, const char* api_tok
 int CRoute4Me::get_telematics_connections(const char* api_token)
 {
     return request_telematics_connection(REQ_GET, api_token, nullptr, Json::Value(), false);
+}
+
+int CRoute4Me::get_telematics_gateway_connections(const char* api_token)
+{
+    Json::Value props(Json::objectValue);
+    if (!validate(props))
+        return m_err_code;
+    if (!api_token || !*api_token) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty telematics API token";
+        return m_err_code;
+    }
+    props["api_token"] = api_token;
+    Json::Value body;
+    request_json(REQ_GET, TELEMATICS_GATEWAY_CONNECTIONS_HOST, props, body);
+    return m_err_code;
 }
 
 int CRoute4Me::get_telematics_connection(const char* api_token, const char* connection_token)

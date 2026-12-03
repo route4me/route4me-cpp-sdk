@@ -8,7 +8,7 @@
 static void usage()
 {
     std::cout << "Usage: Telematics register MEMBER_ID\n"
-              << "       Telematics list|get|delete|vendors-info\n"
+              << "       Telematics list|gateway-list|get|delete|vendors-info\n"
               << "       Telematics create|update|sync JSON_FILE\n"
               << "Register and sync use ROUTE4ME_API_KEY. Other modes use ROUTE4ME_TELEMATICS_API_TOKEN.\n"
               << "Get, update and delete also use ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
@@ -21,7 +21,7 @@ int main(int argc, char** argv)
     const bool hasBody = operation == "create" || operation == "update" || operation == "sync";
     const bool needsConnection = operation == "get" || operation == "update" || operation == "delete";
     const bool needsKey = operation == "register" || operation == "sync";
-    if (!(((operation == "list" || operation == "get" || operation == "delete" || operation == "vendors-info") && argc == 2) ||
+    if (!(((operation == "list" || operation == "gateway-list" || operation == "get" || operation == "delete" || operation == "vendors-info") && argc == 2) ||
           ((operation == "register" || hasBody) && argc == 3))) {
         usage();
         return argc == 1 ? 0 : 1;
@@ -64,6 +64,8 @@ int main(int argc, char** argv)
             result = sdk.register_telematics_member(member);
         else if (operation == "list")
             result = sdk.get_telematics_connections(token);
+        else if (operation == "gateway-list")
+            result = sdk.get_telematics_gateway_connections(token);
         else if (operation == "get")
             result = sdk.get_telematics_connection(token, connection);
         else if (operation == "create")

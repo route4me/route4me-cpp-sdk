@@ -112,6 +112,18 @@ bool checkSync(CRoute4Me& sdk)
     return matches("GET", gateway + "connections.php", {"api_token=different-token"});
 }
 
+bool checkProductionGateway(CRoute4Me& sdk)
+{
+    capturedRequest = {};
+    sdk.get_telematics_gateway_connections("gateway /?&+#%");
+    if (!matches("GET", "https://production-api-telematics.route4me.com/api/connections",
+                 {"api_token=gateway%20%2F%3F%26%2B%23%25"}))
+        return false;
+    capturedRequest = {};
+    sdk.get_telematics_connections("v4-token");
+    return matches("GET", gateway + "connections.php", {"api_token=v4-token"});
+}
+
 template <class Call>
 bool rejects(CRoute4Me& sdk, Call call, int expected)
 {
@@ -125,6 +137,7 @@ bool checkValidation(CRoute4Me& sdk)
     const Json::Value object(Json::objectValue);
     for (const char* missing : {static_cast<const char*>(nullptr), ""}) {
         if (!rejects(sdk, [&] { return sdk.get_telematics_connections(missing); }, CRoute4Me::ERR_PARAM) ||
+            !rejects(sdk, [&] { return sdk.get_telematics_gateway_connections(missing); }, CRoute4Me::ERR_PARAM) ||
             !rejects(sdk, [&] { return sdk.get_telematics_connection(missing, "connection"); }, CRoute4Me::ERR_PARAM) ||
             !rejects(sdk, [&] { return sdk.get_telematics_connection("token", missing); }, CRoute4Me::ERR_PARAM) ||
             !rejects(sdk, [&] { return sdk.create_telematics_connection(missing, object); }, CRoute4Me::ERR_PARAM) ||
@@ -178,6 +191,7 @@ int main()
         passed = checkRegistration(sdk);
         passed &= checkConnections(sdk);
         passed &= checkSync(sdk);
+        passed &= checkProductionGateway(sdk);
         passed &= checkValidation(sdk);
         passed &= checkLegacyIsolation(sdk);
     }
