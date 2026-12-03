@@ -352,6 +352,57 @@ int CRoute4Me::update_route(const char* route_id, const Json::Value& input_data)
     return m_err_code;
 }
 
+int CRoute4Me::update_route(const char* route_id, const Json::Value& data, const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    if (!route_id || !*route_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty route_id";
+        return m_err_code;
+    }
+    if (!data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect route data as a JSON object";
+        return m_err_code;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    query["route_id"] = route_id;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar route query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body(data);
+    request_json(REQ_PUT, R4_ROUTE_HOST, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::resequence_route(const char* route_id, const char* optimize, bool disable_optimization)
+{
+    if (!route_id || !*route_id || !optimize || !*optimize) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "route_id and optimize must be nonempty";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["route_id"] = route_id;
+    query["optimize"] = optimize;
+    query["disable_optimization"] = disable_optimization ? 1 : 0;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://api.route4me.com/api.v3/route/reoptimize_2.php",
+                 query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::duplicate_route(const char *route_id, const char* to)
 {
     static const char *m[] = {"api_key", "route_id", "to"};
@@ -3229,6 +3280,29 @@ bool CAddressArray::add_address(const Json::Value& value)
     bool valid = value.isObject() && !check_required(value, required, sizeof(required)/sizeof(const char*));
     if(valid) m_list.append(value);
     return valid;
+}
+
+int CRoute4Me::update_address(const char* route_id, const char* destination_id, const Json::Value& data)
+{
+    if (!route_id || !*route_id || !destination_id || !*destination_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "route_id and route_destination_id must be nonempty";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["route_id"] = route_id;
+    query["route_destination_id"] = destination_id;
+    if (!validate(query))
+        return m_err_code;
+    if (!data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect destination data as a JSON object";
+        return m_err_code;
+    }
+    Json::Value body(data);
+    request_json(REQ_PUT, R4_ADDRESS_HOST, query, body, JsonResponseMode::strict);
+    return m_err_code;
 }
 
 int CRoute4Me::get_address(const char* route_id, const char* dest_id)

@@ -147,6 +147,58 @@ Route4Me API C++ client comprises 2 core files:
 
 and additional source files test/*.cpp containing exhaustive samples for each section of Route4Me API:
 
+## Route and destination operations
+
+`update_address(route_id, destination_id, body)` sends an unchanged JSON object
+to `PUT /api.v4/address.php`, with the route ID, destination ID and constructor
+API key in the query. It supports ordinary address fields and the .NET request
+shape `{"custom_fields":{"Customer":"Example"}}`. No field names or nested
+values are rewritten or inferred from the response schema.
+
+`update_route(route_id, body, options)` adds scalar query options to the existing
+route update operation. For example, an empty body with
+`{"reoptimize":true,"remaining":true}` requests reoptimization of remaining
+stops. The explicit route ID and constructor key override corresponding options.
+Null, array and object query values are rejected; numeric values retain their
+full width. Caller objects, array order and duplicate entries remain unchanged.
+The existing two-argument and destination-specific overloads retain their
+interfaces and behavior.
+
+Manual resequencing uses the same route update operation with an `addresses`
+array containing `route_destination_id` and `sequence_no`, for example:
+`{"addresses":[{"route_destination_id":123,"sequence_no":2},{"route_destination_id":456,"sequence_no":1}]}`.
+The Node optimization body `{"disable_optimization":"0","optimize":"Time"}`
+also uses that existing PUT operation.
+
+`resequence_route(route_id, optimize, disable_optimization)` calls
+`GET https://api.route4me.com/api.v3/route/reoptimize_2.php`. It sends the
+optimization criterion unchanged and the disable flag as `0` or `1`; the
+default flag is false. This operation changes the route despite using GET.
+These new interfaces reject HTTP errors, empty responses, invalid or ambiguous
+JSON, and API `errors` responses. Server JSON remains available unchanged;
+inspect operation-specific result fields such as `status` when present.
+
+The existing methods also support route tracking history (`get_route` with
+`device_tracking_history=1`), one route destination (`get_address`), the first
+page of routes (`get_multiple_routes`, limit 10 and offset 0), and deletion of
+one or more comma-separated route IDs (`delete_route`).
+
+Set `ROUTE4ME_API_KEY` and select one action:
+
+```text
+RouteOperations tracking ROUTE_ID
+RouteOperations list
+RouteOperations get-address ROUTE_ID DESTINATION_ID
+RouteOperations delete-routes ROUTE_ID_1,ROUTE_ID_2
+RouteOperations update ROUTE_ID BODY.json [QUERY.json]
+RouteOperations update-address ROUTE_ID DESTINATION_ID BODY.json
+RouteOperations resequence ROUTE_ID Time [0|1]
+```
+
+Update, resequence and delete actions change account data. Without arguments,
+the example only prints usage. Hosted tests use simulated transport and dummy
+credentials to verify the new operations and existing request behavior.
+
 ## Optimization operations
 
 The existing `get_optimization(id)`, `get_optimizations(states, limit, offset)`,
