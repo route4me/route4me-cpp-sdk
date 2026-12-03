@@ -265,6 +265,19 @@ ActivityFeed log ROUTE_ID user_message "A custom activity message"
 The `log` mode creates an activity. Offline CI tests capture requests without
 calling Route4Me or reading an API key.
 
+## Destination visit and departure status
+
+Set `ROUTE4ME_API_KEY` before running the `DestinationStatus` example.
+Member updates take a member ID and an address ID. Detected updates take
+a route destination ID. Pass `true` to set a flag or `false` to clear it.
+
+```bash
+./build/test/DestinationStatus member-visited ROUTE_ID ADDRESS_ID true MEMBER_ID
+./build/test/DestinationStatus member-departed ROUTE_ID ADDRESS_ID true MEMBER_ID
+./build/test/DestinationStatus detected-visited ROUTE_ID DESTINATION_ID false
+./build/test/DestinationStatus detected-departed ROUTE_ID DESTINATION_ID false
+```
+
 ## Route schedules
 
 `get_schedule_calendar()` reads the schedule calendar. The filtered overload
