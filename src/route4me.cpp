@@ -10,6 +10,8 @@
 #include <curl/curl.h>
 #include <sstream>
 #include <new>
+#include <memory>
+#include <utility>
 #include "../include/route4me.h"
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -373,19 +375,7 @@ int CRoute4Me::share_routes(const char *route_id, const char *email, const char 
     props["route_id"] = route_id;
     props["response_format"] = format;
 
-    struct curl_httppost *lastptr=NULL;
-
-    curl_formadd(&formpost,
-                   &lastptr,
-                   CURLFORM_COPYNAME, "recipient_email",
-                   CURLFORM_COPYCONTENTS, email,
-                   CURLFORM_END);
-
-    if (!validate(props))
-        return m_err_code;
-     Json::Value null;
-     request(CRoute4Me::REQ_POST, CRoute4Me::SHARE_SERVICE, props, null);
-    return m_err_code;
+    return post_form(SHARE_SERVICE, props, {{"recipient_email", email}});
 }
 
 int CRoute4Me::add_address_book_contacts(Json::Value& body)
@@ -945,27 +935,11 @@ int CRoute4Me::authenticate_user(const Member* pMember)
     Json::Value props(Json::objectValue);
     props["api_key"] = m_key;
 
-    struct curl_httppost *lastptr=NULL;
-
-    curl_formadd(&formpost,
-                   &lastptr,
-                   CURLFORM_COPYNAME, "strEmail",
-                   CURLFORM_COPYCONTENTS, pMember->email.c_str(),
-                   CURLFORM_END);
-    curl_formadd(&formpost,
-                   &lastptr,
-                   CURLFORM_COPYNAME, "strPassword",
-                   CURLFORM_COPYCONTENTS, pMember->password1.c_str(),
-                   CURLFORM_END);
-    curl_formadd(&formpost,
-                   &lastptr,
-                   CURLFORM_COPYNAME, "format",
-                   CURLFORM_COPYCONTENTS, pMember->format.c_str(),
-                   CURLFORM_END);
-
-    Json::Value null;
-    request(CRoute4Me::REQ_POST, CRoute4Me::AUTHENTICATION_SERVICE, props, null);
-    return m_err_code;
+    return post_form(AUTHENTICATION_SERVICE, props, {
+        {"strEmail", pMember->email.c_str()},
+        {"strPassword", pMember->password1.c_str()},
+        {"format", pMember->format.c_str()}
+    });
 }
 
 int CRoute4Me::modify_member(Json::Value& body, ReqType method)
@@ -1323,73 +1297,158 @@ static size_t read_http_resp(char *contents, size_t size, size_t nmemb, void *us
     return bytes;
 }
 
-bool CRoute4Me::request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content)
+namespace {
+using CurlString = std::unique_ptr<char, decltype(&curl_free)>;
+
+CurlString url_part(const CURLU *url, CURLUPart part, unsigned flags = 0)
 {
-    long http_code = 0;
-    std::string payload;
-    std::string body;
-    std::string req = make_arg(m_curl, url, props); // prepare url with parameters
-    curl_easy_reset(m_curl);
-    curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &http_code);
-    curl_easy_setopt(m_curl, CURLOPT_URL, req.c_str());
-    curl_easy_setopt(m_curl, CURLOPT_WRITEFUNCTION, read_http_resp);
-    curl_easy_setopt(m_curl, CURLOPT_WRITEDATA, static_cast<void*>(&body));
-    curl_easy_setopt(m_curl, CURLOPT_USERAGENT, "libcurl-agent/1.0");
+    char *value = nullptr;
+    if (curl_url_get(url, part, &value, flags) != CURLUE_OK)
+        return {nullptr, curl_free};
+    return {value, curl_free};
+}
 
-    //curl_easy_setopt(m_curl, CURLOPT_FOLLOWLOCATION, 1L);
-    if (m_verbose)
-        curl_easy_setopt(m_curl, CURLOPT_VERBOSE, 1L);
-    if(!content.isNull())
-        payload = Json::FastWriter().write(content);
-    switch(method)
-    {
-        //case REQ_GET:
-        //    break;
-        case REQ_DELETE:
-            curl_easy_setopt(m_curl, CURLOPT_CUSTOMREQUEST, "DELETE");
-            curl_easy_setopt(m_curl, CURLOPT_POSTFIELDS, payload.c_str());
-            break;
-        case REQ_PUT:
-            curl_easy_setopt(m_curl, CURLOPT_CUSTOMREQUEST, "PUT");
-            curl_easy_setopt(m_curl, CURLOPT_POSTFIELDS, payload.c_str());
-            break;
-        case REQ_POST:
+bool same_https_origin(const char *original, const char *target)
+{
+    using Url = std::unique_ptr<CURLU, decltype(&curl_url_cleanup)>;
+    Url from(curl_url(), curl_url_cleanup);
+    Url to(curl_url(), curl_url_cleanup);
+    if (!from || !to ||
+        curl_url_set(from.get(), CURLUPART_URL, original, CURLU_DISALLOW_USER) != CURLUE_OK ||
+        curl_url_set(to.get(), CURLUPART_URL, target, CURLU_DISALLOW_USER) != CURLUE_OK)
+        return false;
 
-            curl_easy_setopt(m_curl, CURLOPT_POST, 1L);
-            curl_easy_setopt(m_curl, CURLOPT_POSTFIELDS, payload.c_str());
-            if (formpost) {
-                struct curl_slist *headerlist=NULL;
-                static const char buf[] = "Content-Type: multipart/form-data;";
-                headerlist = curl_slist_append(headerlist, buf);
-                curl_easy_setopt(m_curl, CURLOPT_HTTPHEADER, headerlist);
-                curl_easy_setopt(m_curl, CURLOPT_HTTPPOST, formpost);                
-            }
+    auto from_scheme = url_part(from.get(), CURLUPART_SCHEME);
+    auto to_scheme = url_part(to.get(), CURLUPART_SCHEME);
+    auto from_host = url_part(from.get(), CURLUPART_HOST);
+    auto to_host = url_part(to.get(), CURLUPART_HOST);
+    auto from_port = url_part(from.get(), CURLUPART_PORT, CURLU_DEFAULT_PORT);
+    auto to_port = url_part(to.get(), CURLUPART_PORT, CURLU_DEFAULT_PORT);
+    // Scoped IPv6 addresses identify a network interface in addition to a host.
+    char *zone = nullptr;
+    CURLUcode from_zone = curl_url_get(from.get(), CURLUPART_ZONEID, &zone, 0);
+    curl_free(zone);
+    zone = nullptr;
+    CURLUcode to_zone = curl_url_get(to.get(), CURLUPART_ZONEID, &zone, 0);
+    curl_free(zone);
+    return from_scheme && to_scheme && curl_strequal(from_scheme.get(), "https") &&
+           curl_strequal(to_scheme.get(), "https") && from_host && to_host &&
+           curl_strequal(from_host.get(), to_host.get()) && from_port && to_port &&
+           std::strcmp(from_port.get(), to_port.get()) == 0 &&
+           from_zone == CURLUE_NO_ZONEID && to_zone == CURLUE_NO_ZONEID;
+}
+} // namespace
+
+int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields)
+{
+    if (!validate(props))
+        return m_err_code;
+
+    std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
+    CURLcode result = form ? CURLE_OK : CURLE_OUT_OF_MEMORY;
+    for (const FormField& field : fields) {
+        if (result != CURLE_OK)
             break;
+        curl_mimepart *part = curl_mime_addpart(form.get());
+        result = part ? curl_mime_name(part, field.name) : CURLE_OUT_OF_MEMORY;
+        if (result == CURLE_OK)
+            result = field.value ? curl_mime_data(part, field.value, CURL_ZERO_TERMINATED)
+                                 : CURLE_BAD_FUNCTION_ARGUMENT;
     }
-    CURLcode res = curl_easy_perform(m_curl);
-    if(res != CURLE_OK)
-    {
-        m_err_code = ERR_CURL_RESP;
-        m_err_msg = std::string(curl_easy_strerror(res));
+    if (result != CURLE_OK) {
+        m_err_msg = curl_easy_strerror(result);
+        m_err_code = ERR_CURL;
+        return m_err_code;
+    }
+
+    Json::Value null;
+    perform_request(REQ_POST, url, props, null, form.get(), nullptr);
+    return m_err_code;
+}
+
+bool CRoute4Me::request(ReqType method, const char *url, Json::Value& props, Json::Value& content)
+{
+    // A form staged by a subclass belongs to its next POST only.
+    std::unique_ptr<curl_httppost, decltype(&curl_formfree)> legacy_form(
+        method == REQ_POST ? std::exchange(formpost, nullptr) : nullptr, curl_formfree);
+    return perform_request(method, url, props, content, nullptr, legacy_form.get());
+}
+
+bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
+                                curl_mime *form, curl_httppost *legacy_form)
+{
+    if (!m_curl) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot init curl lib";
         return false;
     }
-    if(method == REQ_PUT)
-    {
-		// if server responds with HTTP 303, we should use GET and CURLOPT_FOLLOWLOCATION does not help
-        char *redirect_url = 0;
-        if(curl_easy_getinfo(m_curl, CURLINFO_REDIRECT_URL, &redirect_url) == CURLE_OK && redirect_url)
-        {
-            body.clear();
-            curl_easy_setopt(m_curl, CURLOPT_URL, redirect_url);
-            curl_easy_setopt(m_curl, CURLOPT_CUSTOMREQUEST, NULL);
-            CURLcode res = curl_easy_perform(m_curl);
-            if(res != CURLE_OK)
-            {
-                m_err_code = ERR_CURL_RESP;
-                m_err_msg = std::string(curl_easy_strerror(res));
-                return false;
+    std::string payload;
+    std::string body;
+    const std::string req = make_arg(m_curl, url, props);
+    if (!content.isNull())
+        payload = Json::FastWriter().write(content);
+
+    // Detach request-owned buffers and forms before their owners leave scope.
+    std::unique_ptr<CURL, decltype(&curl_easy_reset)> reset_on_exit(m_curl, curl_easy_reset);
+    auto transfer = [&](ReqType verb, const char *target) {
+        curl_easy_reset(m_curl);
+        CURLcode result = CURLE_OK;
+        auto set = [&](CURLoption option, auto value) {
+            if (result == CURLE_OK)
+                result = curl_easy_setopt(m_curl, option, value);
+        };
+        set(CURLOPT_URL, target);
+        set(CURLOPT_WRITEFUNCTION, read_http_resp);
+        set(CURLOPT_WRITEDATA, static_cast<void*>(&body));
+        set(CURLOPT_USERAGENT, "libcurl-agent/1.0");
+        if (m_verbose)
+            set(CURLOPT_VERBOSE, 1L);
+        switch (verb) {
+            case REQ_GET:
+                set(CURLOPT_HTTPGET, 1L);
+                break;
+            case REQ_DELETE:
+            case REQ_PUT:
+                set(CURLOPT_CUSTOMREQUEST, verb == REQ_PUT ? "PUT" : "DELETE");
+                set(CURLOPT_POSTFIELDS, payload.c_str());
+                break;
+            case REQ_POST:
+                if (form)
+                    set(CURLOPT_MIMEPOST, form);
+                else if (legacy_form)
+                    set(CURLOPT_HTTPPOST, legacy_form);
+                else
+                    set(CURLOPT_POSTFIELDS, payload.c_str());
+                break;
+        }
+        return result == CURLE_OK ? curl_easy_perform(m_curl) : result;
+    };
+
+    CURLcode res = transfer(method, req.c_str());
+    if (res == CURLE_OK && method == REQ_PUT) {
+        long status = 0;
+        res = curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &status);
+        if (res == CURLE_OK && (status == 301 || status == 302 || status == 303 ||
+                                status == 307 || status == 308)) {
+            char *location = nullptr;
+            res = curl_easy_getinfo(m_curl, CURLINFO_REDIRECT_URL, &location);
+            if (res == CURLE_OK && location) {
+                if (!same_https_origin(req.c_str(), location)) {
+                    m_err_code = ERR_CURL_RESP;
+                    m_err_msg = "refused PUT redirect outside the original HTTPS origin";
+                    return false;
+                }
+                // CURL owns location until the handle is reset for the next transfer.
+                const std::string target(location);
+                body.clear();
+                res = transfer(status == 303 ? REQ_GET : REQ_PUT, target.c_str());
             }
         }
+    }
+    if (res != CURLE_OK) {
+        m_err_code = ERR_CURL_RESP;
+        m_err_msg = curl_easy_strerror(res);
+        return false;
     }
     if(body.empty())
     {
