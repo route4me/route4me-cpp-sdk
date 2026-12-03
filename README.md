@@ -189,6 +189,11 @@ and additional source files test/*.cpp containing exhaustive samples for each se
     CRoute4Me::cleanup(); // need this to use libcurl global cleanup
 ```
 
+To remove a single route destination from an optimization, set
+`ROUTE4ME_API_KEY` and run
+`./build/test/RemoveOptimizationDestination OPTIMIZATION_ID ROUTE_DESTINATION_ID`.
+The SDK call is `remove_address_from_optimization(destination_id, optimization_id)`.
+
 ## Receive status of the pending optimization problems
 
 ```c++

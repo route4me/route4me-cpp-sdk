@@ -33,16 +33,40 @@ static bool check_optimization(CRoute4Me &sdk)
     return true;
 }
 
+static bool check_destination_removal(CRoute4Me& sdk)
+{
+    capturedRequest = {};
+    if (sdk.remove_address_from_optimization(nullptr, "optimization") != CRoute4Me::ERR_PARAM ||
+        sdk.remove_address_from_optimization("42", nullptr) != CRoute4Me::ERR_PARAM ||
+        sdk.remove_address_from_optimization("", "optimization") != CRoute4Me::ERR_PARAM ||
+        sdk.remove_address_from_optimization("42", "") != CRoute4Me::ERR_PARAM ||
+        !capturedRequest.url.empty())
+        return false;
+
+    sdk.remove_address_from_optimization("42", "opt/1");
+    if (capturedRequest.method != "DELETE" || !capturedRequest.payload.empty() ||
+        capturedRequest.url != "https://www.route4me.com/api.v4/address.php?api_key=test&optimization_problem_id=opt%2F1&route_destination_id=42")
+        return false;
+
+    Json::Value body(Json::objectValue);
+    body["optimization_problem_ids"].append("opt/1");
+    sdk.remove_optimization(body);
+    Json::Value actual;
+    return capturedRequest.method == "DELETE" &&
+        capturedRequest.url == "https://www.route4me.com/api.v4/optimization_problem.php?api_key=test" &&
+        Json::Reader().parse(capturedRequest.payload, actual) && actual == body;
+}
+
 int main()
 {
     CRoute4Me::init();
     bool passed;
     {
         CRoute4Me sdk("test");
-        passed = check_optimization(sdk);
+        passed = check_optimization(sdk) && check_destination_removal(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)
-        std::cerr << "Optimization changed the caller's input or sent incorrect parameters\n";
+        std::cerr << "Incorrect optimization request or caller input handling\n";
     return passed ? 0 : 1;
 }

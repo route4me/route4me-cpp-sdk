@@ -1017,6 +1017,11 @@ int CRoute4Me::remove_optimization(const Json::Value& fields)
 
 int CRoute4Me::remove_address_from_optimization(const char* address_id, const char * optimization_id)
 {
+    if (!address_id || !*address_id || !optimization_id || !*optimization_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "route_destination_id and optimization_problem_id must be nonempty";
+        return m_err_code;
+    }
     Json::Value props;
     props["api_key"] = m_key;
     props["optimization_problem_id"] = optimization_id;
@@ -1025,7 +1030,7 @@ int CRoute4Me::remove_address_from_optimization(const char* address_id, const ch
         return m_err_code;
     }
     Json::Value null;
-    request(CRoute4Me::REQ_DELETE, CRoute4Me::R4_API_HOST, props, null);
+    request(CRoute4Me::REQ_DELETE, CRoute4Me::R4_ADDRESS_HOST, props, null);
     return m_err_code;
 }
 
