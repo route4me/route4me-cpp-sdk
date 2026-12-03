@@ -658,6 +658,11 @@ public:
     */
     int purchase_device_license(Json::Value& body);
 
+    /** Submit a device ID and type to the license verification service.
+     * Read the service's JSON response with get_json_resp().
+     */
+    int verify_device_license(const char* device_id, const char* device_type);
+
     /**
      * \brief asset_tracking
      * \param id
@@ -867,18 +872,16 @@ public:
     /** Upload an array of address rows for batch geocoding in temporary storage. */
     int upload_geocoding_addresses(const Json::Value& rows);
 
-    // TODO section:
-    /**
-     * \brief mark address as visited
-     * \param route_id
-     * \param address_id
-     * \param visited
-     * \param member
-     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
-     */
+    /** Mark or clear a member's visit at a route address. */
     int mark_address_visited(const char* route_id, const char* address_id, bool visited, int member_id);
 
+    /** Mark or clear a member's departure from a route address. */
     int mark_address_departed(const char* route_id, const char* address_id, bool departed, int member_id);
+
+    /** Update the detected visit flag on a v4 route destination. */
+    int mark_address_detected_visited(const char* route_id, const char* destination_id, bool visited);
+    /** Update the detected departure flag on a v4 route destination. */
+    int mark_address_detected_departed(const char* route_id, const char* destination_id, bool departed);
 
 protected:
     bool validate(const Json::Value& v, const CRoute4Me::key2tp *p = 0, int n = 0, const char **required = 0, int rn = 0);
@@ -888,6 +891,10 @@ private:
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
                                      const Json::Value& data, bool single_connection);
+    int set_member_destination_flag(const char* endpoint, const char* route_id, const char* address_id,
+                                    const char* field, bool value, int member_id);
+    int set_detected_destination_flag(const char* route_id, const char* destination_id,
+                                      const char* field, bool value);
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
     int request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data);

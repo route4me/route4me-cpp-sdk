@@ -189,6 +189,11 @@ and additional source files test/*.cpp containing exhaustive samples for each se
     CRoute4Me::cleanup(); // need this to use libcurl global cleanup
 ```
 
+To remove a single route destination from an optimization, set
+`ROUTE4ME_API_KEY` and run
+`./build/test/RemoveOptimizationDestination OPTIMIZATION_ID ROUTE_DESTINATION_ID`.
+The SDK call is `remove_address_from_optimization(destination_id, optimization_id)`.
+
 ## Receive status of the pending optimization problems
 
 ```c++
@@ -259,6 +264,19 @@ ActivityFeed log ROUTE_ID user_message "A custom activity message"
 
 The `log` mode creates an activity. Offline CI tests capture requests without
 calling Route4Me or reading an API key.
+
+## Destination visit and departure status
+
+Set `ROUTE4ME_API_KEY` before running the `DestinationStatus` example.
+Member updates take a member ID and an address ID. Detected updates take
+a route destination ID. Pass `true` to set a flag or `false` to clear it.
+
+```bash
+./build/test/DestinationStatus member-visited ROUTE_ID ADDRESS_ID true MEMBER_ID
+./build/test/DestinationStatus member-departed ROUTE_ID ADDRESS_ID true MEMBER_ID
+./build/test/DestinationStatus detected-visited ROUTE_ID DESTINATION_ID false
+./build/test/DestinationStatus detected-departed ROUTE_ID DESTINATION_ID false
+```
 
 ## Route schedules
 
@@ -508,6 +526,12 @@ lookup, search, update and deletion methods are unchanged. CI builds the new
 example and runs offline request/response fixtures without provider calls.
 
 ### More examples
+
+To submit a device license verification, set `ROUTE4ME_API_KEY` and run
+`./build/test/VerifyDeviceLicense DEVICE_ID DEVICE_TYPE` with the device's
+identifier and type (for example, `ipad`). The service can create a device
+record. In an application, read its JSON reply through `get_json_resp()`
+after `verify_device_license()` returns zero.
 
 To authenticate a member, set `ROUTE4ME_API_KEY`, `ROUTE4ME_MEMBER_EMAIL`
 and `ROUTE4ME_MEMBER_PASSWORD` in the environment, then run
