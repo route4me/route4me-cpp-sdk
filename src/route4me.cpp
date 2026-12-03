@@ -64,6 +64,8 @@ const char *CRoute4Me::R4_ACTIVITIES = "https://www.route4me.com/api/get_activit
 const char *CRoute4Me::R4_ACTIVITY_FEED = "https://www.route4me.com/api.v4/activity_feed.php";
 const char *CRoute4Me::R4_USERS = "https://www.route4me.com/api/member/view_users.php";
 const char *CRoute4Me::R4_TERRITORY_HOST = "https://route4me.com/api.v4/territory.php";
+const char *CRoute4Me::R5_TERRITORIES_HOST = "https://wh.route4me.com/modules/api/v5.0/territories";
+const char *CRoute4Me::R5_AUTOMATIC_TERRITORIES_HOST = "https://wh.route4me.com/modules/api/v5.0/automatic-territories";
 const char *CRoute4Me::AUTHENTICATION_SERVICE = "https://www.route4me.com/actions/authenticate.php";
 const char *CRoute4Me::REGISTRATION_SERVICE = "https://www.route4me.com/actions/register_action.php";
 const char *CRoute4Me::TRACKING_SERVICE = "https://route4me.com/api.v4/status.php";
@@ -638,6 +640,121 @@ int CRoute4Me::get_territory(const char * territory_id)
 
     Json::Value null;
     request(CRoute4Me::REQ_GET, CRoute4Me::R4_TERRITORY_HOST, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::update_territory(const char* territory_id, const Json::Value& data)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    if (!territory_id || !*territory_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: territory_id";
+        return m_err_code;
+    }
+    if (!data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect territory data as a JSON object";
+        return m_err_code;
+    }
+
+    props["territory_id"] = territory_id;
+    Json::Value body = data;
+    request_json(REQ_PUT, R4_TERRITORY_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::create_automatic_territories_job(const Json::Value& data)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    if (!data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect automatic territory data as a JSON object";
+        return m_err_code;
+    }
+    if (!data.isMember("addresses")) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: addresses";
+        return m_err_code;
+    }
+    if (!data["addresses"].isArray() ||
+        (data.isMember("mode") && !data["mode"].isNumeric()) ||
+        (data.isMember("params") && !data["params"].isArray())) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect addresses and params as arrays and mode as a number";
+        return m_err_code;
+    }
+    for (const Json::Value& address : data["addresses"]) {
+        if (!address.isObject() || !address["id"].isString() ||
+            !address["lat"].isNumeric() || !address["lng"].isNumeric()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect each address to contain a string id and numeric lat and lng";
+            return m_err_code;
+        }
+    }
+
+    Json::Value body = data;
+    if (!body.isMember("mode"))
+        body["mode"] = 0;
+    if (!body.isMember("params"))
+        body["params"] = Json::Value(Json::arrayValue);
+    request_json(REQ_POST, R5_AUTOMATIC_TERRITORIES_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::get_automatic_territories_job(const char* operation, const char* job_id)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    if (!job_id || !*job_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: job_id";
+        return m_err_code;
+    }
+    std::string encoded_id;
+    if (!encode_url_component(m_curl, job_id, encoded_id)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode automatic territory job URL";
+        return m_err_code;
+    }
+    // A dot-only identifier must still occupy one path component.
+    if (encoded_id == ".")
+        encoded_id = "%2E";
+    else if (encoded_id == "..")
+        encoded_id = "%2E%2E";
+    const std::string url = std::string(R5_AUTOMATIC_TERRITORIES_HOST) +
+                            "/job-tracker/" + operation + "/" + encoded_id;
+    Json::Value body;
+    request_json(REQ_GET, url.c_str(), props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::get_automatic_territories_job_status(const char* job_id)
+{
+    return get_automatic_territories_job("status", job_id);
+}
+
+int CRoute4Me::get_automatic_territories_job_result(const char* job_id)
+{
+    return get_automatic_territories_job("result", job_id);
+}
+
+int CRoute4Me::get_territories(bool include_addresses)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    props["addresses"] = include_addresses;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, R5_TERRITORIES_HOST, props, body);
     return m_err_code;
 }
 

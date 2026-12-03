@@ -378,6 +378,39 @@ public:
     */
     int add_territory(Json::Value& data);
 
+    /** \brief Update an existing territory through the v4 endpoint.
+    * \param territory_id Nonempty territory identifier.
+    * \param data JSON object containing the updated territory fields; left unchanged.
+    * \return 0 on success, otherwise an error code.
+    */
+    int update_territory(const char* territory_id, const Json::Value& data);
+
+    /** \brief Create an automatic-territory job through the v5 endpoint.
+    * \param data JSON object with an addresses array of objects containing id, lat and lng.
+    * Optional mode defaults to 0; optional params defaults to an empty JSON array.
+    * The caller's object is left unchanged. The response is available through get_json_resp().
+    * \return 0 on success, otherwise an error code.
+    */
+    int create_automatic_territories_job(const Json::Value& data);
+
+    /** \brief Retrieve an automatic-territory job status without polling.
+    * \param job_id Nonempty job identifier, encoded as one URL path component.
+    * \return 0 on success, otherwise an error code.
+    */
+    int get_automatic_territories_job_status(const char* job_id);
+
+    /** \brief Retrieve an automatic-territory job result.
+    * \param job_id Nonempty job identifier, encoded as one URL path component.
+    * \return 0 on success, otherwise an error code.
+    */
+    int get_automatic_territories_job_result(const char* job_id);
+
+    /** \brief List territories through the v5 endpoint.
+    * \param include_addresses Whether addressing details are requested.
+    * \return 0 on success, otherwise an error code.
+    */
+    int get_territories(bool include_addresses = true);
+
     /** \brief get a territory
     * \param territory_id
     * \param int addresses - if 1 then addresses will be included in response
@@ -709,6 +742,7 @@ protected:
 
 private:
     int request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data);
+    int get_automatic_territories_job(const char* operation, const char* job_id);
     struct FormField { const char *name; const char *value; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content);
@@ -722,7 +756,8 @@ public:
             get_address_book_contact_req[];
     static const char *R4_API_HOST, *R4_SHOW_ROUTE_HOST, *R4_DUPLICATE_ROUTE_HOST, *R4_ROUTE_HOST, *R4_SET_GPS_HOST,
     *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ACTIVITIES, *R4_ACTIVITY_FEED, *R4_USERS,
-    *R4_TERRITORY_HOST, *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
+    *R4_TERRITORY_HOST, *R5_TERRITORIES_HOST, *R5_AUTOMATIC_TERRITORIES_HOST,
+    *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
     *MERGE_SERVICE, *SHARE_SERVICE, *ADDRESS_VISITED_SERVICE, *GEOCODER, *STREET_SERVICE, *USER_LICENSE_SERVICE,
     *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE, *R5_VEHICLE_PROFILES_HOST,
     *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING;
