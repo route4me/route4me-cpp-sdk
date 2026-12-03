@@ -8,7 +8,24 @@ if(BUILD_TESTING)
         set(curl_wrap_flags "LINKER:--wrap=curl_easy_setopt,--wrap=curl_easy_perform,--wrap=curl_easy_reset")
         check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
         if(ROUTE4ME_LINKER_HAS_WRAP)
-            foreach(request_test IN ITEMS AvoidanceZoneRequestTest AddressBookRequestTest AddressBookOperationsRequestTest AddressBookGroupRequestTest AuthenticateUserInputTest OptimizationRequestTest RouteRetrievalTest RouteNotesRequestTest ActivityFeedRequestTest TerritoryRequestTest VehicleProfileRequestTest VendorRequestTest ScheduleRequestTest TelematicsRequestTest DeviceLicenseRequestTest DestinationStatusRequestTest)
+            foreach(request_test IN ITEMS
+                    AvoidanceZoneRequestTest
+                    AddressBookRequestTest
+                    AddressBookOperationsRequestTest
+                    AddressBookGroupRequestTest
+                    AddressBarcodeRequestTest
+                    AuthenticateUserInputTest
+                    OptimizationRequestTest
+                    RouteRetrievalTest
+                    RouteNotesRequestTest
+                    ActivityFeedRequestTest
+                    TerritoryRequestTest
+                    VehicleProfileRequestTest
+                    VendorRequestTest
+                    ScheduleRequestTest
+                    TelematicsRequestTest
+                    DeviceLicenseRequestTest
+                    DestinationStatusRequestTest)
                 add_executable(${request_test} ${request_test}.cpp CurlRequestCapture.cpp)
                 target_link_libraries(${request_test} PRIVATE route4me)
                 target_link_options(${request_test} PRIVATE "${curl_wrap_flags}")
@@ -84,6 +101,9 @@ TARGET_LINK_LIBRARIES(AddressBookOperations route4me)
 
 ADD_EXECUTABLE(Notes Notes.cpp)
 TARGET_LINK_LIBRARIES(Notes route4me)
+
+ADD_EXECUTABLE(AddressBarcodes AddressBarcodes.cpp)
+TARGET_LINK_LIBRARIES(AddressBarcodes route4me)
 
 ADD_EXECUTABLE(Users Users.cpp)
 TARGET_LINK_LIBRARIES(Users route4me)
