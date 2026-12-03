@@ -1,36 +1,36 @@
+#include <cstdlib>
 #include <iostream>
-#include "../include/route4me.h"
+#include <string_view>
+#include <route4me.h>
 
-#define KEY "11111111111111111111111111111111"
-
-using namespace std;
-
-int main()
+int main(int argc, char** argv)
 {
-    // global init
-    CRoute4Me::init();
-
-    CRoute4Me route(KEY, true);
-
-    int ret = 0;
-
+    if (argc != 2 || std::string_view(argv[1]) != "authenticate") {
+        std::cout << "Usage: Login authenticate\n"
+                     "Set ROUTE4ME_API_KEY, ROUTE4ME_MEMBER_EMAIL and ROUTE4ME_MEMBER_PASSWORD.\n";
+        return argc == 1 ? 0 : 1;
+    }
+    const char* key = std::getenv("ROUTE4ME_API_KEY");
+    const char* email = std::getenv("ROUTE4ME_MEMBER_EMAIL");
+    const char* password = std::getenv("ROUTE4ME_MEMBER_PASSWORD");
+    if (!key || !*key || !email || !*email || !password || !*password) {
+        std::cerr << "Member email, password and API key are required.\n";
+        return 1;
+    }
     Member member;
-    member.email = "apitester@gmail.com";
-    member.password1 = "123456";
+    member.email = email;
+    member.password1 = password;
     member.format = "json";
-
-    if(route.authenticate_user(&member) == 0)
+    CRoute4Me::init();
+    int result;
     {
-        cout << "Login attempted:" << endl << Json::FastWriter().write(route.get_json_resp()) << endl;
+        CRoute4Me client(key);
+        result = client.authenticate_user(&member);
+        if (result == 0)
+            std::cout << "Authentication request completed.\n";
+        else
+            std::cerr << "Authentication request failed with SDK error " << result << '\n';
     }
-    else
-    {
-        cout << "Failed to login: " << route.get_err_code() << ": " << route.get_err_msg() << endl;
-        ret = -1;
-    }
-
-    // global cleanup
     CRoute4Me::cleanup();
-
-    return ret;
+    return result == 0 ? 0 : 1;
 }
