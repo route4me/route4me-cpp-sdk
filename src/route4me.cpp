@@ -10,11 +10,30 @@
 #include <curl/curl.h>
 #include <sstream>
 #include <new>
+#include <limits>
 #include <memory>
+#include <string_view>
 #include <utility>
 #include "../include/route4me.h"
 
 namespace {
+bool encode_url_component(CURL *curl, std::string_view input, std::string& output)
+{
+    if (input.empty()) {
+        output.clear();
+        return true;
+    }
+    if (input.size() > static_cast<size_t>(std::numeric_limits<int>::max()))
+        return false;
+
+    std::unique_ptr<char, decltype(&curl_free)> encoded(
+        curl_easy_escape(curl, input.data(), static_cast<int>(input.size())), curl_free);
+    if (!encoded)
+        return false;
+    output = encoded.get();
+    return true;
+}
+
 // Subclasses may still populate the protected formpost member. Keep that
 // compatibility path isolated; the SDK's own multipart requests use MIME.
 void free_legacy_form(curl_httppost *form)
@@ -1167,11 +1186,19 @@ int CRoute4Me::get_street_address(const AddressData& addr, int offset, int limit
         return m_err_code;
     }
 
+    std::string zipCode, houseNumber;
+    if (!encode_url_component(m_curl, addr.zipCode, zipCode) ||
+        !encode_url_component(m_curl, addr.houseNumber, houseNumber)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode street address URL";
+        return m_err_code;
+    }
+
     std::string url = std::string(CRoute4Me::STREET_SERVICE) +
                                   ((addr.houseNumber.empty()) ? "zipcode/" : "service/");
-    url += addr.zipCode + "/";
+    url += zipCode + "/";
     if (!addr.houseNumber.empty()) {
-        url += addr.houseNumber + "/";
+        url += houseNumber + "/";
     }
     if (offset >= 0) {
         append_url(url, offset);
@@ -1336,15 +1363,14 @@ void CRoute4Me::cleanup()
 }
 
 // make full URL from api entry point and parameters
-static std::string make_arg(CURL *curl, const char *url, const Json::Value& props)
+static bool make_arg(CURL *curl, const char *url, const Json::Value& props, std::string& ret)
 {
-    std::string ret(url);
+    ret = url;
     bool first = true;
     if(props.isObject())
     {
         for (auto it = props.begin(); it != props.end(); ++it)
         {
-            char *tmp = 0;
             std::string val;
             const Json::Value& v = *it;
             switch(v.type())
@@ -1358,16 +1384,13 @@ static std::string make_arg(CURL *curl, const char *url, const Json::Value& prop
             case Json::realValue:
                 val = Json::valueToString(v.asDouble());
                 break;
-            case Json::stringValue:
-                tmp = curl_easy_escape(curl, v.asCString(), 0);
-                if(tmp)
-                {
-                    val = tmp;
-                    curl_free(tmp);
-                }
-                else
-                    val = "";
+            case Json::stringValue: {
+                const char *begin = nullptr, *end = nullptr;
+                if (v.getString(&begin, &end) &&
+                    !encode_url_component(curl, std::string_view(begin, end - begin), val))
+                    return false;
                 break;
+            }
             case Json::booleanValue:
                 val = v.asBool() ? "1" : "0";
                 break;
@@ -1378,15 +1401,18 @@ static std::string make_arg(CURL *curl, const char *url, const Json::Value& prop
             {
                 const char *end = nullptr;
                 const char *name = it.memberName(&end);
+                std::string encoded_name;
+                if (!encode_url_component(curl, std::string_view(name, end - name), encoded_name))
+                    return false;
                 ret += first ? '?' : '&';
-                ret.append(name, end);
+                ret += encoded_name;
                 ret += '=';
                 ret += val;
                 first = false;
             }
         }
     }
-    return ret;
+    return true;
 }
 
 // callback for libcurl to read response
@@ -1496,7 +1522,12 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     }
     std::string payload;
     std::string body;
-    const std::string req = make_arg(m_curl, url, props);
+    std::string req;
+    if (!make_arg(m_curl, url, props, req)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode request URL";
+        return false;
+    }
     if (!content.isNull())
         payload = Json::FastWriter().write(content);
 
