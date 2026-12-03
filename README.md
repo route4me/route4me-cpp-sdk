@@ -147,6 +147,66 @@ Route4Me API C++ client comprises 2 core files:
 
 and additional source files test/*.cpp containing exhaustive samples for each section of Route4Me API:
 
+## Optimization operations
+
+The existing `get_optimization(id)`, `get_optimizations(states, limit, offset)`,
+`add_address_to_optimization(body, id, reoptimize)`, `reoptimize(id)` and
+`remove_optimization(body)` retain their interfaces and request behavior.
+Deletion uses `{"optimization_problem_ids":["id-1","id-2"]}`; destination
+insertion uses `{"addresses":[...]}`.
+
+`update_optimization(id, body, options)` sends a JSON object unchanged to
+`PUT /api.v4/optimization_problem.php`. Optional scalar query options include
+`reoptimize`, `redirect`, `device_type` and `route_destination_id`. It preserves
+caller data, nested values, nulls, array order and duplicates. Numeric query
+values retain their full width. The explicit optimization ID and constructor
+API key override corresponding options. Existing optimization endpoints are
+unchanged.
+
+The three new methods reject non-success HTTP status codes, empty replies,
+malformed or ambiguous JSON, and API error objects. They clear earlier response
+data before sending a new request; existing methods retain their behavior.
+
+Use that same update operation for settings, order-bearing addresses and an
+individual destination; these are different payloads of the same endpoint:
+
+| Operation | JSON body | Query options example |
+| --- | --- | --- |
+| Change settings and reoptimize | `{"parameters":{"route_name":"Updated route"}}` | `{"reoptimize":true}` |
+| Link an order | `{"addresses":[{"order_id":12345,"address":"Fixture stop","lat":40.0,"lng":-74.0}]}` | `{"redirect":false,"device_type":"web"}` |
+| Update a destination | `{"first_name":"Updated","last_name":"Name"}` | `{"route_destination_id":67890}` |
+
+`get_hybrid_optimization("2027-01-02", -330)` sends `target_date_string` and
+`timezone_offset_minutes` to
+`GET https://api.route4me.com/api.v4/hybrid_date_optimization.php`.
+
+`predict_optimization_time(body)` sends the supplied JSON object to
+`POST https://api.route4me.com/api.v4/predict-optimization-time.php`. A typical
+body contains `parameters` and an `addresses` array, just as an optimization
+request does. The server's prediction response is exposed unchanged through
+`get_json_resp()`. The documented .NET and Java prediction methods use this same
+endpoint; no separate `/optimization_prediction` request is introduced.
+
+Set `ROUTE4ME_API_KEY` and select one operation in `OptimizationOperations`:
+
+```text
+OptimizationOperations update OPTIMIZATION_ID BODY.json [QUERY.json]
+OptimizationOperations add-addresses OPTIMIZATION_ID BODY.json [0|1]
+OptimizationOperations reoptimize OPTIMIZATION_ID
+OptimizationOperations remove IDS.json
+OptimizationOperations route-id OPTIMIZATION_ID
+OptimizationOperations hybrid YYYY-MM-DD TIMEZONE_MINUTES
+OptimizationOperations predict BODY.json
+```
+
+The route-ID action uses the existing `get_route_q` method with
+`optimization_problem_id` and `wait_for_final_state=1`, then reads the first
+`routes[].route_id`. It makes one request, does not poll, and keeps the complete
+response available. An empty route array produces no route ID. Missing,
+malformed or ambiguous route data produces an example error. Running the example without
+arguments prints usage; CI builds it and tests only its usage and offline
+request/response fixtures, with no provider calls.
+
 ## Creating a Simple Route
 
 ```c++

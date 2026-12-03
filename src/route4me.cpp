@@ -1352,6 +1352,74 @@ int CRoute4Me::get_optimizations(const char* states, int limit, int offset)
     return m_err_code;
 }
 
+int CRoute4Me::update_optimization(const char* optimization_problem_id, const Json::Value& body,
+                                  const Json::Value& options)
+{
+    if (!optimization_problem_id || !*optimization_problem_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "optimization_problem_id must be nonempty";
+        return m_err_code;
+    }
+    if (!body.isObject() || !options.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect JSON object body and query options";
+        return m_err_code;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    query["optimization_problem_id"] = optimization_problem_id;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    if (!validate(query))
+        return m_err_code;
+    Json::Value payload(body);
+    request_json(REQ_PUT, R4_API_HOST, query, payload, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_hybrid_optimization(const char* target_date_string, int timezone_offset_minutes)
+{
+    if (!target_date_string || !*target_date_string) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "target_date_string must be nonempty";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["target_date_string"] = target_date_string;
+    query["timezone_offset_minutes"] = timezone_offset_minutes;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://api.route4me.com/api.v4/hybrid_date_optimization.php", query, body,
+                 JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::predict_optimization_time(const Json::Value& body)
+{
+    if (!body.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect JSON object prediction body";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value payload(body);
+    request_json(REQ_POST, "https://api.route4me.com/api.v4/predict-optimization-time.php", query, payload,
+                 JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::remove_optimization(const Json::Value& fields)
 {
     Json::Value props;
