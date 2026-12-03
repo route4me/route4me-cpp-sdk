@@ -34,6 +34,12 @@ if(BUILD_TESTING)
             target_link_options(RequestLifetimeTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_mime_free,--wrap=curl_slist_free_all")
             add_test(NAME RequestLifetimeTest COMMAND RequestLifetimeTest)
+
+            add_executable(AddressBookV5RequestTest AddressBookV5RequestTest.cpp)
+            target_link_libraries(AddressBookV5RequestTest PRIVATE route4me)
+            target_link_options(AddressBookV5RequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME AddressBookV5RequestTest COMMAND AddressBookV5RequestTest)
         endif()
     endif()
 endif()
@@ -74,6 +80,9 @@ TARGET_LINK_LIBRARIES(AddressBook route4me)
 
 ADD_EXECUTABLE(AddressBookOperations AddressBookOperations.cpp)
 TARGET_LINK_LIBRARIES(AddressBookOperations route4me)
+
+ADD_EXECUTABLE(AddressBookV5 AddressBookV5.cpp)
+TARGET_LINK_LIBRARIES(AddressBookV5 route4me)
 
 ADD_EXECUTABLE(Notes Notes.cpp)
 TARGET_LINK_LIBRARIES(Notes route4me)
