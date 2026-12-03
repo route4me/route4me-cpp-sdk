@@ -1353,6 +1353,74 @@ int CRoute4Me::get_optimizations(const char* states, int limit, int offset)
     return m_err_code;
 }
 
+int CRoute4Me::update_optimization(const char* optimization_problem_id, const Json::Value& body,
+                                  const Json::Value& options)
+{
+    if (!optimization_problem_id || !*optimization_problem_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "optimization_problem_id must be nonempty";
+        return m_err_code;
+    }
+    if (!body.isObject() || !options.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect JSON object body and query options";
+        return m_err_code;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    query["optimization_problem_id"] = optimization_problem_id;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    if (!validate(query))
+        return m_err_code;
+    Json::Value payload(body);
+    request_json(REQ_PUT, R4_API_HOST, query, payload, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_hybrid_optimization(const char* target_date_string, int timezone_offset_minutes)
+{
+    if (!target_date_string || !*target_date_string) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "target_date_string must be nonempty";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["target_date_string"] = target_date_string;
+    query["timezone_offset_minutes"] = timezone_offset_minutes;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://api.route4me.com/api.v4/hybrid_date_optimization.php", query, body,
+                 JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::predict_optimization_time(const Json::Value& body)
+{
+    if (!body.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect JSON object prediction body";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value payload(body);
+    request_json(REQ_POST, "https://api.route4me.com/api.v4/predict-optimization-time.php", query, payload,
+                 JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::remove_optimization(const Json::Value& fields)
 {
     Json::Value props;
@@ -1911,6 +1979,104 @@ int CRoute4Me::get_device_location(const char *route_id, int start_date, int end
     }
     Json::Value null;
     request(CRoute4Me::REQ_GET, CRoute4Me::LOCATION_SERVICE, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::get_device_location_history(const Json::Value& filters)
+{
+    return request_device_history(filters, false);
+}
+
+int CRoute4Me::get_device_location_history_raw(const Json::Value& filters)
+{
+    return request_device_history(filters, true);
+}
+
+int CRoute4Me::request_device_history(const Json::Value& filters, bool raw)
+{
+    if (!validate(filters))
+        return m_err_code;
+    if (!filters.isMember("route_id")) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: route_id";
+        return m_err_code;
+    }
+    Json::Value query(filters);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        const std::string name = it.name();
+        if (name == "api_key")
+            continue;
+        if (name == "member_id" || name == "start_date" || name == "end_date") {
+            if (it->type() != Json::intValue && it->type() != Json::uintValue) {
+                m_err_code = ERR_PARAM_TP;
+                m_err_msg = "expect integer param: " + name;
+                return m_err_code;
+            }
+            *it = it->asString();
+        } else if (name == "route_id" || name == "time_period" || name == "format") {
+            if (!it->isString()) {
+                m_err_code = ERR_PARAM_TP;
+                m_err_msg = "expect string param: " + name;
+                return m_err_code;
+            }
+            const std::string value = it->asString();
+            if (value.empty() || (name == "format" && value != "json" &&
+                (!raw || (value != "xml" && value != "csv" && value != "txt")))) {
+                m_err_code = ERR_PARAM;
+                m_err_msg = "invalid device history param: " + name;
+                return m_err_code;
+            }
+        } else if (name == "last_position") {
+            if (!it->isBool()) {
+                m_err_code = ERR_PARAM_TP;
+                m_err_msg = "expect boolean param: last_position";
+                return m_err_code;
+            }
+        } else {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "unsupported device history filter: " + name;
+            return m_err_code;
+        }
+    }
+    if (!raw)
+        query["format"] = "json";
+    Json::Value body;
+    const char* url = "https://api.route4me.com/api/track/get_device_location.php";
+    if (raw)
+        perform_request(REQ_GET, url, query, body, nullptr, nullptr, false, JsonResponseMode::raw);
+    else
+        request_json(REQ_GET, url, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_user_locations()
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    Json::Value body;
+    request_json(REQ_GET, "https://api.route4me.com/api/track/view_user_locations.php",
+                 query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::search_user_locations(const char* search)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!search || !*search) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty user location query";
+        return m_err_code;
+    }
+    query["api_key"] = m_key;
+    query["query"] = search;
+    Json::Value body;
+    request_json(REQ_GET, "https://api.route4me.com/api/track/view_user_locations.php",
+                 query, body, JsonResponseMode::strict);
     return m_err_code;
 }
 
@@ -2742,6 +2908,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
 {
     const bool job_response = mode == JsonResponseMode::job;
     const bool strict_json_response = mode == JsonResponseMode::strict;
+    const bool raw_response = mode == JsonResponseMode::raw;
     if (!m_curl) {
         m_err_code = ERR_CURL;
         m_err_msg = "cannot init curl lib";
@@ -2753,7 +2920,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     std::optional<JobHeaders> job_headers;
     if (job_response)
         job_headers.emplace();
-    if (job_response || strict_json_response) {
+    if (job_response || strict_json_response || raw_response) {
         m_raw_resp.clear();
         m_json_resp = Json::Value();
     }
@@ -2853,7 +3020,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         m_err_msg = curl_easy_strerror(res);
         return false;
     }
-    if (job_response || strict_json_response) {
+    if (job_response || strict_json_response || raw_response) {
         long status = 0;
         res = curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &status);
         if (res != CURLE_OK) {
@@ -2867,6 +3034,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             m_err_msg = "HTTP status " + std::to_string(status);
             return false;
         }
+        if (raw_response)
+            return true;
         Json::Value data;
         if (m_raw_resp.empty()) {
             if (!job_response || status != 202) {

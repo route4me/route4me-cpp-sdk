@@ -41,6 +41,12 @@ if(BUILD_TESTING)
             target_link_options(UrlEncodingRequestTest PRIVATE "${curl_wrap_flags}" "LINKER:--wrap=curl_easy_escape")
             add_test(NAME UrlEncodingRequestTest COMMAND UrlEncodingRequestTest)
 
+            add_executable(OptimizationOperationsRequestTest OptimizationOperationsRequestTest.cpp)
+            target_link_libraries(OptimizationOperationsRequestTest PRIVATE route4me)
+            target_link_options(OptimizationOperationsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OptimizationOperationsRequestTest COMMAND OptimizationOperationsRequestTest)
+
             add_executable(FileUploadRequestTest FileUploadRequestTest.cpp CurlRequestCapture.cpp)
             target_link_libraries(FileUploadRequestTest PRIVATE route4me)
             target_link_options(FileUploadRequestTest PRIVATE "${curl_wrap_flags}"
@@ -64,6 +70,12 @@ if(BUILD_TESTING)
             target_link_options(OAActivityFeedRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAActivityFeedRequestTest COMMAND OAActivityFeedRequestTest)
+
+            add_executable(GPSTrackingRequestTest GPSTrackingRequestTest.cpp)
+            target_link_libraries(GPSTrackingRequestTest PRIVATE route4me)
+            target_link_options(GPSTrackingRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME GPSTrackingRequestTest COMMAND GPSTrackingRequestTest)
 
             add_executable(OrderCustomFieldRequestTest OrderCustomFieldRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrderCustomFieldRequestTest PRIVATE route4me)
@@ -242,6 +254,13 @@ TARGET_LINK_LIBRARIES(ReOptimization route4me)
 ADD_EXECUTABLE(GetOptimization GetOptimization.cpp)
 TARGET_LINK_LIBRARIES(GetOptimization route4me)
 
+add_executable(OptimizationOperations OptimizationOperations.cpp)
+target_link_libraries(OptimizationOperations PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OptimizationOperationsUsage COMMAND OptimizationOperations)
+    set_tests_properties(OptimizationOperationsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OptimizationOperations")
+endif()
+
 ADD_EXECUTABLE(GetOptimizations GetOptimizations.cpp)
 TARGET_LINK_LIBRARIES(GetOptimizations route4me)
 
@@ -275,6 +294,13 @@ TARGET_LINK_LIBRARIES(AssetTracking route4me)
 
 ADD_EXECUTABLE(GetLocationHistory GetLocationHistory.cpp)
 TARGET_LINK_LIBRARIES(GetLocationHistory route4me)
+
+ADD_EXECUTABLE(GPSTracking GPSTracking.cpp)
+TARGET_LINK_LIBRARIES(GPSTracking route4me)
+if(BUILD_TESTING)
+    add_test(NAME GPSTrackingUsage COMMAND GPSTracking)
+    set_tests_properties(GPSTrackingUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: GPSTracking")
+endif()
 
 ADD_EXECUTABLE(AddAddressToOptimization AddAddressToOptimization.cpp)
 TARGET_LINK_LIBRARIES(AddAddressToOptimization route4me)

@@ -147,6 +147,66 @@ Route4Me API C++ client comprises 2 core files:
 
 and additional source files test/*.cpp containing exhaustive samples for each section of Route4Me API:
 
+## Optimization operations
+
+The existing `get_optimization(id)`, `get_optimizations(states, limit, offset)`,
+`add_address_to_optimization(body, id, reoptimize)`, `reoptimize(id)` and
+`remove_optimization(body)` retain their interfaces and request behavior.
+Deletion uses `{"optimization_problem_ids":["id-1","id-2"]}`; destination
+insertion uses `{"addresses":[...]}`.
+
+`update_optimization(id, body, options)` sends a JSON object unchanged to
+`PUT /api.v4/optimization_problem.php`. Optional scalar query options include
+`reoptimize`, `redirect`, `device_type` and `route_destination_id`. It preserves
+caller data, nested values, nulls, array order and duplicates. Numeric query
+values retain their full width. The explicit optimization ID and constructor
+API key override corresponding options. Existing optimization endpoints are
+unchanged.
+
+The three new methods reject non-success HTTP status codes, empty replies,
+malformed or ambiguous JSON, and API error objects. They clear earlier response
+data before sending a new request; existing methods retain their behavior.
+
+Use that same update operation for settings, order-bearing addresses and an
+individual destination; these are different payloads of the same endpoint:
+
+| Operation | JSON body | Query options example |
+| --- | --- | --- |
+| Change settings and reoptimize | `{"parameters":{"route_name":"Updated route"}}` | `{"reoptimize":true}` |
+| Link an order | `{"addresses":[{"order_id":12345,"address":"Fixture stop","lat":40.0,"lng":-74.0}]}` | `{"redirect":false,"device_type":"web"}` |
+| Update a destination | `{"first_name":"Updated","last_name":"Name"}` | `{"route_destination_id":67890}` |
+
+`get_hybrid_optimization("2027-01-02", -330)` sends `target_date_string` and
+`timezone_offset_minutes` to
+`GET https://api.route4me.com/api.v4/hybrid_date_optimization.php`.
+
+`predict_optimization_time(body)` sends the supplied JSON object to
+`POST https://api.route4me.com/api.v4/predict-optimization-time.php`. A typical
+body contains `parameters` and an `addresses` array, just as an optimization
+request does. The server's prediction response is exposed unchanged through
+`get_json_resp()`. The documented .NET and Java prediction methods use this same
+endpoint; no separate `/optimization_prediction` request is introduced.
+
+Set `ROUTE4ME_API_KEY` and select one operation in `OptimizationOperations`:
+
+```text
+OptimizationOperations update OPTIMIZATION_ID BODY.json [QUERY.json]
+OptimizationOperations add-addresses OPTIMIZATION_ID BODY.json [0|1]
+OptimizationOperations reoptimize OPTIMIZATION_ID
+OptimizationOperations remove IDS.json
+OptimizationOperations route-id OPTIMIZATION_ID
+OptimizationOperations hybrid YYYY-MM-DD TIMEZONE_MINUTES
+OptimizationOperations predict BODY.json
+```
+
+The route-ID action uses the existing `get_route_q` method with
+`optimization_problem_id` and `wait_for_final_state=1`, then reads the first
+`routes[].route_id`. It makes one request, does not poll, and keeps the complete
+response available. An empty route array produces no route ID. Missing,
+malformed or ambiguous route data produces an example error. Running the example without
+arguments prints usage; CI builds it and tests only its usage and offline
+request/response fixtures, with no provider calls.
+
 ## Creating a Simple Route
 
 ```c++
@@ -688,6 +748,50 @@ A retrieval file can contain
 `{"route_id":"ROUTE_ID","route_destination_id":12345,"limit":10}`.
 The save action stores scans. Running the example without arguments prints
 usage. CI captures requests with dummy credentials and makes no provider calls.
+
+## GPS history and user locations
+
+`get_device_location_history(filters)` reads JSON from
+`https://api.route4me.com/api/track/get_device_location.php`. Supply a nonempty
+string `route_id`. Optional fields are integer `member_id`, `start_date` and
+`end_date`, string `time_period`, and boolean `last_position`. Integer timestamps
+keep their full width. The method selects `format=json`; an explicit different
+format is rejected. Filters are left unchanged and the constructor's API key is
+used in the query.
+
+`get_device_location_history_raw(filters)` uses the same endpoint and accepts
+`format` values `json`, `xml`, `csv` and `txt`. Omitted format and optional filters
+stay omitted, allowing the service's default format. Read the exact response
+bytes from `get_raw_resp()`; `get_json_resp()` is null. Empty successful responses
+are accepted. HTTP and transport failures return an SDK error. Raw responses
+are not inspected for JSON error fields; their content remains unchanged.
+
+`get_user_locations()` and `search_user_locations(query)` read
+`https://api.route4me.com/api/track/view_user_locations.php`. The search query is
+a nonempty member ID, name or email string. These methods and JSON history
+preserve the service's JSON structure in `get_json_resp()` and report HTTP,
+malformed/empty JSON and API `errors` responses as SDK errors.
+
+Set `ROUTE4ME_API_KEY` and select a read action:
+
+```text
+GPSTracking history FILTERS.json
+GPSTracking raw FILTERS.json
+GPSTracking users
+GPSTracking search-users "Driver name"
+```
+
+A JSON history file can contain `{"route_id":"ROUTE_ID","time_period":"all_time"}`.
+For a custom range, use
+`{"route_id":"ROUTE_ID","time_period":"custom","start_date":1476910800,"end_date":1477515540}`.
+An open-ended range can omit `end_date`. For raw CSV output, add `"format":"csv"`
+and select `raw`. Named periods include `today`, `yesterday`, `thismonth`,
+`7days`, `14days`, `30days`, `60days`, `90days` and `all_time`.
+
+The existing `get_device_location()` and `asset_tracking()` behavior is unchanged.
+These additions do not implement vehicle locations, a route-specific user filter,
+or the separate asset-route lookup. CI builds the example, checks its no-argument
+usage and exercises offline request/response fixtures with dummy credentials.
 
 ### More examples
 
