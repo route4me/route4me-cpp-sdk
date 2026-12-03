@@ -36,6 +36,10 @@ extern "C" CURLcode __wrap_curl_easy_setopt(CURL *, CURLoption option, ...)
         pending.method = "POST";
     } else if (option == CURLOPT_URL) {
         pending.url = va_arg(args, const char *);
+    } else if (option == CURLOPT_HTTPHEADER) {
+        pending.headers.clear();
+        for (auto* header = va_arg(args, curl_slist*); header; header = header->next)
+            pending.headers.emplace_back(header->data);
     }
     va_end(args);
     return CURLE_OK;
