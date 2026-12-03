@@ -405,6 +405,16 @@ public:
     int search_address_book_contacts_v5(const Json::Value& filters);
     /** Get v5 contacts by a nonempty JSON array of integer identifiers. */
     int get_address_book_contacts_by_ids_v5(const Json::Value& address_ids);
+    /** Create a nonempty array of contact objects and return the server JSON. */
+    int create_address_book_contacts_v5(const Json::Value& contacts);
+    /** Apply the same fields to every supplied ID. The explicit IDs take
+    * precedence over an address_ids field in changes. Inputs are preserved.
+    */
+    int update_address_book_contacts_by_ids_v5(const Json::Value& address_ids, const Json::Value& changes);
+    /** Submit an update with a nonempty area filter and a changes object.
+    * Returns the same job envelope as remove_address_book_contacts_by_ids_v5.
+    */
+    int update_address_book_contacts_by_areas_v5(const Json::Value& filter, const Json::Value& changes);
     /** Update one v5 contact. The identifier is encoded as one path component;
     * the supplied JSON object is sent without changing the caller's data.
     */
@@ -1022,6 +1032,7 @@ private:
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
+    bool validate_address_book_ids_v5(const Json::Value& address_ids);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
                                      const Json::Value& data, bool single_connection);
     int set_member_destination_flag(const char* endpoint, const char* route_id, const char* address_id,

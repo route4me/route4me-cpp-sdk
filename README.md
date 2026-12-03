@@ -618,6 +618,9 @@ constructor API key in the query string:
 | `get_address_book_contact_v5(id)` | GET `/show?address_id=...` |
 | `search_address_book_contacts_v5(filters)` | GET `/index/all` with explicit `offset` and `limit` |
 | `get_address_book_contacts_by_ids_v5(ids)` | POST `/show` with `{"address_ids":[...]}` |
+| `create_address_book_contacts_v5(contacts)` | POST `/batch-create` with `{"data":[...]}` |
+| `update_address_book_contacts_by_ids_v5(ids, changes)` | PUT `/batch-update` with `address_ids` alongside the fields to update |
+| `update_address_book_contacts_by_areas_v5(filter, changes)` | PUT `/update-by-areas` with `{"filter":{...},"data":{...}}` |
 | `get_address_book_depots_v5()` | GET `/depots` |
 | `get_address_book_job_status_v5(id)` | GET `/job-tracker/status/{id}` |
 | `get_address_book_job_result_v5(id)` | GET `/job-tracker/result/{id}` |
@@ -638,11 +641,16 @@ and returns the server JSON without a job
 envelope. The area filter can contain `query`, `bounding_box` and `selected_areas`;
 it is sent as supplied without filling in defaults or removing fields.
 
-The two v5 deletion methods and both job reads expose a job response in `get_json_resp()`:
+Batch creation takes a nonempty array of contact objects. For updates by ID,
+the first argument supplies the IDs even if the changes object also contains
+`address_ids`. Both calls return the server JSON, including its `results`
+array. An update by areas requires a nonempty filter object.
+
+The area update, the two v5 deletion methods and both job reads expose a job response in `get_json_resp()`:
 `{"status":202,"jobId":"...","location":"...","data":null}`. `status` is
 the HTTP status; `jobId` and `location` come from `X-Job-Id` and `Location`
 headers (empty strings if absent). `data` contains the server JSON, or null
-for an empty HTTP 202 response. A 202 response to a deletion means the job was
+for an empty HTTP 202 response. A 202 response to a submission means the job was
 accepted. Pass the job ID to the status or result method to read the next state.
 Each call makes one GET request and encodes the ID as a single path segment.
 
@@ -664,13 +672,18 @@ AddressBookV5 job-status JOB_ID
 AddressBookV5 job-result JOB_ID
 AddressBookV5 get-many IDS_JSON_FILE
 AddressBookV5 update CONTACT_ID CONTACT_JSON_FILE
+AddressBookV5 create-many CONTACTS_JSON_FILE
+AddressBookV5 update-many IDS_JSON_FILE CHANGES_JSON_FILE
+AddressBookV5 update-areas FILTER_JSON_FILE CHANGES_JSON_FILE
 AddressBookV5 delete-many IDS_JSON_FILE
 AddressBookV5 delete-areas FILTER_JSON_FILE
 AddressBookV5 search FILTERS_JSON_FILE
 AddressBookV5 delete-searched FILTERS_JSON_FILE
 ```
 
-An ID file contains an array such as `[12345,67890]`; an update file can contain
+A contact file for batch creation contains an array such as
+`[{"address_1":"10 Main St","lat":38.024654,"lng":-77.338814}]`.
+An ID file can contain `[12345,67890]` and a changes file can contain
 `{"address_alias":"Receiving desk"}`. An area filter file can contain:
 
 ```json

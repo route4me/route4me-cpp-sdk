@@ -386,6 +386,77 @@ bool checkDepotAndJobReads(CRoute4Me& sdk)
            requests.size() == 1 && detached();
 }
 
+bool checkBatchWrites(CRoute4Me& sdk)
+{
+    Json::Value contact(Json::objectValue);
+    contact["address_1"] = "10 Main St";
+    contact["eligible_depot"] = false;
+    contact["custom_fields"]["desk"] = Json::Value();
+    Json::Value contacts(Json::arrayValue);
+    contacts.append(contact);
+    contact["address_1"] = "20 Main St";
+    contacts.append(contact);
+    Json::Value expectedCreate(Json::objectValue);
+    expectedCreate["data"] = contacts;
+    const std::string success = R"({"results":[{"address_id":12},{"address_id":13}]})";
+    respond({{success}});
+    if (sdk.create_address_book_contacts_v5(contacts) != 0 || !matches("POST", "/batch-create", expectedCreate) ||
+        contacts != expectedCreate["data"] || sdk.get_json_resp()["results"][1]["address_id"] != 13 ||
+        requests.size() != 1)
+        return false;
+
+    auto selected = ids();
+    selected.append(selected[0].asInt64());
+    Json::Value changes = contact;
+    changes["address_ids"].append(99);
+    changes["service_time"] = 0;
+    const auto original = changes;
+    Json::Value expectedUpdate = changes;
+    expectedUpdate["address_ids"] = selected;
+    respond({{success}});
+    if (sdk.update_address_book_contacts_by_ids_v5(selected, changes) != 0 ||
+        !matches("PUT", "/batch-update", expectedUpdate) || changes != original ||
+        selected != expectedUpdate["address_ids"] || sdk.get_json_resp()["results"].size() != 2 ||
+        requests.size() != 1)
+        return false;
+
+    Json::Value filter(Json::objectValue);
+    filter["query"] = "Depot";
+    filter["bounding_box"] = Json::Value();
+    Json::Value area(Json::objectValue);
+    area["filter"] = filter;
+    area["data"] = contact;
+    respond({{"", 202, CURLE_OK, {"HTTP/2 202\r\n", "Location: /job/status/42\r\n", "X-Job-Id: 42\r\n"}}});
+    if (sdk.update_address_book_contacts_by_areas_v5(filter, contact) != 0 ||
+        !matches("PUT", "/update-by-areas", area) || filter != area["filter"] || contact != area["data"] ||
+        sdk.get_json_resp()["status"] != 202 || sdk.get_json_resp()["jobId"] != "42" ||
+        sdk.get_json_resp()["location"] != "/job/status/42" || !sdk.get_json_resp()["data"].isNull() ||
+        requests.size() != 1)
+        return false;
+
+    Json::Value invalidContacts = contacts;
+    invalidContacts.append(7);
+    Json::Value invalidIds = selected;
+    invalidIds.append(false);
+    respond({});
+    if (sdk.create_address_book_contacts_v5(contact) != CRoute4Me::ERR_PARAM_TP ||
+        sdk.create_address_book_contacts_v5(Json::Value(Json::arrayValue)) != CRoute4Me::ERR_PARAM ||
+        sdk.create_address_book_contacts_v5(invalidContacts) != CRoute4Me::ERR_PARAM_TP ||
+        sdk.update_address_book_contacts_by_ids_v5(invalidIds, changes) != CRoute4Me::ERR_PARAM_TP ||
+        sdk.update_address_book_contacts_by_ids_v5(selected, contacts) != CRoute4Me::ERR_PARAM_TP ||
+        sdk.update_address_book_contacts_by_areas_v5(Json::Value(Json::objectValue), contact) != CRoute4Me::ERR_PARAM ||
+        sdk.update_address_book_contacts_by_areas_v5(contacts, contact) != CRoute4Me::ERR_PARAM_TP ||
+        sdk.update_address_book_contacts_by_areas_v5(filter, contacts) != CRoute4Me::ERR_PARAM_TP || !requests.empty())
+        return false;
+
+    respond({{R"({"message":"invalid contact"})", 406}, {"invalid JSON"}, {success}});
+    return sdk.update_address_book_contacts_by_areas_v5(filter, contact) == CRoute4Me::ERR_HTTP &&
+           sdk.get_json_resp().isNull() && sdk.get_raw_resp() == R"({"message":"invalid contact"})" &&
+           sdk.update_address_book_contacts_by_ids_v5(selected, changes) == CRoute4Me::ERR_JSON &&
+           sdk.create_address_book_contacts_v5(contacts) == 0 && sdk.get_json_resp()["results"].size() == 2 &&
+           jobHeaderCapture == std::vector<bool>({true, false, false}) && requests.size() == 3 && detached();
+}
+
 bool checkSearchedRemoval(CRoute4Me& sdk)
 {
     const auto filters = page();
@@ -558,7 +629,7 @@ int main()
     {
         CRoute4Me sdk("key&value");
         passed = checkRequests(sdk) && checkJobs(sdk) && checkErrors(sdk) && checkValidation(sdk) &&
-                 checkSearch(sdk) && checkSearchedRemoval(sdk) && checkDepotAndJobReads(sdk);
+                 checkSearch(sdk) && checkSearchedRemoval(sdk) && checkDepotAndJobReads(sdk) && checkBatchWrites(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)
