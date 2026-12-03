@@ -1,0 +1,33 @@
+set(ROUTE4ME_COMPATIBILITY_INCLUDE_DIR "" CACHE PATH
+    "Public SDK include directory from master e6dabfec69fd780da0fba9938903788dc14784ee")
+if(NOT ROUTE4ME_COMPATIBILITY_INCLUDE_DIR)
+    return()
+endif()
+
+file(REAL_PATH "${ROUTE4ME_COMPATIBILITY_INCLUDE_DIR}" compatibility_include)
+file(REAL_PATH "${CPPROUTE4ME_SOURCE_DIR}/include" current_include)
+if(compatibility_include STREQUAL current_include)
+    message(FATAL_ERROR "The compatibility consumer must use the pinned old headers, not the current include directory")
+endif()
+file(SHA256 "${compatibility_include}/route4me.h" compatibility_header_sha256)
+if(NOT compatibility_header_sha256 STREQUAL "fc407068069e7dc2458edcf48d3605911112f91920f283296db42c0aacd7889c")
+    message(FATAL_ERROR "The compatibility header does not match public master e6dabfec69fd780da0fba9938903788dc14784ee")
+endif()
+get_target_property(sdk_type route4me TYPE)
+if(NOT sdk_type STREQUAL "STATIC_LIBRARY")
+    message(FATAL_ERROR "The compatibility transport requires the SDK's supported static library target")
+endif()
+
+# This object target never links route4me: its current include directory must
+# not propagate into the old consumer's compilation. JsonCpp stays the same
+# dependency on both sides of the SDK's public Json::Value interface.
+add_library(PreQueryFixConsumer OBJECT ExistingConsumer.cpp)
+target_include_directories(PreQueryFixConsumer PRIVATE "${compatibility_include}")
+target_link_libraries(PreQueryFixConsumer PRIVATE JsonCpp::JsonCpp)
+
+add_executable(ExistingConsumerCompatibilityTest
+    $<TARGET_OBJECTS:PreQueryFixConsumer> OfflineTransport.cpp)
+target_link_libraries(ExistingConsumerCompatibilityTest PRIVATE route4me)
+target_link_options(ExistingConsumerCompatibilityTest PRIVATE "${curl_wrap_flags}")
+add_test(NAME ExistingConsumerCompatibilityTest COMMAND ExistingConsumerCompatibilityTest)
+set_tests_properties(ExistingConsumerCompatibilityTest PROPERTIES LABELS "offline;compatibility")
