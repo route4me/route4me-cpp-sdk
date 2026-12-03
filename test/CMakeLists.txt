@@ -8,7 +8,7 @@ if(BUILD_TESTING)
         set(curl_wrap_flags "LINKER:--wrap=curl_easy_setopt,--wrap=curl_easy_perform,--wrap=curl_easy_reset")
         check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
         if(ROUTE4ME_LINKER_HAS_WRAP)
-            foreach(request_test IN ITEMS AddressBookRequestTest AddressBookGroupRequestTest AuthenticateUserInputTest OptimizationRequestTest RouteRetrievalTest RouteNotesRequestTest ActivityFeedRequestTest TerritoryRequestTest VehicleProfileRequestTest VendorRequestTest ScheduleRequestTest)
+            foreach(request_test IN ITEMS AvoidanceZoneRequestTest AddressBookRequestTest AddressBookGroupRequestTest AuthenticateUserInputTest OptimizationRequestTest RouteRetrievalTest RouteNotesRequestTest ActivityFeedRequestTest TerritoryRequestTest VehicleProfileRequestTest VendorRequestTest ScheduleRequestTest TelematicsRequestTest)
                 add_executable(${request_test} ${request_test}.cpp CurlRequestCapture.cpp)
                 target_link_libraries(${request_test} PRIVATE route4me)
                 target_link_options(${request_test} PRIVATE "${curl_wrap_flags}")
@@ -16,6 +16,7 @@ if(BUILD_TESTING)
             endforeach()
             target_link_options(VehicleProfileRequestTest PRIVATE "LINKER:--wrap=curl_easy_escape")
             target_link_options(AddressBookGroupRequestTest PRIVATE "LINKER:--wrap=curl_easy_escape")
+            target_link_options(TelematicsRequestTest PRIVATE "LINKER:--wrap=curl_easy_escape")
 
             add_executable(UrlEncodingRequestTest UrlEncodingRequestTest.cpp CurlRequestCapture.cpp)
             target_link_libraries(UrlEncodingRequestTest PRIVATE route4me)
@@ -118,6 +119,9 @@ TARGET_LINK_LIBRARIES(RouteSchedules route4me)
 
 ADD_EXECUTABLE(Zones AvoidanceZones.cpp)
 TARGET_LINK_LIBRARIES(Zones route4me)
+
+ADD_EXECUTABLE(ListAvoidanceZones ListAvoidanceZones.cpp)
+TARGET_LINK_LIBRARIES(ListAvoidanceZones route4me)
 
 ADD_EXECUTABLE(Territory Territory.cpp)
 TARGET_LINK_LIBRARIES(Territory route4me)
@@ -246,6 +250,9 @@ TARGET_LINK_LIBRARIES(Vendors route4me)
 
 ADD_EXECUTABLE(VehicleProfiles VehicleProfiles.cpp)
 TARGET_LINK_LIBRARIES(VehicleProfiles route4me)
+
+ADD_EXECUTABLE(Telematics Telematics.cpp)
+TARGET_LINK_LIBRARIES(Telematics route4me)
 
 ADD_EXECUTABLE(PreviewFile PreviewFile.cpp)
 TARGET_LINK_LIBRARIES(PreviewFile route4me)
