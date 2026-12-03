@@ -936,6 +936,12 @@ int CRoute4Me::get_users()
 
 int CRoute4Me::authenticate_user(const Member* pMember)
 {
+    if (pMember == nullptr) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: member";
+        return m_err_code;
+    }
+
     Json::Value props(Json::objectValue);
     props["api_key"] = m_key;
 
