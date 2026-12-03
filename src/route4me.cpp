@@ -864,29 +864,100 @@ int CRoute4Me::get_address_book_job_result_v5(const char* job_id)
     return get_address_book_job_v5(job_id, JsonResponseMode::job);
 }
 
-int CRoute4Me::request_address_book_ids_v5(ReqType method, const char* operation,
-                                         const Json::Value& address_ids)
+int CRoute4Me::create_address_book_contacts_v5(const Json::Value& contacts)
 {
     Json::Value query(Json::objectValue);
     if (!validate(query))
         return m_err_code;
+    if (!contacts.isArray()) {
+        m_err_msg = "expect an array of contact objects";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (contacts.empty()) {
+        m_err_msg = "expect at least one contact";
+        return m_err_code = ERR_PARAM;
+    }
+    for (const auto& contact : contacts) {
+        if (!contact.isObject()) {
+            m_err_msg = "expect a JSON object for each contact";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    query["api_key"] = m_key;
+    Json::Value body(Json::objectValue);
+    body["data"] = contacts;
+    const std::string url = std::string(address_book_v5) + "/batch-create";
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+bool CRoute4Me::validate_address_book_ids_v5(const Json::Value& address_ids)
+{
     if (!address_ids.isArray()) {
         m_err_code = ERR_PARAM_TP;
         m_err_msg = "expect an array of integer address identifiers";
-        return m_err_code;
+        return false;
     }
     if (address_ids.empty()) {
         m_err_code = ERR_PARAM;
         m_err_msg = "expect at least one address identifier";
-        return m_err_code;
+        return false;
     }
     for (const auto& id : address_ids) {
         if (id.type() != Json::intValue && id.type() != Json::uintValue) {
             m_err_code = ERR_PARAM_TP;
             m_err_msg = "expect integer address identifiers";
-            return m_err_code;
+            return false;
         }
     }
+    return true;
+}
+
+int CRoute4Me::update_address_book_contacts_by_ids_v5(const Json::Value& address_ids, const Json::Value& changes)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query) || !validate_address_book_ids_v5(address_ids))
+        return m_err_code;
+    if (!changes.isObject()) {
+        m_err_msg = "expect contact changes as a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    query["api_key"] = m_key;
+    Json::Value body(changes);
+    body["address_ids"] = address_ids;
+    const std::string url = std::string(address_book_v5) + "/batch-update";
+    request_json(REQ_PUT, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::update_address_book_contacts_by_areas_v5(const Json::Value& filter, const Json::Value& changes)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!filter.isObject() || !changes.isObject()) {
+        m_err_msg = "expect an area filter and contact changes as JSON objects";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (filter.empty()) {
+        m_err_msg = "expect a nonempty area filter";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    Json::Value body(Json::objectValue);
+    body["filter"] = filter;
+    body["data"] = changes;
+    const std::string url = std::string(address_book_v5) + "/update-by-areas";
+    request_json(REQ_PUT, url.c_str(), query, body, JsonResponseMode::job);
+    return m_err_code;
+}
+
+int CRoute4Me::request_address_book_ids_v5(ReqType method, const char* operation,
+                                          const Json::Value& address_ids)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query) || !validate_address_book_ids_v5(address_ids))
+        return m_err_code;
     query["api_key"] = m_key;
     Json::Value body(Json::objectValue);
     body["address_ids"] = address_ids;
