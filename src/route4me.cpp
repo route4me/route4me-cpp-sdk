@@ -5,6 +5,7 @@
  *
  */
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <curl/curl.h>
@@ -35,6 +36,26 @@ bool encode_url_component(CURL *curl, std::string_view input, std::string& outpu
     if (!encoded)
         return false;
     output = encoded.get();
+    return true;
+}
+
+bool append_query_name(CURL* curl, std::string_view name, std::string& url)
+{
+    // libcurl leaves RFC 3986 unreserved ASCII bytes unchanged.
+    const auto unreserved = [](unsigned char c) {
+        return (c >= u8'A' && c <= u8'Z') || (c >= u8'a' && c <= u8'z') ||
+               (c >= u8'0' && c <= u8'9') || c == u8'-' || c == u8'.' || c == u8'_' || c == u8'~';
+    };
+    if (name.size() > static_cast<size_t>(std::numeric_limits<int>::max()))
+        return false;
+    if (std::all_of(name.begin(), name.end(), unreserved)) {
+        url.append(name);
+        return true;
+    }
+    std::string encoded;
+    if (!encode_url_component(curl, name, encoded))
+        return false;
+    url += encoded;
     return true;
 }
 
@@ -2318,11 +2339,9 @@ static bool make_arg(CURL *curl, const char *url, const Json::Value& props, std:
             {
                 const char *end = nullptr;
                 const char *name = it.memberName(&end);
-                std::string encoded_name;
-                if (!encode_url_component(curl, std::string_view(name, end - name), encoded_name))
-                    return false;
                 ret += first ? '?' : '&';
-                ret += encoded_name;
+                if (!append_query_name(curl, std::string_view(name, end - name), ret))
+                    return false;
                 ret += '=';
                 ret += val;
                 first = false;

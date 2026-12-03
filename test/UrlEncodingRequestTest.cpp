@@ -11,6 +11,7 @@
 namespace {
 bool rejectEscape = false;
 std::string rejectedComponent;
+size_t escapeCalls = 0;
 
 bool checkStreet(CRoute4Me& sdk, const AddressData& address, const std::string& path,
                  int offset = -1, int limit = -1)
@@ -58,6 +59,30 @@ bool checkQuery(CRoute4Me& sdk)
     };
 }
 
+bool checkPlainQueryNames(CRoute4Me& sdk, unsigned count)
+{
+    Json::Value props(Json::objectValue);
+    std::string expected = std::string(CRoute4Me::R4_API_HOST) + "?api_key=test";
+    for (unsigned i = 0; i < count; ++i) {
+        // Equal-width suffixes keep lexical order identical to insertion order.
+        const std::string name = "field-A_z.0~" + std::to_string(1000 + i);
+        props[name] = true;
+        expected += "&" + name + "=1";
+    }
+    capturedRequest = {};
+    escapeCalls = 0;
+    sdk.get_route_q(props);
+    if (capturedRequest.method != "GET" || capturedRequest.url != expected || !capturedRequest.payload.empty())
+        return false;
+    // The only string value is the API key. All names are already valid URL bytes.
+    if (escapeCalls > 1) {
+        std::cerr << count + 1 << " plain query names required " << escapeCalls
+                  << " libcurl escape calls in total; expected at most one\n";
+        return false;
+    }
+    return true;
+}
+
 bool checkStreetFailure(CRoute4Me& sdk, const char *component)
 {
     rejectedComponent = component;
@@ -72,7 +97,7 @@ bool checkStreetFailure(CRoute4Me& sdk, const char *component)
 bool checkQueryFailure(CRoute4Me& sdk, const char *component)
 {
     Json::Value props(Json::objectValue);
-    props["query-name"] = "query-value";
+    props["query/name"] = "query-value";
     rejectedComponent = component;
     rejectEscape = true;
     capturedRequest = {};
@@ -86,6 +111,7 @@ bool checkQueryFailure(CRoute4Me& sdk, const char *component)
 extern "C" char *__real_curl_easy_escape(CURL *, const char *, int);
 extern "C" char *__wrap_curl_easy_escape(CURL *handle, const char *input, int length)
 {
+    ++escapeCalls;
     const size_t size = length == 0 ? std::strlen(input) : static_cast<size_t>(length);
     if (rejectEscape && std::string_view(input, size) == rejectedComponent)
         return nullptr;
@@ -108,9 +134,11 @@ int main()
         passed &= checkStreet(sdk, {"A B", ""}, "zipcode/A%20B/");
         passed &= checkStreet(sdk, {"", ""}, "zipcode//");
         passed &= checkQuery(sdk);
+        passed &= checkPlainQueryNames(sdk, 0);
+        passed &= checkPlainQueryNames(sdk, 256);
         passed &= checkStreetFailure(sdk, "postal");
         passed &= checkStreetFailure(sdk, "building");
-        passed &= checkQueryFailure(sdk, "query-name");
+        passed &= checkQueryFailure(sdk, "query/name");
         passed &= checkQueryFailure(sdk, "query-value");
         // A failed encoding must not poison the next request on the same client.
         passed &= checkStreet(sdk, {"00601", "17"}, "service/00601/17/");
