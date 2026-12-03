@@ -1344,6 +1344,25 @@ int CRoute4Me::purchase_device_license(Json::Value &body)
     return -1;
 }
 
+int CRoute4Me::verify_device_license(const char* device_id, const char* device_type)
+{
+    if (!device_id || !*device_id || !device_type || !*device_type) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "device_id and device_type must be nonempty";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body(Json::objectValue);
+    body["device_id"] = device_id;
+    body["device_type"] = device_type;
+    body["format"] = "json";
+    request_json(REQ_POST, "https://api.route4me.com/api/device/verify_device_license.php", query, body);
+    return m_err_code;
+}
+
 int CRoute4Me::asset_tracking(const char *id)
 {
     Json::Value props(Json::objectValue);

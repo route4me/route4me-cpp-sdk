@@ -616,6 +616,11 @@ public:
     */
     int purchase_device_license(Json::Value& body);
 
+    /** Submit a device ID and type to the license verification service.
+     * Read the service's JSON response with get_json_resp().
+     */
+    int verify_device_license(const char* device_id, const char* device_type);
+
     /**
      * \brief asset_tracking
      * \param id
