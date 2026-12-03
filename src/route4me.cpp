@@ -12,6 +12,7 @@
 #include <new>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include "../include/route4me.h"
@@ -2428,8 +2429,9 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     std::string payload;
     std::string body;
     std::string req;
-    JobHeaders job_headers;
+    std::optional<JobHeaders> job_headers;
     if (job_response) {
+        job_headers.emplace();
         m_raw_resp.clear();
         m_json_resp = Json::Value();
     }
@@ -2469,7 +2471,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         set(CURLOPT_WRITEDATA, static_cast<void*>(&body));
         if (job_response) {
             set(CURLOPT_HEADERFUNCTION, read_job_headers);
-            set(CURLOPT_HEADERDATA, static_cast<void*>(&job_headers));
+            set(CURLOPT_HEADERDATA, static_cast<void*>(&*job_headers));
         }
         set(CURLOPT_USERAGENT, "libcurl-agent/1.0");
         if (headers)
@@ -2568,8 +2570,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             }
         }
         m_json_resp["status"] = static_cast<int>(status);
-        m_json_resp["jobId"] = job_headers.id;
-        m_json_resp["location"] = job_headers.location;
+        m_json_resp["jobId"] = job_headers->id;
+        m_json_resp["location"] = job_headers->location;
         m_json_resp["data"] = data;
         return true;
     }
