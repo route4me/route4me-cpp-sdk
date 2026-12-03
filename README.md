@@ -460,6 +460,12 @@ operations demonstrate v4 behavior and do not add v5 address-book methods.
 
 ### More examples
 
+To submit a device license verification, set `ROUTE4ME_API_KEY` and run
+`./build/test/VerifyDeviceLicense DEVICE_ID DEVICE_TYPE` with the device's
+identifier and type (for example, `ipad`). The service can create a device
+record. In an application, read its JSON reply through `get_json_resp()`
+after `verify_device_license()` returns zero.
+
 To authenticate a member, set `ROUTE4ME_API_KEY`, `ROUTE4ME_MEMBER_EMAIL`
 and `ROUTE4ME_MEMBER_PASSWORD` in the environment, then run
 `./build/test/Login authenticate`. The example prints the SDK request status.
