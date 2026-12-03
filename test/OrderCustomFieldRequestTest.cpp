@@ -129,8 +129,12 @@ bool checkErrorsAndReuse(CRoute4Me& sdk)
         for (long failure : {302L, 403L, 500L}) {
             status = failure;
             response = "{\"status\":true}";
-            if (call() != CRoute4Me::ERR_HTTP || !sdk.get_json_resp().isNull() || !detached())
+            const int result = call();
+            if (result != CRoute4Me::ERR_HTTP || !sdk.get_json_resp().isNull() || !detached()) {
+                std::cerr << "HTTP failure case: operation=" << operation << " status=" << failure
+                          << " SDK error=" << result << " detached=" << detached() << '\n';
                 return false;
+            }
         }
         status = 200;
         for (const char* invalid : {"not JSON", "{} trailing", "{\"status\":true,\"status\":false}"}) {
@@ -253,7 +257,19 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = checkRequests(sdk) && checkValidation(sdk) && checkErrorsAndReuse(sdk);
+        passed = checkRequests(sdk);
+        if (!passed)
+            std::cerr << "Successful request contract checks failed\n";
+        if (passed) {
+            passed = checkValidation(sdk);
+            if (!passed)
+                std::cerr << "Argument validation checks failed\n";
+        }
+        if (passed) {
+            passed = checkErrorsAndReuse(sdk);
+            if (!passed)
+                std::cerr << "Response error or client reuse checks failed\n";
+        }
     }
     CRoute4Me::cleanup();
     if (!passed)
