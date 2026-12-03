@@ -31,7 +31,9 @@ bool matches(const char* method, const std::string& endpoint,
     if (expectedBody.isNull())
         return capturedRequest.payload.empty();
     Json::Value body;
-    return Json::Reader().parse(capturedRequest.payload, body) && body == expectedBody;
+    std::istringstream payload(capturedRequest.payload);
+    std::string errors;
+    return Json::parseFromStream(Json::CharReaderBuilder(), payload, &body, &errors) && body == expectedBody;
 }
 
 bool checkCalendar(CRoute4Me& sdk)
@@ -159,7 +161,13 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("constructor&key");
-        passed = checkCalendar(sdk) && checkSchedules(sdk) && checkInvalid(sdk);
+        passed = checkCalendar(sdk);
+        if (!passed)
+            std::cerr << "Calendar query check failed\n";
+        if (passed && !(passed = checkSchedules(sdk)))
+            std::cerr << "Recurring schedule request check failed\n";
+        if (passed && !(passed = checkInvalid(sdk)))
+            std::cerr << "Schedule input validation check failed\n";
     }
     CRoute4Me::cleanup();
     if (!passed)
