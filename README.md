@@ -245,6 +245,36 @@ calling Route4Me or reading an API key.
 
 ### More examples
 
+The vendor catalog methods use `https://telematics.route4me.com/api/vendors.php`:
+`get_telematics_vendors()`, `get_telematics_vendor(id)`,
+`search_telematics_vendors(filters)` and `compare_telematics_vendors("1,2")`.
+`get_oa_vendors()` uses the separate `https://oa.route4me.com/api/v1/vendors`
+endpoint. Results remain available as server JSON through `get_json_resp()`.
+
+Search accepts a JSON object with string fields `s` (text or keyword), `country`,
+`size` and `feature`, optional `is_integrated` as bool or integer `0`/`1`, and
+nonnegative integer `page` and `per_page`. Filters are combined without changing
+the caller's object or inserting pagination defaults. Other non-null scalar
+query fields are forwarded; empty strings are omitted. The constructor's API key
+is used for every request.
+
+The `Vendors` example reads `ROUTE4ME_API_KEY` from the environment and executes
+one selected operation. It is built with the examples and is not a CTest test:
+
+```text
+Vendors list
+Vendors get VENDOR_ID
+Vendors search FILTERS_JSON_FILE
+Vendors compare ID1,ID2
+Vendors oa-list
+```
+
+For example, a search file can contain:
+
+```json
+{"s":"Fleet","country":"GB","size":"global","feature":"vehicle_tracking","is_integrated":1,"page":1,"per_page":15}
+```
+
 Please see test/*.cpp for more examples, which are to demonstrate examples of Route & GPS calls and some optimization problems (single driver, round trip, multiple driver, time window, re-optimization).
 
 ...
