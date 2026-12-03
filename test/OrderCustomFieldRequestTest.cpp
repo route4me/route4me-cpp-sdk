@@ -227,11 +227,14 @@ extern "C" CURLcode __wrap_curl_easy_perform(CURL*)
 
 extern "C" CURLcode __wrap_curl_easy_getinfo(CURL*, CURLINFO info, ...)
 {
-    if (failInfo || info != CURLINFO_RESPONSE_CODE)
+    if (failInfo || (info != CURLINFO_RESPONSE_CODE && info != CURLINFO_REDIRECT_URL))
         return CURLE_BAD_FUNCTION_ARGUMENT;
     va_list args;
     va_start(args, info);
-    *va_arg(args, long*) = status;
+    if (info == CURLINFO_RESPONSE_CODE)
+        *va_arg(args, long*) = status;
+    else
+        *va_arg(args, char**) = nullptr; // This fixture supplies no Location header.
     va_end(args);
     return CURLE_OK;
 }
