@@ -69,6 +69,15 @@ TARGET_LINK_LIBRARIES(Users route4me)
 ADD_EXECUTABLE(Orders Orders.cpp)
 TARGET_LINK_LIBRARIES(Orders route4me)
 
+foreach(order_example IN ITEMS GetOrderById UpdateOrder)
+    add_executable(${order_example} ${order_example}.cpp)
+    target_link_libraries(${order_example} PRIVATE route4me)
+    if(BUILD_TESTING)
+        add_test(NAME ${order_example}Usage COMMAND ${order_example})
+        set_tests_properties(${order_example}Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: ${order_example} ")
+    endif()
+endforeach()
+
 ADD_EXECUTABLE(GetOrders GetOrdersByDate.cpp)
 TARGET_LINK_LIBRARIES(GetOrders route4me)
 

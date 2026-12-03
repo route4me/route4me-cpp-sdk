@@ -249,6 +249,12 @@ calling Route4Me or reading an API key.
 
 ### More examples
 
+Set `ROUTE4ME_API_KEY` and run `./build/test/GetOrderById ORDER_ID` to
+retrieve one order. To update it, put the numeric `order_id` and the order
+fields to submit in a JSON object, for example
+`{"order_id":12345,"address_alias":"Receiving desk"}`. Run
+`./build/test/UpdateOrder order.json` to apply those changes to that order.
+
 For reverse geocoding, set `ROUTE4ME_API_KEY` and run
 `./build/test/ReverseGeocoding 33.945705,-118.391105` to retrieve an address
 for those coordinates. Running the example without arguments prints usage.
