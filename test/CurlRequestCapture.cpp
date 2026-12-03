@@ -34,6 +34,9 @@ extern "C" CURLcode __wrap_curl_easy_setopt(CURL *, CURLoption option, ...)
         const char *payload = va_arg(args, const char *);
         pending.payload = payload ? payload : "";
         pending.method = "POST";
+    } else if (option == CURLOPT_MIMEPOST) {
+        if (va_arg(args, curl_mime*))
+            pending.method = "POST";
     } else if (option == CURLOPT_URL) {
         pending.url = va_arg(args, const char *);
     } else if (option == CURLOPT_HTTPHEADER) {
