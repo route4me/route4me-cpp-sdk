@@ -739,6 +739,26 @@ public:
     int get_device_location(const char* route_id, int start_date, int end_date,
                             const char* period, bool last_position = false, const char* format = "json");
 
+    /** Read device history as JSON. Requires a nonempty string route_id.
+     * Optional filters: integer member_id/start_date/end_date, string time_period,
+     * boolean last_position. format may be omitted or "json". Filters are unchanged.
+     * The constructor's API key is used; read the response with get_json_resp().
+     */
+    int get_device_location_history(const Json::Value& filters);
+
+    /** Read device history without parsing or rewriting the response bytes.
+     * Accepts the history filters above and optional format json/xml/csv/txt.
+     * Omitted format and optional filters stay omitted. An empty 2xx body succeeds.
+     * Read get_raw_resp(); get_json_resp() is null after a raw request.
+     */
+    int get_device_location_history_raw(const Json::Value& filters);
+
+    /** Read all user locations, preserving the service's JSON response. */
+    int get_user_locations();
+
+    /** Search user locations by a nonempty member ID, name or email query. */
+    int search_user_locations(const char* query);
+
     /** \brief List the telematics vendor catalog. */
     int get_telematics_vendors();
 
@@ -960,7 +980,8 @@ private:
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
-    enum class JsonResponseMode { normal, strict, job };
+    enum class JsonResponseMode { normal, strict, job, raw };
+    int request_device_history(const Json::Value& filters, bool raw);
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                       JsonResponseMode mode = JsonResponseMode::normal);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
