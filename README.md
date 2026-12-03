@@ -448,7 +448,10 @@ The list overload accepts an object of non-null scalar query options. For exampl
 Option names are sent as provided: `per_page` is not renamed to `perPage`, and
 no pagination defaults or aliases are inserted. Numeric values retain their
 full width, booleans are sent as `true`/`false`, and empty strings are omitted.
-Nested `filters` objects and `order_by` arrays are not supported by this overload.
+The documented `filters` parameter is a JSON-encoded string. For example,
+`{"page":1,"per_page":25,"filters":"{\"search_query\":\"van\"}"}` sends that
+string with URL encoding. A nested `Json::Value` object is not converted to this
+string automatically. Nested `order_by` arrays are not supported by this overload.
 The no-argument overload leaves pagination to the service; neither overload
 automatically fetches subsequent pages.
 

@@ -934,7 +934,8 @@ public:
 
     /** List capacity profiles with explicit scalar query options, left unchanged.
      * Names are sent as provided (for example page and per_page); no pagination
-     * aliases or defaults are added. Nested arrays/objects and nulls are rejected.
+     * aliases or defaults are added. filters accepts a JSON-encoded string;
+     * nested arrays/objects and nulls are rejected.
      * The constructor API key overrides an options.api_key value.
      */
     int get_vehicle_capacity_profiles(const Json::Value& options);

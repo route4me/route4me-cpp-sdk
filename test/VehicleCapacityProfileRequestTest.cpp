@@ -34,12 +34,14 @@ bool requests(CRoute4Me& sdk)
     Json::Value options(Json::objectValue);
     options["page"] = Json::UInt64(5000000000ULL);
     options["per_page"] = 25;
+    options["filters"] = "{\"search_query\":\"Van + &\"}";
     options["max_volume"] = 1e20;
     options["mergePagesParam"] = false;
     options["api_key"] = Json::Value(Json::arrayValue);
     const auto originalOptions = options;
     if (sdk.get_vehicle_capacity_profiles(options) != 0 || options != originalOptions ||
-        !matches("GET", "", Json::Value(), "api_key=key%26value&max_volume=1e%2B20&mergePagesParam=false&page=5000000000&per_page=25"))
+        !matches("GET", "", Json::Value(), "api_key=key%26value&filters=%7B%22search_query%22%3A%22Van%20%2B%20%26%22%7D"
+                 "&max_volume=1e%2B20&mergePagesParam=false&page=5000000000&per_page=25"))
         return false;
 
     Json::Value data(Json::objectValue);
