@@ -245,6 +245,20 @@ public:
     */
     int add_route_notes(const char* route_id, const char* destination_id, const char* notes);
 
+    /** Get v5 address barcodes with an unchanged query object.
+    * Known filters: string route_id, integer route_destination_id, nonnegative
+    * integer limit and optional string cursor. A null/empty cursor is omitted.
+    * Other non-null scalar filters are forwarded; no defaults are added.
+    * Read the server JSON, including next_page_cursor, through get_json_resp().
+    */
+    int get_address_barcodes(const Json::Value& filters);
+
+    /** Save v5 address barcodes using an unchanged JSON object.
+    * Supply route_id, route_destination_id and a barcodes array containing the
+    * scan data. The constructor supplies the API key in the query string.
+    */
+    int save_address_barcodes(const Json::Value& data);
+
     /** \brief Get route notes
     * \param route_id
     * \param destination id

@@ -18,6 +18,7 @@
 #include "../include/route4me.h"
 
 namespace {
+const char* address_barcodes_host = "https://wh.route4me.com/modules/api/v5.0/address-barcodes";
 const char* address_book_v5 = "https://wh.route4me.com/modules/api/v5.0/address-book/addresses";
 
 bool encode_url_component(CURL *curl, std::string_view input, std::string& output)
@@ -1562,6 +1563,60 @@ int CRoute4Me::delete_route_schedule(const char* route_id)
 int CRoute4Me::delete_route_schedule_items(const char* route_id)
 {
     return request_schedule_item(REQ_DELETE, R5_ROUTE_SCHEDULES_HOST, route_id, Json::Value(), "/items");
+}
+
+int CRoute4Me::get_address_barcodes(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    Json::Value query(filters);
+    query["api_key"] = m_key;
+    if (query.isMember("cursor") && query["cursor"].isNull())
+        query.removeMember("cursor");
+    for (const char* field : {"route_id", "cursor"}) {
+        if (query.isMember(field) && !query[field].isString()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect string param: ") + field;
+            return m_err_code;
+        }
+    }
+    for (const char* field : {"route_destination_id", "limit"}) {
+        if (query.isMember(field) && query[field].type() != Json::intValue &&
+            query[field].type() != Json::uintValue) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect integer param: ") + field;
+            return m_err_code;
+        }
+    }
+    if (query.isMember("limit") && query["limit"].type() == Json::intValue &&
+        query["limit"].asInt64() < 0) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect nonnegative limit";
+        return m_err_code;
+    }
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, address_barcodes_host, query, body);
+    return m_err_code;
+}
+
+int CRoute4Me::save_address_barcodes(const Json::Value& data)
+{
+    if (!validate(data))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    request_json(REQ_POST, address_barcodes_host, query, body);
+    return m_err_code;
 }
 
 int CRoute4Me::get_users()

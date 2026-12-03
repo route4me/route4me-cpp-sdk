@@ -525,6 +525,35 @@ It does not establish a separate delete-by-search endpoint. Existing v4
 lookup, search, update and deletion methods are unchanged. CI builds the new
 example and runs offline request/response fixtures without provider calls.
 
+## Address barcodes
+
+`get_address_barcodes(filters)` and `save_address_barcodes(data)` use
+`https://wh.route4me.com/modules/api/v5.0/address-barcodes` with the constructor's
+API key in the query. Both accept JSON objects and preserve the caller's data.
+
+For retrieval, supply a string `route_id`, integer `route_destination_id`, and
+nonnegative integer `limit`. An optional string `cursor` selects the next page;
+null or empty cursors are omitted. No defaults are inserted. Other non-null
+scalar query options are forwarded. Read the response through `get_json_resp()`;
+the server's `next_page_cursor` can be supplied as `cursor` for the next call.
+
+For saving, supply `route_id`, `route_destination_id` and a `barcodes` array.
+Barcode objects can contain `barcode`, `lat`, `lng`, `timestamp_date`,
+`timestamp_utc`, `scanned_at` and `scan_type`. The payload is sent unchanged,
+including additional nested fields; the server validates the barcode data.
+
+Set `ROUTE4ME_API_KEY` and choose one action in the build-only example:
+
+```text
+AddressBarcodes get FILTERS_JSON_FILE
+AddressBarcodes save BARCODES_JSON_FILE
+```
+
+A retrieval file can contain
+`{"route_id":"ROUTE_ID","route_destination_id":12345,"limit":10}`.
+The save action stores scans. Running the example without arguments prints
+usage. CI captures requests with dummy credentials and makes no provider calls.
+
 ### More examples
 
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run
