@@ -1084,6 +1084,24 @@ int CRoute4Me::get_activity_feed()
     return get_activity_feed(Json::Value(Json::objectValue));
 }
 
+int CRoute4Me::get_account_activities(int offset, int limit)
+{
+    if (offset < 0 || limit < 0) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "offset and limit must be non-negative";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["offset"] = offset;
+    query["limit"] = limit;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/activity/feed", query, body);
+    return m_err_code;
+}
+
 int CRoute4Me::get_activity_feed(const Json::Value& filters)
 {
     if (!validate(filters))
