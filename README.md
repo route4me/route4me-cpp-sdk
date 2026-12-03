@@ -235,6 +235,35 @@ rows directly to temporary geocoding storage.
 
 ## Activity feed
 
+`get_oa_activity_event(event_id)` reads one event from
+`https://oa.route4me.com/api/v1/feed/event/{event_id}`. The identifier is encoded
+as one path segment. `get_oa_activity_feed()` reads `/api/v1/feed/all`; its
+filtered overload accepts integer `from_ts` and `trim_ts` (Unix seconds),
+nonnegative integer `offset` and `limit`, string `type`, and boolean `hidden`.
+The filter object is left unchanged. Unknown filters are rejected, and the
+constructor's API key takes precedence over `api_key` in the filter object.
+Responses retain the server's JSON structure, including `data` and `metadata`.
+HTTP errors and invalid JSON return SDK errors. Each call makes one request;
+neither method changes event visibility or fetches subsequent pages.
+
+Set `ROUTE4ME_API_KEY` and select an explicit read in the `OAActivityFeed`
+example. With no arguments it prints usage without reading a key or contacting
+the service:
+
+```text
+OAActivityFeed event EVENT_ID
+OAActivityFeed list
+OAActivityFeed list filters.json
+```
+
+For example, `filters.json` can contain
+`{"from_ts":1526649668,"trim_ts":1529328068,"offset":0,"limit":25,"hidden":false}`.
+The API-key query and OA hostname follow the official
+[event example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Route4Me%20OA/Activity%20Feed/Feed_activity_event.bat)
+and [list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Route4Me%20OA/Activity%20Feed/Feed_all_activity.bat).
+The list's `hidden` filter selects events; it is separate from the historical
+`hide` operation, which changes event visibility and is not exposed here.
+
 `get_account_activities(offset, limit)` reads one page of the v5 account feed
 at `/modules/api/v5.0/activity/feed`. The default is 30 records starting at
 offset 0. Run the `ActivityFeed account` example to retrieve the first page.
