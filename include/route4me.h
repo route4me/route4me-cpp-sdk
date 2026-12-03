@@ -711,6 +711,39 @@ public:
     */
     int update_vehicle_profile(const char* profile_id, const Json::Value& data);
 
+    /** \brief Register a member with the v4 telematics gateway using the constructor's API key. */
+    int register_telematics_member(Json::Int64 member_id);
+
+    /** \brief List v4 connections using a nonempty gateway API token. */
+    int get_telematics_connections(const char* api_token);
+
+    /** \brief Get a v4 connection using nonempty gateway API and connection tokens. */
+    int get_telematics_connection(const char* api_token, const char* connection_token);
+
+    /** \brief Create a v4 connection with an unchanged JSON object of vendor credentials.
+    * The nonempty api_token is sent in the query; the constructor's API key is not used.
+    */
+    int create_telematics_connection(const char* api_token, const Json::Value& data);
+
+    /** \brief Update a v4 connection with an unchanged JSON object of vendor credentials. */
+    int update_telematics_connection(const char* api_token, const char* connection_token,
+                                    const Json::Value& data);
+
+    /** \brief Delete a v4 connection using nonempty gateway API and connection tokens. */
+    int delete_telematics_connection(const char* api_token, const char* connection_token);
+
+    /** \brief Get gateway vendor connection information using a nonempty API token.
+    * This is separate from the public vendor catalog and uses /api.v4/telematics/vendors.php.
+    */
+    int get_telematics_vendors_info(const char* api_token);
+
+    /** \brief Synchronize pending vehicle telematics data using the constructor's API key.
+    * Sends the supplied JSON object unchanged to /modules/api/v5.0/vehicles/sync/pending.
+    * Supply vehicle_alias, r4m_telematics_gateway_connection_id and
+    * r4m_telematics_gateway_vehicle_id along with any other vehicle fields.
+    */
+    int sync_pending_telematics_data(const Json::Value& data);
+
     /** \brief Preview file
      * \param - id
      * \param - format - "json" by default
@@ -744,6 +777,8 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
+                                     const Json::Value& data, bool single_connection);
     int request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int get_automatic_territories_job(const char* operation, const char* job_id);
     struct FormField { const char *name; const char *value; };
@@ -763,7 +798,9 @@ public:
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
     *MERGE_SERVICE, *SHARE_SERVICE, *ADDRESS_VISITED_SERVICE, *GEOCODER, *STREET_SERVICE, *USER_LICENSE_SERVICE,
     *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE, *R5_VEHICLE_PROFILES_HOST,
-    *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING;
+    *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING,
+    *TELEMATICS_REGISTER_HOST, *TELEMATICS_CONNECTIONS_HOST, *TELEMATICS_VENDORS_INFO_HOST,
+    *R5_TELEMATICS_SYNC_HOST;
     static const char *Driving, *Walking, *Trucking; // TravelMode
     static const char *MI, *KM; // DistanceUnit
     static const char *Highways, *Tolls, *MinimizeHighways, *MinimizeTolls, *None; // Avoid

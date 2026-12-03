@@ -279,6 +279,51 @@ Create, update and delete change account data. The example is built with the
 other examples; it is not registered as a test. Offline tests capture requests
 without contacting Route4Me or reading credentials.
 
+## Telematics gateway
+
+`register_telematics_member(member_id)` calls the v4 gateway registration endpoint
+using the constructor's API key. The returned gateway API token is used by
+`get_telematics_connections(api_token)`,
+`get_telematics_connection(api_token, connection_token)`,
+`create_telematics_connection(api_token, data)`,
+`update_telematics_connection(api_token, connection_token, data)` and
+`delete_telematics_connection(api_token, connection_token)`.
+These calls use `https://api.route4me.com/api.v4/telematics/connections.php` with
+the supplied tokens in the query; they do not add the constructor's API key.
+Tokens must be nonempty and are URL encoded. Create and update send JSON objects
+unchanged, including any vendor credential fields and `validate_remote_credentials`
+option. API responses are available through `get_json_resp()`.
+
+`get_telematics_vendors_info(api_token)` calls the token-authenticated
+`/api.v4/telematics/vendors.php` endpoint for gateway vendor connection information.
+This differs from the public vendor catalog at `telematics.route4me.com`.
+
+`sync_pending_telematics_data(data)` posts an unchanged JSON object to
+`https://wh.route4me.com/modules/api/v5.0/vehicles/sync/pending`, using the
+constructor's API key. Supply `vehicle_alias`, `r4m_telematics_gateway_connection_id`
+and `r4m_telematics_gateway_vehicle_id` with any additional vehicle fields.
+
+The `Telematics` example prints usage with no arguments. To run one operation,
+set `ROUTE4ME_API_KEY` for `register` or `sync`, or
+`ROUTE4ME_TELEMATICS_API_TOKEN` for the other modes. The `get`, `update` and
+`delete` modes also require `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`.
+
+```text
+Telematics register MEMBER_ID
+Telematics list
+Telematics get
+Telematics create CREDENTIALS_JSON_FILE
+Telematics update CREDENTIALS_JSON_FILE
+Telematics delete
+Telematics vendors-info
+Telematics sync VEHICLE_JSON_FILE
+```
+
+Registration, creation, updates, deletion and synchronization change account data.
+The example reports only completion or an error code, since gateway responses can
+contain credentials. It is built but not run by CI; offline request tests use
+synthetic tokens and never contact Route4Me or a telematics provider.
+
 ### More examples
 
 For reverse geocoding, set `ROUTE4ME_API_KEY` and run
