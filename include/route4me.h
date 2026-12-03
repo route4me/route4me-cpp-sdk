@@ -353,6 +353,9 @@ public:
     */
     int get_avoidance_zones();
 
+    /** List avoidance zones using the v5 API. */
+    int get_avoidance_zones_v5();
+
     /** \brief get avoidance zone
     * \param territory_id
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
