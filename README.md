@@ -215,6 +215,15 @@ and additional source files test/*.cpp containing exhaustive samples for each se
     CRoute4Me::cleanup();
 ```
 
+## File uploads and geocoding
+
+Set `ROUTE4ME_API_KEY` before running the `UploadFile` example. Run
+`UploadFile upload stops.csv` to send the file as multipart data. Use the
+returned upload ID with `UploadFile preview UPLOAD_ID` to inspect it, then
+`UploadFile geocode UPLOAD_ID` to request geocoding. For an array of address
+objects in a JSON file, use `UploadFile addresses rows.json` to upload the
+rows directly to temporary geocoding storage.
+
 ## Activity feed
 
 `get_account_activities(offset, limit)` reads one page of the v5 account feed

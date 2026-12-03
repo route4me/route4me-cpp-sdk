@@ -20,6 +20,12 @@ if(BUILD_TESTING)
             target_link_options(UrlEncodingRequestTest PRIVATE "${curl_wrap_flags}" "LINKER:--wrap=curl_easy_escape")
             add_test(NAME UrlEncodingRequestTest COMMAND UrlEncodingRequestTest)
 
+            add_executable(FileUploadRequestTest FileUploadRequestTest.cpp CurlRequestCapture.cpp)
+            target_link_libraries(FileUploadRequestTest PRIVATE route4me)
+            target_link_options(FileUploadRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_mime_name,--wrap=curl_mime_filedata")
+            add_test(NAME FileUploadRequestTest COMMAND FileUploadRequestTest)
+
             add_executable(RequestLifetimeTest RequestLifetimeTest.cpp)
             target_link_libraries(RequestLifetimeTest PRIVATE route4me)
             target_link_options(RequestLifetimeTest PRIVATE "${curl_wrap_flags}"

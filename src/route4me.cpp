@@ -1456,16 +1456,32 @@ int CRoute4Me::preview_file(const char *id, const char *format)
 
 int CRoute4Me::upload_file(const char *file_name, const char *format)
 {
+    if (!file_name || !*file_name || !format) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a file path and response format";
+        return m_err_code;
+    }
     Json::Value props(Json::objectValue);
     props["api_key"] = m_key;
     props["format"] = format;
 
-    if (!validate(props)) {
+    return post_form(UPLOAD_SERVICE, props, {{"strFilename", file_name, FormValue::file}});
+}
+
+int CRoute4Me::upload_geocoding_addresses(const Json::Value& rows)
+{
+    if (!rows.isArray()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect an array of address rows";
         return m_err_code;
     }
-    Json::Value body;
-    body["strFilename"] = file_name;
-    request(CRoute4Me::REQ_POST, CRoute4Me::UPLOAD_SERVICE, props, body);
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body(Json::objectValue);
+    body["rows"] = rows;
+    request_json(REQ_POST, "https://www.route4me.com/actions/upload/json-geocode.php", props, body);
     return m_err_code;
 }
 
@@ -1619,9 +1635,14 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
             break;
         curl_mimepart *part = curl_mime_addpart(form.get());
         result = part ? curl_mime_name(part, field.name) : CURLE_OUT_OF_MEMORY;
-        if (result == CURLE_OK)
-            result = field.value ? curl_mime_data(part, field.value, CURL_ZERO_TERMINATED)
-                                 : CURLE_BAD_FUNCTION_ARGUMENT;
+        if (result == CURLE_OK) {
+            if (!field.value)
+                result = CURLE_BAD_FUNCTION_ARGUMENT;
+            else if (field.kind == FormValue::file)
+                result = curl_mime_filedata(part, field.value);
+            else
+                result = curl_mime_data(part, field.value, CURL_ZERO_TERMINATED);
+        }
     }
     if (result != CURLE_OK) {
         m_err_msg = curl_easy_strerror(result);

@@ -691,6 +691,9 @@ public:
 
     int upload_geocoding(const char* id);
 
+    /** Upload an array of address rows for batch geocoding in temporary storage. */
+    int upload_geocoding_addresses(const Json::Value& rows);
+
     // TODO section:
     /**
      * \brief mark address as visited
@@ -710,7 +713,8 @@ protected:
 
 private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
-    struct FormField { const char *name; const char *value; };
+    enum class FormValue { text, file };
+    struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
