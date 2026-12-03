@@ -215,6 +215,15 @@ and additional source files test/*.cpp containing exhaustive samples for each se
     CRoute4Me::cleanup();
 ```
 
+## File uploads and geocoding
+
+Set `ROUTE4ME_API_KEY` before running the `UploadFile` example. Run
+`UploadFile upload stops.csv` to send the file as multipart data. Use the
+returned upload ID with `UploadFile preview UPLOAD_ID` to inspect it, then
+`UploadFile geocode UPLOAD_ID` to request geocoding. For an array of address
+objects in a JSON file, use `UploadFile addresses rows.json` to upload the
+rows directly to temporary geocoding storage.
+
 ## Activity feed
 
 `get_account_activities(offset, limit)` reads one page of the v5 account feed
@@ -279,11 +288,49 @@ Create, update and delete change account data. The example is built with the
 other examples; it is not registered as a test. Offline tests capture requests
 without contacting Route4Me or reading credentials.
 
+## Vendor catalogs
+
+The vendor catalog methods use `https://telematics.route4me.com/api/vendors.php`:
+`get_telematics_vendors()`, `get_telematics_vendor(id)`,
+`search_telematics_vendors(filters)` and `compare_telematics_vendors("1,2")`.
+`get_oa_vendors()` uses the separate `https://oa.route4me.com/api/v1/vendors`
+endpoint. Results remain available as server JSON through `get_json_resp()`.
+
+Search accepts a JSON object with string fields `s` (text or keyword), `country`,
+`size` and `feature`, optional `is_integrated` as bool or integer `0`/`1`, and
+nonnegative integer `page` and `per_page`. Filters are combined without changing
+the caller's object or inserting pagination defaults. Other non-null scalar
+query fields are forwarded; empty strings are omitted. The constructor's API key
+is used for every request.
+
+The `Vendors` example reads `ROUTE4ME_API_KEY` from the environment and executes
+one selected operation. It is built with the examples and is not a CTest test:
+
+```text
+Vendors list
+Vendors get VENDOR_ID
+Vendors search FILTERS_JSON_FILE
+Vendors compare ID1,ID2
+Vendors oa-list
+```
+
+For example, a search file can contain:
+
+```json
+{"s":"Fleet","country":"GB","size":"global","feature":"vehicle_tracking","is_integrated":1,"page":1,"per_page":15}
+```
+
 ### More examples
 
 To authenticate a member, set `ROUTE4ME_API_KEY`, `ROUTE4ME_MEMBER_EMAIL`
 and `ROUTE4ME_MEMBER_PASSWORD` in the environment, then run
 `./build/test/Login authenticate`. The example prints the SDK request status.
+
+Set `ROUTE4ME_API_KEY` and run `./build/test/GetOrderById ORDER_ID` to
+retrieve one order. To update it, put the numeric `order_id` and the order
+fields to submit in a JSON object, for example
+`{"order_id":12345,"address_alias":"Receiving desk"}`. Run
+`./build/test/UpdateOrder order.json` to apply those changes to that order.
 
 For reverse geocoding, set `ROUTE4ME_API_KEY` and run
 `./build/test/ReverseGeocoding 33.945705,-118.391105` to retrieve an address

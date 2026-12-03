@@ -602,6 +602,31 @@ public:
     int get_device_location(const char* route_id, int start_date, int end_date,
                             const char* period, bool last_position = false, const char* format = "json");
 
+    /** \brief List the telematics vendor catalog. */
+    int get_telematics_vendors();
+
+    /** \brief Retrieve a telematics catalog vendor by its nonempty identifier. */
+    int get_telematics_vendor(const char* vendor_id);
+
+    /** \brief Search the telematics vendor catalog with query filters.
+    * \param filters A JSON object, left unchanged. String filters include s
+    * (search text), country, size and feature. is_integrated accepts bool or
+    * integer 0/1; page and per_page accept nonnegative integers. Other non-null
+    * scalar query fields are forwarded; empty strings are omitted.
+    * The constructor's API key is always used.
+    * \return 0 on success, otherwise a validation or request error.
+    */
+    int search_telematics_vendors(const Json::Value& filters);
+
+    /** \brief Retrieve catalog vendors for comparison, including their features.
+    * \param vendor_ids Nonempty comma-delimited vendor identifiers.
+    * The unmodified server JSON is available through get_json_resp().
+    */
+    int compare_telematics_vendors(const char* vendor_ids);
+
+    /** \brief List vendors through the separate Route4Me OA endpoint. */
+    int get_oa_vendors();
+
     /**
      * \brief Batch geocoding
      * \param addresses
@@ -726,6 +751,9 @@ public:
 
     int upload_geocoding(const char* id);
 
+    /** Upload an array of address rows for batch geocoding in temporary storage. */
+    int upload_geocoding_addresses(const Json::Value& rows);
+
     // TODO section:
     /**
      * \brief mark address as visited
@@ -746,7 +774,8 @@ protected:
 private:
     int request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int get_automatic_territories_job(const char* operation, const char* job_id);
-    struct FormField { const char *name; const char *value; };
+    enum class FormValue { text, file };
+    struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
@@ -763,6 +792,7 @@ public:
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
     *MERGE_SERVICE, *SHARE_SERVICE, *ADDRESS_VISITED_SERVICE, *GEOCODER, *STREET_SERVICE, *USER_LICENSE_SERVICE,
     *DEVICE_LICENSE_SERVICE, *USER_SERVICE, *VALIDATE_SESSION, *CONFIG_SERVICE, *VEHICLES_SERVICE, *R5_VEHICLE_PROFILES_HOST,
+    *TELEMATICS_VENDORS_HOST, *OA_VENDORS_HOST,
     *PREVIEW_SERVICE, *UPLOAD_SERVICE, *UPLOAD_GEOCODING;
     static const char *Driving, *Walking, *Trucking; // TravelMode
     static const char *MI, *KM; // DistanceUnit
