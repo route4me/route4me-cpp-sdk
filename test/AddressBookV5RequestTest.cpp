@@ -143,7 +143,8 @@ bool checkJobs(CRoute4Me& sdk)
     const auto original = page;
     return sdk.search_address_book_contacts(page) == 0 && page == original && detached() &&
            capturedRequest.url == std::string(CRoute4Me::R4_ADDRESS_BOOK) +
-               "?api_key=key%26value&limit=5&offset=20&query=Depot" && capturedRequest.headers.empty();
+               "?api_key=key%26value&limit=5&offset=20&query=Depot" && capturedRequest.payload.empty() &&
+           capturedRequest.headers == std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"};
 }
 
 bool checkErrors(CRoute4Me& sdk)
