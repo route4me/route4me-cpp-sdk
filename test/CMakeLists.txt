@@ -8,13 +8,14 @@ if(BUILD_TESTING)
         set(curl_wrap_flags "LINKER:--wrap=curl_easy_setopt,--wrap=curl_easy_perform,--wrap=curl_easy_reset")
         check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
         if(ROUTE4ME_LINKER_HAS_WRAP)
-            foreach(request_test IN ITEMS AvoidanceZoneRequestTest AddressBookRequestTest AuthenticateUserInputTest OptimizationRequestTest RouteRetrievalTest DestinationStatusRequestTest RouteNotesRequestTest ActivityFeedRequestTest TerritoryRequestTest VehicleProfileRequestTest VendorRequestTest ScheduleRequestTest TelematicsRequestTest)
+            foreach(request_test IN ITEMS AvoidanceZoneRequestTest AddressBookRequestTest AddressBookOperationsRequestTest AddressBookGroupRequestTest AuthenticateUserInputTest OptimizationRequestTest RouteRetrievalTest RouteNotesRequestTest ActivityFeedRequestTest TerritoryRequestTest VehicleProfileRequestTest VendorRequestTest ScheduleRequestTest TelematicsRequestTest DeviceLicenseRequestTest DestinationStatusRequestTest)
                 add_executable(${request_test} ${request_test}.cpp CurlRequestCapture.cpp)
                 target_link_libraries(${request_test} PRIVATE route4me)
                 target_link_options(${request_test} PRIVATE "${curl_wrap_flags}")
                 add_test(NAME ${request_test} COMMAND ${request_test})
             endforeach()
             target_link_options(VehicleProfileRequestTest PRIVATE "LINKER:--wrap=curl_easy_escape")
+            target_link_options(AddressBookGroupRequestTest PRIVATE "LINKER:--wrap=curl_easy_escape")
             target_link_options(TelematicsRequestTest PRIVATE "LINKER:--wrap=curl_easy_escape")
 
             add_executable(UrlEncodingRequestTest UrlEncodingRequestTest.cpp CurlRequestCapture.cpp)
@@ -43,6 +44,9 @@ endif()
 
 ADD_EXECUTABLE(RouteManifest RouteManifest.cpp)
 TARGET_LINK_LIBRARIES(RouteManifest route4me)
+
+ADD_EXECUTABLE(GetAddressBookGroups GetAddressBookGroups.cpp)
+TARGET_LINK_LIBRARIES(GetAddressBookGroups route4me)
 
 ADD_EXECUTABLE(GetRoute GetRoute.cpp)
 TARGET_LINK_LIBRARIES(GetRoute route4me)
@@ -74,6 +78,9 @@ endif()
 
 ADD_EXECUTABLE(AddressBook AddressBook.cpp)
 TARGET_LINK_LIBRARIES(AddressBook route4me)
+
+ADD_EXECUTABLE(AddressBookOperations AddressBookOperations.cpp)
+TARGET_LINK_LIBRARIES(AddressBookOperations route4me)
 
 ADD_EXECUTABLE(Notes Notes.cpp)
 TARGET_LINK_LIBRARIES(Notes route4me)
@@ -202,6 +209,13 @@ TARGET_LINK_LIBRARIES(GetLocationHistory route4me)
 ADD_EXECUTABLE(AddAddressToOptimization AddAddressToOptimization.cpp)
 TARGET_LINK_LIBRARIES(AddAddressToOptimization route4me)
 
+ADD_EXECUTABLE(RemoveOptimizationDestination RemoveOptimizationDestination.cpp)
+TARGET_LINK_LIBRARIES(RemoveOptimizationDestination route4me)
+if(BUILD_TESTING)
+    add_test(NAME RemoveOptimizationDestinationUsage COMMAND RemoveOptimizationDestination)
+    set_tests_properties(RemoveOptimizationDestinationUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RemoveOptimizationDestination")
+endif()
+
 ADD_EXECUTABLE(MergeRoutes MergeRoutes.cpp)
 TARGET_LINK_LIBRARIES(MergeRoutes route4me)
 
@@ -232,6 +246,13 @@ TARGET_LINK_LIBRARIES(GetStreetsZipHouse route4me)
 
 ADD_EXECUTABLE(PurchaseLicense PurchaseLicense.cpp)
 TARGET_LINK_LIBRARIES(PurchaseLicense route4me)
+
+ADD_EXECUTABLE(VerifyDeviceLicense VerifyDeviceLicense.cpp)
+TARGET_LINK_LIBRARIES(VerifyDeviceLicense route4me)
+if(BUILD_TESTING)
+    add_test(NAME VerifyDeviceLicenseUsage COMMAND VerifyDeviceLicense)
+    set_tests_properties(VerifyDeviceLicenseUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: VerifyDeviceLicense DEVICE_ID DEVICE_TYPE")
+endif()
 
 ADD_EXECUTABLE(GetSubUsers GetSubUsers.cpp)
 TARGET_LINK_LIBRARIES(GetSubUsers route4me)

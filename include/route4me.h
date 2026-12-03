@@ -318,6 +318,14 @@ public:
     */
     int get_address_book_contacts_by_text(const char*);
 
+    /** \brief Search or list v4 address book contacts with explicit query options.
+    * Optional string fields: query, fields (comma-separated), and display.
+    * Optional nonnegative integer fields: offset and limit; no defaults are added.
+    * Other non-null scalar options are forwarded. Input is unchanged, and the
+    * constructor supplies the API key. Empty string options are omitted.
+    */
+    int search_address_book_contacts(const Json::Value& filters);
+
     /** \brief get all contacts from address book
     * \param props - contact data as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -328,6 +336,12 @@ public:
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int get_address_book_contacts();
+
+    /** \brief List address book groups through the v5 API.
+    * Uses the constructor's API key and leaves the server JSON in get_json_resp().
+    * \return \c 0 if the response was successfully received, \c error code otherwise.
+    */
+    int get_address_book_groups();
 
     /** \brief update contacts in address book
     * \param text - search pattern
@@ -341,6 +355,12 @@ public:
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int remove_address_book_contacts(const char* text);
+
+    /** \brief Remove v4 address book contacts using a JSON address_ids body.
+    * \param address_ids Nonempty array of integer or nonempty string identifiers.
+    * Identifier values and the caller's array are left unchanged.
+    */
+    int remove_address_book_contacts_by_ids(const Json::Value& address_ids);
 
     /** \brief add avoidance zone
     * \param territory_id
@@ -619,6 +639,11 @@ public:
     */
     int purchase_device_license(Json::Value& body);
 
+    /** Submit a device ID and type to the license verification service.
+     * Read the service's JSON response with get_json_resp().
+     */
+    int verify_device_license(const char* device_id, const char* device_type);
+
     /**
      * \brief asset_tracking
      * \param id
@@ -867,7 +892,7 @@ public:
             duplicate_route_req[], delete_route_req[], add_address_req[], add_address_notes_req[],\
             get_address_book_contact_req[];
     static const char *R4_API_HOST, *R4_SHOW_ROUTE_HOST, *R4_DUPLICATE_ROUTE_HOST, *R4_ROUTE_HOST, *R4_SET_GPS_HOST,
-    *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ACTIVITIES, *R4_ACTIVITY_FEED, *R4_USERS,
+    *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R5_ADDRESS_BOOK_GROUPS, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ACTIVITIES, *R4_ACTIVITY_FEED, *R4_USERS,
     *R4_TERRITORY_HOST, *R5_TERRITORIES_HOST, *R5_AUTOMATIC_TERRITORIES_HOST,
     *SCHEDULE_CALENDAR_SERVICE, *R5_SCHEDULES_HOST, *R5_ROUTE_SCHEDULES_HOST,
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,

@@ -189,6 +189,11 @@ and additional source files test/*.cpp containing exhaustive samples for each se
     CRoute4Me::cleanup(); // need this to use libcurl global cleanup
 ```
 
+To remove a single route destination from an optimization, set
+`ROUTE4ME_API_KEY` and run
+`./build/test/RemoveOptimizationDestination OPTIMIZATION_ID ROUTE_DESTINATION_ID`.
+The SDK call is `remove_address_from_optimization(destination_id, optimization_id)`.
+
 ## Receive status of the pending optimization problems
 
 ```c++
@@ -332,6 +337,18 @@ Create, update and delete change account data. The example is built with the
 other examples; it is not registered as a test. Offline tests capture requests
 without contacting Route4Me or reading credentials.
 
+## Address book groups
+
+`get_address_book_groups()` lists groups with a GET request to
+`https://wh.route4me.com/modules/api/v5.0/address-book/groups`. It uses the
+constructor's API key, sends no body or pagination defaults, and exposes the
+server JSON through `get_json_resp()`.
+
+Set `ROUTE4ME_API_KEY` and run `./build/test/GetAddressBookGroups --list` to make
+one request. Running the example without arguments prints usage. CI builds the
+example and runs request tests with synthetic credentials, without contacting
+the service. The existing v4 contact methods keep their current behavior.
+
 ## Telematics gateway
 
 `register_telematics_member(member_id)` calls the v4 gateway registration endpoint
@@ -415,7 +432,52 @@ For example, a search file can contain:
 {"s":"Fleet","country":"GB","size":"global","feature":"vehicle_tracking","is_integrated":1,"page":1,"per_page":15}
 ```
 
+## Address book v4 operations
+
+`search_address_book_contacts(filters)` accepts a JSON object with optional
+`query`, `fields` (comma-separated) and `display` strings, plus nonnegative
+integer `offset` and `limit`. Use `display` values `routed` or `unrouted` to
+select those contacts. Omit `query` to list a page of contacts. No pagination
+defaults are added. Other non-null scalar options are forwarded, empty strings
+are omitted, and the constructor supplies the API key. The filter object is
+left unchanged.
+
+`remove_address_book_contacts_by_ids(ids)` sends a DELETE request with the JSON
+body `{"address_ids":[...]}`. Supply a nonempty array of integer or nonempty string
+IDs; their types and values are preserved. Both new methods use
+`https://www.route4me.com/api.v4/address_book.php`.
+
+The existing lookup, update and single-ID deletion methods retain their query
+parameters and behavior. `get_address_book_contacts_by_text(text)` and the
+no-argument `get_address_book_contacts()` still use `limit=10` and `offset=0`.
+
+Set `ROUTE4ME_API_KEY` and select one operation in the `AddressBookOperations`
+example. Running it without arguments prints usage:
+
+```text
+AddressBookOperations get CONTACT_ID
+AddressBookOperations update CONTACT_ID CONTACT_JSON_FILE
+AddressBookOperations delete CONTACT_ID
+AddressBookOperations delete-many IDS_JSON_FILE
+AddressBookOperations search FILTERS_JSON_FILE
+```
+
+An update file can contain `{"address_alias":"Receiving desk"}`. A deletion
+file contains only the ID array, for example `[12345,"67890"]`. A search file
+can contain
+`{"query":"Depot","fields":"address_id,address_alias","offset":20,"limit":10,"display":"unrouted"}`.
+To list a page, use `{"offset":20,"limit":10}`.
+Update and delete actions change stored contacts. The example is built by CI;
+only request-capture tests run, without provider calls or credentials. These
+operations demonstrate v4 behavior and do not add v5 address-book methods.
+
 ### More examples
+
+To submit a device license verification, set `ROUTE4ME_API_KEY` and run
+`./build/test/VerifyDeviceLicense DEVICE_ID DEVICE_TYPE` with the device's
+identifier and type (for example, `ipad`). The service can create a device
+record. In an application, read its JSON reply through `get_json_resp()`
+after `verify_device_license()` returns zero.
 
 To authenticate a member, set `ROUTE4ME_API_KEY`, `ROUTE4ME_MEMBER_EMAIL`
 and `ROUTE4ME_MEMBER_PASSWORD` in the environment, then run

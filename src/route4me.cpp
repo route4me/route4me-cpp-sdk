@@ -58,6 +58,7 @@ const char *CRoute4Me::R4_ADDRESS_HOST = "https://www.route4me.com/api.v4/addres
 const char *CRoute4Me::R4_DUPLICATE_ROUTE_HOST = "https://www.route4me.com/actions/duplicate_route.php";
 const char *CRoute4Me::R4_ADD_ROUTE_NOTES = "https://www.route4me.com/actions/addRouteNotes.php";
 const char *CRoute4Me::R4_ADDRESS_BOOK = "https://www.route4me.com/api.v4/address_book.php";
+const char *CRoute4Me::R5_ADDRESS_BOOK_GROUPS = "https://wh.route4me.com/modules/api/v5.0/address-book/groups";
 const char *CRoute4Me::R4_AVOIDANCE_HOST = "https://www.route4me.com/api.v4/avoidance.php";
 const char *CRoute4Me::R4_ORDER_HOST = "https://www.route4me.com/api.v4/order.php";
 const char *CRoute4Me::R4_ACTIVITIES = "https://www.route4me.com/api/get_activities.php";
@@ -512,6 +513,42 @@ int CRoute4Me::get_address_book_contacts_by_text(const char* searchText)
     return m_err_code;
 }
 
+int CRoute4Me::search_address_book_contacts(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    for (const char* field : {"query", "fields", "display"}) {
+        if (filters.isMember(field) && !filters[field].isString()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect string param: ") + field;
+            return m_err_code;
+        }
+    }
+    for (const char* field : {"offset", "limit"}) {
+        if (filters.isMember(field) &&
+            !((filters[field].type() == Json::intValue && filters[field].asInt64() >= 0) ||
+              filters[field].type() == Json::uintValue)) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect nonnegative integer param: ") + field;
+            return m_err_code;
+        }
+    }
+    Json::Value query(filters);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isObject() || it->isArray()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, R4_ADDRESS_BOOK, query, body);
+    return m_err_code;
+}
+
 int CRoute4Me::get_address_book_contacts(const char * address_id)
 {
     Json::Value props(Json::objectValue);
@@ -539,6 +576,17 @@ int CRoute4Me::get_address_book_contacts()
     return m_err_code;
 }
 
+int CRoute4Me::get_address_book_groups()
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, R5_ADDRESS_BOOK_GROUPS, props, body);
+    return m_err_code;
+}
+
 int CRoute4Me::update_address_book_contacts(const char* address_id, Json::Value &body)
 {
     Json::Value props(Json::objectValue);
@@ -560,6 +608,36 @@ int CRoute4Me::remove_address_book_contacts(const char * address_id)
         return m_err_code;
     Json::Value null;
     request(CRoute4Me::REQ_DELETE, CRoute4Me::R4_ADDRESS_BOOK, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::remove_address_book_contacts_by_ids(const Json::Value& address_ids)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if (!address_ids.isArray()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect an array of address identifiers";
+        return m_err_code;
+    }
+    if (address_ids.empty()) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect at least one address identifier";
+        return m_err_code;
+    }
+    for (const auto& id : address_ids) {
+        if (!(id.type() == Json::intValue || id.type() == Json::uintValue ||
+              (id.isString() && !id.asString().empty()))) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect integer or nonempty string address identifiers";
+            return m_err_code;
+        }
+    }
+    Json::Value body(Json::objectValue);
+    body["address_ids"] = address_ids;
+    request_json(REQ_DELETE, R4_ADDRESS_BOOK, query, body);
     return m_err_code;
 }
 
@@ -1068,6 +1146,11 @@ int CRoute4Me::remove_optimization(const Json::Value& fields)
 
 int CRoute4Me::remove_address_from_optimization(const char* address_id, const char * optimization_id)
 {
+    if (!address_id || !*address_id || !optimization_id || !*optimization_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "route_destination_id and optimization_problem_id must be nonempty";
+        return m_err_code;
+    }
     Json::Value props;
     props["api_key"] = m_key;
     props["optimization_problem_id"] = optimization_id;
@@ -1076,7 +1159,7 @@ int CRoute4Me::remove_address_from_optimization(const char* address_id, const ch
         return m_err_code;
     }
     Json::Value null;
-    request(CRoute4Me::REQ_DELETE, CRoute4Me::R4_API_HOST, props, null);
+    request(CRoute4Me::REQ_DELETE, CRoute4Me::R4_ADDRESS_HOST, props, null);
     return m_err_code;
 }
 
@@ -1421,6 +1504,25 @@ int CRoute4Me::purchase_device_license(Json::Value &body)
 {
     // TODO: Implement missing functionality
     return -1;
+}
+
+int CRoute4Me::verify_device_license(const char* device_id, const char* device_type)
+{
+    if (!device_id || !*device_id || !device_type || !*device_type) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "device_id and device_type must be nonempty";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body(Json::objectValue);
+    body["device_id"] = device_id;
+    body["device_type"] = device_type;
+    body["format"] = "json";
+    request_json(REQ_POST, "https://api.route4me.com/api/device/verify_device_license.php", query, body);
+    return m_err_code;
 }
 
 int CRoute4Me::asset_tracking(const char *id)
