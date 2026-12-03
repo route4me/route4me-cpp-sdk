@@ -39,6 +39,14 @@ int main(int argc, char** argv)
             std::cerr << "The input file must contain one unambiguous JSON object\n";
             return 2;
         }
+        if (operation == "update") {
+            const auto& id = data["order_custom_field_id"];
+            if ((id.type() != Json::intValue && id.type() != Json::uintValue) ||
+                !id.isInt64() || id.asInt64() <= 0) {
+                std::cerr << "Update data must include a positive signed 64-bit order_custom_field_id\n";
+                return 2;
+            }
+        }
     }
     const char* key = std::getenv("ROUTE4ME_API_KEY");
     if (!key || !*key) {

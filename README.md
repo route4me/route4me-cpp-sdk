@@ -610,7 +610,8 @@ For example, `field.json` can contain:
 
 To change a label, `changes.json` can contain
 `{"order_custom_field_id":12345,"order_custom_field_label":"Service option"}`.
-The example validates JSON input before making a request and executes exactly
+The example validates JSON input and requires a positive integer
+`order_custom_field_id` for updates before making a request. It executes exactly
 one selected action. With no arguments it only prints usage. Hosted CI builds
 the example and runs deterministic request regressions with synthetic responses
 and credentials; it does not contact the service.
