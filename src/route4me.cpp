@@ -2656,13 +2656,11 @@ int CRoute4Me::request_vehicle_capacity_profile(ReqType method, const char* prof
             return m_err_code;
         }
         std::string encoded;
-        if (!encode_url_component(m_curl, profile_id, encoded)) {
+        if (!encode_path_segment(m_curl, profile_id, encoded)) {
             m_err_code = ERR_CURL;
             m_err_msg = "cannot encode capacity profile URL";
             return m_err_code;
         }
-        if (encoded == ".") encoded = "%2E";
-        else if (encoded == "..") encoded = "%2E%2E";
         url += "/" + encoded;
     }
     Json::Value body(data);
