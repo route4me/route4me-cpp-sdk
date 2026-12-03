@@ -62,6 +62,9 @@ const char *CRoute4Me::R4_AVOIDANCE_HOST = "https://www.route4me.com/api.v4/avoi
 const char *CRoute4Me::R4_ORDER_HOST = "https://www.route4me.com/api.v4/order.php";
 const char *CRoute4Me::R4_ACTIVITIES = "https://www.route4me.com/api/get_activities.php";
 const char *CRoute4Me::R4_ACTIVITY_FEED = "https://www.route4me.com/api.v4/activity_feed.php";
+const char *CRoute4Me::SCHEDULE_CALENDAR_SERVICE = "https://api.route4me.com/api/schedule_calendar_data.php";
+const char *CRoute4Me::R5_SCHEDULES_HOST = "https://wh.route4me.com/modules/api/v5.0/recurring-routes/schedules";
+const char *CRoute4Me::R5_ROUTE_SCHEDULES_HOST = "https://wh.route4me.com/modules/api/v5.0/recurring-routes/route-schedules";
 const char *CRoute4Me::R4_USERS = "https://www.route4me.com/api/member/view_users.php";
 const char *CRoute4Me::R4_TERRITORY_HOST = "https://route4me.com/api.v4/territory.php";
 const char *CRoute4Me::R5_TERRITORIES_HOST = "https://wh.route4me.com/modules/api/v5.0/territories";
@@ -1153,6 +1156,117 @@ int CRoute4Me::log_activity(const char* route_id, const char* activity_type,
     body["activity_message"] = activity_message;
     request_json(REQ_POST, R4_ACTIVITY_FEED, props, body);
     return m_err_code;
+}
+
+int CRoute4Me::get_schedule_calendar()
+{
+    return get_schedule_calendar(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_schedule_calendar(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    for (const char* field : {"date_from_string", "date_to_string"}) {
+        if (filters.isMember(field) && !filters[field].isString()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect string param: ") + field;
+            return m_err_code;
+        }
+    }
+    for (const char* field : {"member_id", "timezone_offset_minutes"}) {
+        if (filters.isMember(field) && filters[field].type() != Json::intValue &&
+            filters[field].type() != Json::uintValue) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect integer param: ") + field;
+            return m_err_code;
+        }
+    }
+    Json::Value props(filters);
+    props["api_key"] = m_key;
+    for (const char* field : {"orders", "ab", "routes_count"}) {
+        if (props.isMember(field)) {
+            if (!props[field].isBool()) {
+                m_err_code = ERR_PARAM_TP;
+                m_err_msg = std::string("expect boolean param: ") + field;
+                return m_err_code;
+            }
+            props[field] = props[field].asBool() ? "true" : "false";
+        }
+    }
+    for (auto it = props.begin(); it != props.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, SCHEDULE_CALENDAR_SERVICE, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::request_schedule_item(ReqType method, const char* endpoint, const char* id,
+                                    const Json::Value& data, const char* suffix)
+{
+    if (!id || !*id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a nonempty schedule or route identifier";
+        return m_err_code;
+    }
+    if (method == REQ_PUT && !validate(data))
+        return m_err_code;
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    std::string encoded_id;
+    if (!encode_url_component(m_curl, id, encoded_id)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode schedule request URL";
+        return m_err_code;
+    }
+    if (encoded_id == ".")
+        encoded_id = "%2E";
+    else if (encoded_id == "..")
+        encoded_id = "%2E%2E";
+    const std::string url = std::string(endpoint) + "/" + encoded_id + suffix;
+    Json::Value body(data);
+    request_json(method, url.c_str(), props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::update_schedule(const char* schedule_uid, const Json::Value& data)
+{
+    return request_schedule_item(REQ_PUT, R5_SCHEDULES_HOST, schedule_uid, data);
+}
+
+int CRoute4Me::get_route_schedules()
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, R5_ROUTE_SCHEDULES_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::update_route_schedule(const char* route_id, const Json::Value& data)
+{
+    return request_schedule_item(REQ_PUT, R5_ROUTE_SCHEDULES_HOST, route_id, data);
+}
+
+int CRoute4Me::delete_route_schedule(const char* route_id)
+{
+    return request_schedule_item(REQ_DELETE, R5_ROUTE_SCHEDULES_HOST, route_id, Json::Value());
+}
+
+int CRoute4Me::delete_route_schedule_items(const char* route_id)
+{
+    return request_schedule_item(REQ_DELETE, R5_ROUTE_SCHEDULES_HOST, route_id, Json::Value(), "/items");
 }
 
 int CRoute4Me::get_users()
