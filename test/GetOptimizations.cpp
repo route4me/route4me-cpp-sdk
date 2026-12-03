@@ -12,7 +12,9 @@ int main()
     CRoute4Me::init();
 
     CRoute4Me route(KEY);
-    int ret = route.get_optimizations("1,2,3", 10, 5);
+    const int limit = 10;
+    const int offset = 5;
+    int ret = route.get_optimizations("1,2,3", limit, offset);
     if (ret == 0)
        cout << "Optimizations: " << Json::FastWriter().write(route.get_json_resp()) << endl;
     else
