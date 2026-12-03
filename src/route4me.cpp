@@ -150,8 +150,8 @@ CRoute4Me::key2tp CRoute4Me::delete_route_req[] = {
 CRoute4Me::key2tp CRoute4Me::add_address_notes_req[] = {
       {"route_id", Json::stringValue},
       {"address_id", Json::stringValue},
-      {"dev_lat", Json::uintValue},
-      {"dev_lng", Json::uintValue},
+      {"dev_lat", Json::realValue},
+      {"dev_lng", Json::realValue},
       {"device_type", Json::stringValue}
 };
 
@@ -465,6 +465,11 @@ int CRoute4Me::remove_address_book_contacts(const char * address_id)
 
 int CRoute4Me::add_route_notes(const char* route_id, const char* address_id, const char* input_data)
 {
+    if (!input_data) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect note text or a JSON object";
+        return m_err_code;
+    }
     static const char *m[] = {"route_id", "address_id", "dev_lat", "dev_lng", "device_type"};
     Json::Value props(Json::objectValue);
     props["api_key"] = m_key;
@@ -476,7 +481,18 @@ int CRoute4Me::add_route_notes(const char* route_id, const char* address_id, con
     if(!validate(props, CRoute4Me::add_address_notes_req, sizeof(CRoute4Me::add_address_notes_req)/sizeof(CRoute4Me::key2tp),
                  m, sizeof(m)/sizeof(const char*)))
         return m_err_code;
+    // Preserve plain-text notes unless the entire input is a JSON object.
     Json::Value body(input_data);
+    Json::CharReaderBuilder reader;
+    reader["allowComments"] = false;
+    reader["allowTrailingCommas"] = false;
+    reader["collectComments"] = false;
+    reader["failIfExtra"] = true;
+    Json::Value object;
+    std::string errors;
+    std::istringstream stream(input_data);
+    if (Json::parseFromStream(reader, stream, &object, &errors) && object.isObject())
+        body.swap(object);
     request(CRoute4Me::REQ_POST, CRoute4Me::R4_ADD_ROUTE_NOTES, props, body);
     return m_err_code;
 }

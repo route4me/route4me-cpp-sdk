@@ -233,8 +233,10 @@ public:
 
     /** \brief Add route notes
     * \param route_id
-    * \param destination id
-    * \param text notes
+    * \param destination_id
+    * \param notes A complete JSON object or plain note text. JSON objects are
+    * sent as objects; all other strings retain their plain-text representation.
+    * A null pointer returns ERR_PARAM without sending a request.
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int add_route_notes(const char* route_id, const char* destination_id, const char* notes);
