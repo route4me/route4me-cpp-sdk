@@ -28,6 +28,7 @@ const char *CRoute4Me::R4_ADDRESS_BOOK = "https://www.route4me.com/api.v4/addres
 const char *CRoute4Me::R4_AVOIDANCE_HOST = "https://www.route4me.com/api.v4/avoidance.php";
 const char *CRoute4Me::R4_ORDER_HOST = "https://www.route4me.com/api.v4/order.php";
 const char *CRoute4Me::R4_ACTIVITIES = "https://www.route4me.com/api/get_activities.php";
+const char *CRoute4Me::R4_ACTIVITY_FEED = "https://www.route4me.com/api.v4/activity_feed.php";
 const char *CRoute4Me::R4_USERS = "https://www.route4me.com/api/member/view_users.php";
 const char *CRoute4Me::R4_TERRITORY_HOST = "https://route4me.com/api.v4/territory.php";
 const char *CRoute4Me::AUTHENTICATION_SERVICE = "https://www.route4me.com/actions/authenticate.php";
@@ -909,6 +910,82 @@ int CRoute4Me::get_activities_by_type(const char *act_type)
     }
     Json::Value null;
     request(CRoute4Me::REQ_GET, CRoute4Me::R4_ACTIVITIES, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::get_activity_feed()
+{
+    return get_activity_feed(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_activity_feed(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+
+    static const char* string_fields[] = {
+        "route_id", "activity_type", "device_id", "team", "activity_message"
+    };
+    for (const char* field : string_fields) {
+        if (filters.isMember(field) && !filters[field].isString()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect string param: ") + field;
+            return m_err_code;
+        }
+    }
+    static const char* integer_fields[] = {"member_id", "limit", "offset", "start", "end"};
+    for (const char* field : integer_fields) {
+        if (filters.isMember(field)) {
+            const auto type = filters[field].type();
+            if (type != Json::intValue && type != Json::uintValue) {
+                m_err_code = ERR_PARAM_TP;
+                m_err_msg = std::string("expect integer param: ") + field;
+                return m_err_code;
+            }
+        }
+    }
+    for (const char* field : {"limit", "offset"}) {
+        if (filters.isMember(field) && !filters[field].isUInt64()) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = std::string("expect non-negative param: ") + field;
+            return m_err_code;
+        }
+    }
+
+    Json::Value props(filters);
+    props["api_key"] = m_key;
+    for (auto it = props.begin(); it != props.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        // Preserve full-width integers when using the shared query serializer.
+        if (it->type() == Json::intValue || it->type() == Json::uintValue)
+            *it = it->asString();
+    }
+    Json::Value null;
+    request(REQ_GET, R4_ACTIVITY_FEED, props, null);
+    return m_err_code;
+}
+
+int CRoute4Me::log_activity(const char* route_id, const char* activity_type,
+                          const char* activity_message)
+{
+    if (!route_id || !activity_type || !activity_message) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect route_id, activity_type and activity_message";
+        return m_err_code;
+    }
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    Json::Value body(Json::objectValue);
+    body["route_id"] = route_id;
+    body["activity_type"] = activity_type;
+    body["activity_message"] = activity_message;
+    request(REQ_POST, R4_ACTIVITY_FEED, props, body);
     return m_err_code;
 }
 

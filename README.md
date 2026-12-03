@@ -190,6 +190,34 @@ and additional source files test/*.cpp containing exhaustive samples for each se
     CRoute4Me::cleanup();
 ```
 
+## Activity feed
+
+`get_activity_feed()` reads `/api.v4/activity_feed.php`. Its filtered overload
+accepts a `Json::Value` object without changing it. Use `activity_type` to select
+an activity type, or combine it with `route_id` for route-specific events.
+Optional filters include `limit`, `offset`, `team` (the string `"true"`), `member_id`,
+`device_id`, `start`, `end` and `activity_message`. The SDK supplies the API key
+from the client constructor. Additional non-null scalar query fields are passed
+through; arrays, objects and null values are rejected.
+
+`log_activity(route_id, activity_type, message)` posts a JSON object to the same
+v4 endpoint. Use `"user_message"` to log a custom message. Existing activity
+methods continue to use `/api/get_activities.php`.
+
+The `ActivityFeed` example is compiled with the other examples and is not
+registered as a test. Running it without arguments only prints usage. To make a
+request, set `ROUTE4ME_API_KEY` in your environment and select a mode:
+
+```text
+ActivityFeed list
+ActivityFeed type user_message
+ActivityFeed route ROUTE_ID delete-destination
+ActivityFeed log ROUTE_ID user_message "A custom activity message"
+```
+
+The `log` mode creates an activity. Offline CI tests capture requests without
+calling Route4Me or reading an API key.
+
 ### More examples
 
 Please see test/*.cpp for more examples, which are to demonstrate examples of Route & GPS calls and some optimization problems (single driver, round trip, multiple driver, time window, re-optimization).

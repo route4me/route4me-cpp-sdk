@@ -8,7 +8,7 @@ if(BUILD_TESTING)
         set(curl_wrap_flags "LINKER:--wrap=curl_easy_setopt,--wrap=curl_easy_perform,--wrap=curl_easy_reset")
         check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
         if(ROUTE4ME_LINKER_HAS_WRAP)
-            foreach(request_test IN ITEMS AddressBookRequestTest AuthenticateUserInputTest OptimizationRequestTest RouteRetrievalTest)
+            foreach(request_test IN ITEMS AddressBookRequestTest AuthenticateUserInputTest OptimizationRequestTest RouteRetrievalTest ActivityFeedRequestTest)
                 add_executable(${request_test} ${request_test}.cpp CurlRequestCapture.cpp)
                 target_link_libraries(${request_test} PRIVATE route4me)
                 target_link_options(${request_test} PRIVATE "${curl_wrap_flags}")
@@ -83,6 +83,9 @@ TARGET_LINK_LIBRARIES(LogActivities route4me)
 
 ADD_EXECUTABLE(Activities Activities.cpp)
 TARGET_LINK_LIBRARIES(Activities route4me)
+
+ADD_EXECUTABLE(ActivityFeed ActivityFeed.cpp)
+TARGET_LINK_LIBRARIES(ActivityFeed route4me)
 
 ADD_EXECUTABLE(Zones AvoidanceZones.cpp)
 TARGET_LINK_LIBRARIES(Zones route4me)
