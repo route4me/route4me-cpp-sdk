@@ -50,10 +50,10 @@ jobs:
           # Public master immediately before #153 merged. Keep the consumer's
           # headers independent of this checkout's SDK headers.
           revision=e6dabfec69fd780da0fba9938903788dc14784ee
-          git fetch --no-tags --depth=1 origin "$revision"
-          test "$(git rev-parse FETCH_HEAD)" = "$revision"
+          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$revision"
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse FETCH_HEAD)" = "$revision"
           mkdir -p "$RUNNER_TEMP/route4me-pre-153"
-          git archive "$revision" include | tar -x -C "$RUNNER_TEMP/route4me-pre-153"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive "$revision" include | tar -x -C "$RUNNER_TEMP/route4me-pre-153"
           g++ --version
           getconf GNU_LIBC_VERSION
           cmake --version
