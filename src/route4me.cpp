@@ -79,6 +79,7 @@ const char *CRoute4Me::USER_SERVICE = "https://www.route4me.com/api.v4/user.php"
 const char *CRoute4Me::VALIDATE_SESSION = "https://www.route4me.com/datafeed/session/validate_session.php";
 const char *CRoute4Me::CONFIG_SERVICE = "https://route4me.com/api.v4/configuration-settings.php";
 const char *CRoute4Me::VEHICLES_SERVICE = "https://www.route4me.com/api/vehicles/view_vehicles.php";
+const char *CRoute4Me::R5_VEHICLE_PROFILES_HOST = "https://wh.route4me.com/modules/api/v5.0/vehicle-profiles";
 const char *CRoute4Me::PREVIEW_SERVICE = "https://www.route4me.com/actions/upload/csv-xls-preview.php";
 const char *CRoute4Me::UPLOAD_SERVICE = "https://www.route4me.com/actions/upload/upload.php";
 const char *CRoute4Me::UPLOAD_GEOCODING = "https://www.route4me.com/actions/upload/csv-xls-geocode.php";
@@ -1304,6 +1305,99 @@ int CRoute4Me::get_vehicles(int offset, int limit)
     return m_err_code;
 }
 
+int CRoute4Me::create_vehicle_profile(const Json::Value& data)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    if (!data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect vehicle profile data as a JSON object";
+        return m_err_code;
+    }
+
+    Json::Value body(data);
+    request_json(REQ_POST, R5_VEHICLE_PROFILES_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::get_vehicle_profiles()
+{
+    return get_vehicle_profiles(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_vehicle_profiles(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+
+    Json::Value props(filters);
+    props["api_key"] = m_key;
+    for (auto it = props.begin(); it != props.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar query param: " + it.name();
+            return m_err_code;
+        }
+        // Preserve full-width integers and encode '+' in scientific notation
+        // through the shared serializer's string path, using only this copy.
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, R5_VEHICLE_PROFILES_HOST, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data)
+{
+    Json::Value props(Json::objectValue);
+    props["api_key"] = m_key;
+    if (!validate(props))
+        return m_err_code;
+    if (!profile_id || !*profile_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect param: profile_id";
+        return m_err_code;
+    }
+    if (method == REQ_PATCH && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect vehicle profile data as a JSON object";
+        return m_err_code;
+    }
+
+    std::string encoded_id;
+    if (!encode_url_component(m_curl, profile_id, encoded_id)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode vehicle profile URL";
+        return m_err_code;
+    }
+    if (encoded_id == ".")
+        encoded_id = "%2E";
+    else if (encoded_id == "..")
+        encoded_id = "%2E%2E";
+    const std::string url = std::string(R5_VEHICLE_PROFILES_HOST) + "/" + encoded_id;
+    Json::Value body(data);
+    request_json(method, url.c_str(), props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::get_vehicle_profile(const char* profile_id)
+{
+    return request_vehicle_profile(REQ_GET, profile_id, Json::Value());
+}
+
+int CRoute4Me::delete_vehicle_profile(const char* profile_id)
+{
+    return request_vehicle_profile(REQ_DELETE, profile_id, Json::Value());
+}
+
+int CRoute4Me::update_vehicle_profile(const char* profile_id, const Json::Value& data)
+{
+    return request_vehicle_profile(REQ_PATCH, profile_id, data);
+}
+
 int CRoute4Me::preview_file(const char *id, const char *format)
 {
     Json::Value props(Json::objectValue);
@@ -1569,6 +1663,10 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             case REQ_DELETE:
             case REQ_PUT:
                 set(CURLOPT_CUSTOMREQUEST, verb == REQ_PUT ? "PUT" : "DELETE");
+                set(CURLOPT_POSTFIELDS, payload.c_str());
+                break;
+            case REQ_PATCH:
+                set(CURLOPT_CUSTOMREQUEST, "PATCH");
                 set(CURLOPT_POSTFIELDS, payload.c_str());
                 break;
             case REQ_POST:
