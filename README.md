@@ -130,6 +130,10 @@ Job status is retrieved once per invocation. These examples are built in CI;
 only the offline request tests are registered with CTest. The existing
 `get_all_territories()` continues to use the v4 territory endpoint.
 
+For avoidance zones, call `get_avoidance_zones_v5()` to list zones from the
+v5 API. Set `ROUTE4ME_API_KEY` and run `./build/test/ListAvoidanceZones`
+for the complete example. Existing calls to `get_avoidance_zones()` use v4.
+
 In a CMake client, use `add_subdirectory(path/to/route4me-cpp-sdk)` and
 `target_link_libraries(your_target PRIVATE route4me)`. This propagates the
 SDK header path and both link dependencies. When upgrading from the bundled

@@ -595,6 +595,17 @@ int CRoute4Me::get_avoidance_zones()
     return m_err_code;
 }
 
+int CRoute4Me::get_avoidance_zones_v5()
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/avoidance", query, body);
+    return m_err_code;
+}
+
 int CRoute4Me::update_avoidance_zone(const char * territory_id, Json::Value& body)
 {
     Json::Value props(Json::objectValue);
