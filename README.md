@@ -708,8 +708,7 @@ information, arrays, nulls and extension fields. Update data should include
 
 Responses are available through `get_json_resp()` and `get_raw_resp()`. These
 methods report HTTP failures and malformed JSON through the SDK's error codes.
-They manage field definitions; they do not change the existing order methods
-or implement the separate v5 custom-field routes.
+They manage v4 field definitions. The separate v5 operations are described below.
 
 Build the examples, set `ROUTE4ME_API_KEY` in the environment, and select one
 action. Create, update and delete change the account's field definitions.
@@ -734,6 +733,68 @@ The example validates JSON input and requires a positive integer
 one selected action. With no arguments it only prints usage. Hosted CI builds
 the example and runs deterministic request regressions with synthetic responses
 and credentials; it does not contact the service.
+
+## Orders and custom field definitions (v5)
+
+These additive methods use `https://wh.route4me.com/modules/api/v5.0` and the
+constructor's API key in the query. All return the received JSON through
+`get_json_resp()` and `get_raw_resp()`, and report HTTP, API and strict JSON
+parsing failures through the existing error codes. Empty responses are errors.
+
+| Method | Request beneath the v5 base URL |
+| --- | --- |
+| `get_archived_orders_v5(data)` | `POST /orders/archive` |
+| `search_orders_platform(data)` | `POST /orders-platform` |
+| `get_order_history_v5(options)` or `get_order_history_v5()` | `GET /orders/history` |
+| `get_order_platform_custom_fields()` | `GET /orders-platform/order-custom-user-fields` |
+| `create_order_platform_custom_field(data)` | `POST /orders-platform/order-custom-user-fields` |
+| `update_order_platform_custom_field(uuid, data)` | `PUT /orders-platform/order-custom-user-fields/{uuid}` |
+| `delete_order_platform_custom_field(uuid)` | `DELETE /orders-platform/order-custom-user-fields/{uuid}` |
+| `get_order_custom_fields_v5()` | `GET /order-custom-user-fields` |
+
+Archive **retrieves** archived orders; it does not move orders into an archive.
+Supply an object such as `{"cursor":"","per_page":10,"filters":{}}` and use the
+returned cursor explicitly for another page. Platform search accepts an object
+such as `{"limit":10,"offset":0,"fields":["order_uuid"],"filters":{"display":"unrouted"}}`.
+Both send the object unchanged, including nested filters, nulls, extensions,
+duplicate array elements and full-width integers. Neither automatically follows
+pages, and no pagination defaults are inserted. Platform search follows the
+official PHP/.NET SDK contract; it does not implement or assume equivalence with
+the separately documented `/orders/search` resource.
+
+History accepts optional integer `order_id` and string `tracking_number`, for
+example `{"order_id":12345,"tracking_number":"tracking-reference"}`. Other
+non-null scalar query options are forwarded with URL encoding; arrays and
+objects are rejected. The constructor key takes precedence over an `api_key`
+option. Empty string options are omitted. Numeric values retain their width.
+
+Platform field create/update accept unchanged JSON objects. A create body can
+contain `order_custom_field_name`, `order_custom_field_type`,
+`order_custom_field_label` and the nested `order_custom_field_type_info` object.
+For update, pass the returned field UUID separately and a body such as
+`{"order_custom_field_label":"Receiving instructions"}`. Update and delete
+require a nonempty string UUID, encoded as one path segment. Delete has no body.
+These are distinct from v4 numeric IDs and from the separate v5 field-list
+resource; the methods do not rewrite one resource into another.
+
+Build the examples and set `ROUTE4ME_API_KEY` in the environment. Select exactly
+one action; the three field mutation actions change account definitions:
+
+```text
+./build/test/OrdersV5 archive archive.json
+./build/test/OrdersV5 search-platform search.json
+./build/test/OrdersV5 history history.json
+./build/test/OrdersV5 platform-fields
+./build/test/OrdersV5 fields
+./build/test/OrdersV5 create-field field.json
+./build/test/OrdersV5 update-field FIELD_UUID changes.json
+./build/test/OrdersV5 delete-field FIELD_UUID
+```
+
+The example rejects ambiguous or non-object JSON inputs before requests. With
+no arguments it only prints usage. Hosted CI builds this example and runs the
+request regressions using the shared simulated transport, synthetic credentials
+and responses, without contacting the provider.
 
 ## Address barcodes
 
