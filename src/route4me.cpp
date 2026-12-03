@@ -14,6 +14,20 @@
 #include <utility>
 #include "../include/route4me.h"
 
+namespace {
+// Subclasses may still populate the protected formpost member. Keep that
+// compatibility path isolated; the SDK's own multipart requests use MIME.
+void free_legacy_form(curl_httppost *form)
+{
+    CURL_IGNORE_DEPRECATION(curl_formfree(form);)
+}
+
+CURLcode set_legacy_form(CURL *handle, curl_httppost *form)
+{
+    CURL_IGNORE_DEPRECATION(return curl_easy_setopt(handle, CURLOPT_HTTPPOST, form);)
+}
+} // namespace
+
 ///////////////////////////////////////////////////////////////////////////////
 // Constants
 
@@ -153,8 +167,8 @@ CRoute4Me::key2tp CRoute4Me::delete_route_req[] = {
 CRoute4Me::key2tp CRoute4Me::add_address_notes_req[] = {
       {"route_id", Json::stringValue},
       {"address_id", Json::stringValue},
-      {"dev_lat", Json::uintValue},
-      {"dev_lng", Json::uintValue},
+      {"dev_lat", Json::realValue},
+      {"dev_lng", Json::realValue},
       {"device_type", Json::stringValue}
 };
 
@@ -176,7 +190,7 @@ CRoute4Me::~CRoute4Me()
     if(m_curl)
         curl_easy_cleanup(m_curl);
     if (formpost)
-        curl_formfree(formpost);
+        free_legacy_form(formpost);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -456,6 +470,11 @@ int CRoute4Me::remove_address_book_contacts(const char * address_id)
 
 int CRoute4Me::add_route_notes(const char* route_id, const char* address_id, const char* input_data)
 {
+    if (!input_data) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect note text or a JSON object";
+        return m_err_code;
+    }
     static const char *m[] = {"route_id", "address_id", "dev_lat", "dev_lng", "device_type"};
     Json::Value props(Json::objectValue);
     props["api_key"] = m_key;
@@ -467,7 +486,18 @@ int CRoute4Me::add_route_notes(const char* route_id, const char* address_id, con
     if(!validate(props, CRoute4Me::add_address_notes_req, sizeof(CRoute4Me::add_address_notes_req)/sizeof(CRoute4Me::key2tp),
                  m, sizeof(m)/sizeof(const char*)))
         return m_err_code;
+    // Preserve plain-text notes unless the entire input is a JSON object.
     Json::Value body(input_data);
+    Json::CharReaderBuilder reader;
+    reader["allowComments"] = false;
+    reader["allowTrailingCommas"] = false;
+    reader["collectComments"] = false;
+    reader["failIfExtra"] = true;
+    Json::Value object;
+    std::string errors;
+    std::istringstream stream(input_data);
+    if (Json::parseFromStream(reader, stream, &object, &errors) && object.isObject())
+        body.swap(object);
     request(CRoute4Me::REQ_POST, CRoute4Me::R4_ADD_ROUTE_NOTES, props, body);
     return m_err_code;
 }
@@ -1446,8 +1476,8 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
 bool CRoute4Me::request(ReqType method, const char *url, Json::Value& props, Json::Value& content)
 {
     // A form staged by a subclass belongs to its next POST only.
-    std::unique_ptr<curl_httppost, decltype(&curl_formfree)> legacy_form(
-        method == REQ_POST ? std::exchange(formpost, nullptr) : nullptr, curl_formfree);
+    std::unique_ptr<curl_httppost, decltype(&free_legacy_form)> legacy_form(
+        method == REQ_POST ? std::exchange(formpost, nullptr) : nullptr, free_legacy_form);
     return perform_request(method, url, props, content, nullptr, legacy_form.get());
 }
 
@@ -1492,8 +1522,10 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             case REQ_POST:
                 if (form)
                     set(CURLOPT_MIMEPOST, form);
-                else if (legacy_form)
-                    set(CURLOPT_HTTPPOST, legacy_form);
+                else if (legacy_form) {
+                    if (result == CURLE_OK)
+                        result = set_legacy_form(m_curl, legacy_form);
+                }
                 else
                     set(CURLOPT_POSTFIELDS, payload.c_str());
                 break;
