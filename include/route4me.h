@@ -7,10 +7,13 @@
 #ifndef __cpproute4me_route4me__
 #define __cpproute4me_route4me__
 
+#include <initializer_list>
 #include <string>
 #include <json/json.h>
 
 class CAddressArray;
+struct curl_httppost;
+struct curl_mime;
 
 struct Member
 {
@@ -644,6 +647,12 @@ public:
 protected:
     bool validate(const Json::Value& v, const CRoute4Me::key2tp *p = 0, int n = 0, const char **required = 0, int rn = 0);
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
+
+private:
+    struct FormField { const char *name; const char *value; };
+    int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
+    bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
+                         curl_mime *form, curl_httppost *legacy_form);
 
 public:
     static key2tp get_route_q_req[], set_gps_req[], get_route_address_req[],\
