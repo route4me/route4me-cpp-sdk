@@ -147,6 +147,10 @@ TARGET_LINK_LIBRARIES(OptimizeAndReoptimize route4me)
 
 ADD_EXECUTABLE(Login Login.cpp)
 TARGET_LINK_LIBRARIES(Login route4me)
+if(BUILD_TESTING)
+    add_test(NAME LoginUsage COMMAND Login)
+    set_tests_properties(LoginUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: Login authenticate")
+endif()
 
 ADD_EXECUTABLE(Register Register.cpp)
 TARGET_LINK_LIBRARIES(Register route4me)

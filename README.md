@@ -281,6 +281,10 @@ without contacting Route4Me or reading credentials.
 
 ### More examples
 
+To authenticate a member, set `ROUTE4ME_API_KEY`, `ROUTE4ME_MEMBER_EMAIL`
+and `ROUTE4ME_MEMBER_PASSWORD` in the environment, then run
+`./build/test/Login authenticate`. The example prints the SDK request status.
+
 For reverse geocoding, set `ROUTE4ME_API_KEY` and run
 `./build/test/ReverseGeocoding 33.945705,-118.391105` to retrieve an address
 for those coordinates. Running the example without arguments prints usage.
