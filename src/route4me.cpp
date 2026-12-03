@@ -1455,6 +1455,85 @@ int CRoute4Me::get_activity_feed(const Json::Value& filters)
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_activity_event(const char* event_id)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!event_id || !*event_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a nonempty activity event identifier";
+        return m_err_code;
+    }
+    std::string encoded;
+    if (!encode_url_component(m_curl, event_id, encoded)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode activity event identifier";
+        return m_err_code;
+    }
+    if (encoded == ".")
+        encoded = "%2E";
+    else if (encoded == "..")
+        encoded = "%2E%2E";
+    const std::string url = "https://oa.route4me.com/api/v1/feed/event/" + encoded;
+    query["api_key"] = m_key;
+    Json::Value body;
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_oa_activity_feed()
+{
+    return get_oa_activity_feed(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_oa_activity_feed(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    Json::Value query(filters);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        const std::string name = it.name();
+        if (name == "api_key")
+            continue;
+        if (name == "from_ts" || name == "trim_ts" || name == "offset" || name == "limit") {
+            if (it->type() != Json::intValue && it->type() != Json::uintValue) {
+                m_err_code = ERR_PARAM_TP;
+                m_err_msg = "expect integer param: " + name;
+                return m_err_code;
+            }
+            if ((name == "offset" || name == "limit") && !it->isUInt64()) {
+                m_err_code = ERR_PARAM;
+                m_err_msg = "expect non-negative param: " + name;
+                return m_err_code;
+            }
+            // Preserve the full integer width in the shared query serializer.
+            *it = it->asString();
+        } else if (name == "type") {
+            if (!it->isString()) {
+                m_err_code = ERR_PARAM_TP;
+                m_err_msg = "expect string param: type";
+                return m_err_code;
+            }
+        } else if (name == "hidden") {
+            if (!it->isBool()) {
+                m_err_code = ERR_PARAM_TP;
+                m_err_msg = "expect boolean param: hidden";
+                return m_err_code;
+            }
+            *it = it->asBool() ? "true" : "false";
+        } else {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "unsupported OA feed filter: " + name;
+            return m_err_code;
+        }
+    }
+    Json::Value body;
+    request_json(REQ_GET, "https://oa.route4me.com/api/v1/feed/all", query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::log_activity(const char* route_id, const char* activity_type,
                           const char* activity_message)
 {

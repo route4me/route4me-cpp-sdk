@@ -600,6 +600,25 @@ public:
     */
     int get_activity_feed(const Json::Value& filters);
 
+    /** Read one OA activity event using a nonempty event identifier, encoded
+    * as one path component.
+    * Uses the constructor's API key. The server JSON is returned unchanged;
+    * HTTP errors and malformed JSON return SDK errors.
+    */
+    int get_oa_activity_event(const char* event_id);
+
+    /** Read the OA activity feed without filters. */
+    int get_oa_activity_feed();
+
+    /** Read the OA activity feed with an unchanged filter object.
+    * Supported filters: integer from_ts and trim_ts (Unix seconds), nonnegative
+    * integer offset and limit, string type, and boolean hidden. Unknown filters
+    * are rejected; api_key is always replaced by the constructor's key.
+    * The response is the server JSON, including its data and metadata fields.
+    * This read does not change event visibility or fetch additional pages.
+    */
+    int get_oa_activity_feed(const Json::Value& filters);
+
     /** \brief Log a message to the v4 activity feed.
     * \param route_id The route associated with the activity.
     * \param activity_type Activity type; use "user_message" for a custom message.

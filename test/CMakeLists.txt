@@ -57,6 +57,12 @@ if(BUILD_TESTING)
             target_link_options(AddressBookV5RequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME AddressBookV5RequestTest COMMAND AddressBookV5RequestTest)
+
+            add_executable(OAActivityFeedRequestTest OAActivityFeedRequestTest.cpp)
+            target_link_libraries(OAActivityFeedRequestTest PRIVATE route4me)
+            target_link_options(OAActivityFeedRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAActivityFeedRequestTest COMMAND OAActivityFeedRequestTest)
         endif()
     endif()
 endif()
@@ -152,6 +158,13 @@ TARGET_LINK_LIBRARIES(Activities route4me)
 
 ADD_EXECUTABLE(ActivityFeed ActivityFeed.cpp)
 TARGET_LINK_LIBRARIES(ActivityFeed route4me)
+
+ADD_EXECUTABLE(OAActivityFeed OAActivityFeed.cpp)
+TARGET_LINK_LIBRARIES(OAActivityFeed route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAActivityFeedUsage COMMAND OAActivityFeed)
+    set_tests_properties(OAActivityFeedUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAActivityFeed")
+endif()
 
 ADD_EXECUTABLE(RouteSchedules RouteSchedules.cpp)
 TARGET_LINK_LIBRARIES(RouteSchedules route4me)
