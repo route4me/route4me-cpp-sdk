@@ -378,6 +378,12 @@ public:
 
     /** Get one v5 address book contact by a nonempty identifier. */
     int get_address_book_contact_v5(const char* address_id);
+    /** Search one bounded v5 contact page. The object must supply nonnegative
+    * integer offset and positive integer limit; query, fields and display are
+    * optional strings. Numeric scalar options retain their full width.
+    * No additional pages are fetched. HTTP errors and malformed JSON are rejected.
+    */
+    int search_address_book_contacts_v5(const Json::Value& filters);
     /** Get v5 contacts by a nonempty JSON array of integer identifiers. */
     int get_address_book_contacts_by_ids_v5(const Json::Value& address_ids);
     /** Update one v5 contact. The identifier is encoded as one path component;
@@ -916,11 +922,12 @@ private:
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
+    enum class JsonResponseMode { normal, strict, job };
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
-                      bool job_response = false);
+                      JsonResponseMode mode = JsonResponseMode::normal);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
-                         bool job_response = false);
+                         JsonResponseMode mode = JsonResponseMode::normal);
 
 public:
     static key2tp get_route_q_req[], set_gps_req[], get_route_address_req[],\
