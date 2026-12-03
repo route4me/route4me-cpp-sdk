@@ -202,6 +202,13 @@ TARGET_LINK_LIBRARIES(GetLocationHistory route4me)
 ADD_EXECUTABLE(AddAddressToOptimization AddAddressToOptimization.cpp)
 TARGET_LINK_LIBRARIES(AddAddressToOptimization route4me)
 
+ADD_EXECUTABLE(RemoveOptimizationDestination RemoveOptimizationDestination.cpp)
+TARGET_LINK_LIBRARIES(RemoveOptimizationDestination route4me)
+if(BUILD_TESTING)
+    add_test(NAME RemoveOptimizationDestinationUsage COMMAND RemoveOptimizationDestination)
+    set_tests_properties(RemoveOptimizationDestinationUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RemoveOptimizationDestination")
+endif()
+
 ADD_EXECUTABLE(MergeRoutes MergeRoutes.cpp)
 TARGET_LINK_LIBRARIES(MergeRoutes route4me)
 
