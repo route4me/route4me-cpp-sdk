@@ -528,6 +528,9 @@ public:
     /** \brief Get the v4 activity feed without filters. */
     int get_activity_feed();
 
+    /** Retrieve one page of account activities from the v5 activity feed. */
+    int get_account_activities(int offset = 0, int limit = 30);
+
     /** \brief Get the v4 activity feed with query filters.
     * \param filters An object, left unchanged. String filters: route_id,
     * activity_type, device_id, team (e.g. "true"), activity_message. Integer

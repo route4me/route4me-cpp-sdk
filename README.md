@@ -217,6 +217,10 @@ and additional source files test/*.cpp containing exhaustive samples for each se
 
 ## Activity feed
 
+`get_account_activities(offset, limit)` reads one page of the v5 account feed
+at `/modules/api/v5.0/activity/feed`. The default is 30 records starting at
+offset 0. Run the `ActivityFeed account` example to retrieve the first page.
+
 `get_activity_feed()` reads `/api.v4/activity_feed.php`. Its filtered overload
 accepts a `Json::Value` object without changing it. Use `activity_type` to select
 an activity type, or combine it with `route_id` for route-specific events.
