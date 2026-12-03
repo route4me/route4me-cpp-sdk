@@ -525,6 +525,30 @@ public:
      */
     int get_activities_by_type(const char* act_type);
 
+    /** \brief Get the v4 activity feed without filters. */
+    int get_activity_feed();
+
+    /** \brief Get the v4 activity feed with query filters.
+    * \param filters An object, left unchanged. String filters: route_id,
+    * activity_type, device_id, team (e.g. "true"), activity_message. Integer
+    * filters: member_id, start, end, limit and offset; pagination is non-negative.
+    * Additional non-null scalar query fields are passed through using the SDK's
+    * query encoding. Nulls, objects and arrays return ERR_PARAM_TP.
+    * The constructor's API key is used even when filters contains api_key.
+    * \return 0 on success; ERR_SYNTAX for non-objects, ERR_PARAM_TP for invalid
+    * known filter types, ERR_PARAM for negative pagination, or a request error.
+    */
+    int get_activity_feed(const Json::Value& filters);
+
+    /** \brief Log a message to the v4 activity feed.
+    * \param route_id The route associated with the activity.
+    * \param activity_type Activity type; use "user_message" for a custom message.
+    * \param activity_message Message text, sent in the JSON body.
+    * \return 0 on success, ERR_PARAM for null arguments, or a request error.
+    */
+    int log_activity(const char* route_id, const char* activity_type,
+                     const char* activity_message);
+
     /** \brief get all users
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
@@ -685,8 +709,9 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     struct FormField { const char *name; const char *value; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
+    bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
-                         curl_mime *form, curl_httppost *legacy_form);
+                         curl_mime *form, curl_httppost *legacy_form, bool json_headers = false);
 
 public:
     static key2tp get_route_q_req[], set_gps_req[], get_route_address_req[],\
@@ -694,7 +719,7 @@ public:
             duplicate_route_req[], delete_route_req[], add_address_req[], add_address_notes_req[],\
             get_address_book_contact_req[];
     static const char *R4_API_HOST, *R4_SHOW_ROUTE_HOST, *R4_DUPLICATE_ROUTE_HOST, *R4_ROUTE_HOST, *R4_SET_GPS_HOST,
-    *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ACTIVITIES, *R4_USERS,
+    *R4_ADDRESS_HOST, *R4_ADD_ROUTE_NOTES, *R4_ADDRESS_BOOK, *R4_AVOIDANCE_HOST, *R4_ORDER_HOST, *R4_ACTIVITIES, *R4_ACTIVITY_FEED, *R4_USERS,
     *R4_TERRITORY_HOST, *R5_TERRITORIES_HOST, *R5_AUTOMATIC_TERRITORIES_HOST,
     *AUTHENTICATION_SERVICE, *REGISTRATION_SERVICE, *TRACKING_SERVICE, *LOCATION_SERVICE,
     *MERGE_SERVICE, *SHARE_SERVICE, *ADDRESS_VISITED_SERVICE, *GEOCODER, *STREET_SERVICE, *USER_LICENSE_SERVICE,
