@@ -2679,6 +2679,72 @@ values. Read actions print JSON. No arguments print usage without a request.
 Hosted offline tests use simulated transfers and dummy credentials to check
 all four operations, body preservation, errors and reuse with other endpoints.
 
+### V5 destination queries and columns
+
+These methods use `https://wh.route4me.com/modules/api/v5.0/route-destinations`
+with the constructor API key in the query:
+
+| Method | Request suffix | Response |
+| --- | --- | --- |
+| `get_route_destination_v5(id)` | GET `/{id}` | Destination object |
+| `get_route_destination_by_label_v5(code)` | GET `/sorting?label_code=...` | Destination context object |
+| `get_route_destinations_by_order_v5(order_uuid)` | GET `/order/{order_uuid}` | Object with `items` array |
+| `get_route_destination_columns_v5(key)` | GET `/columns?columns_configurator_key=...` | `categories`, `order`, `default_order` arrays |
+| `get_route_destination_fields_v5()` | GET `/list/fields` | Object with `fields` array |
+| `get_route_destinations_list_v5(data)` | POST `/list` | Object with `items` array |
+| `get_route_destination_sequence_v5(data)` | POST `/sequence` | Object with `optimized_sequence` integer array |
+| `update_route_destination_columns_v5(data)` | PUT `/columns` | Object with string-array `order` |
+
+The [pinned .NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteDestinationsManagerV5.cs)
+and [request/response models](https://github.com/route4me/route4me-net-core/tree/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/RouteDestinations)
+define these distinct operations. The
+[official cURL examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteDestinations)
+corroborate production URLs, query-key authentication and JSON bodies.
+
+IDs and selectors are nonempty strings; each path ID or query value is encoded
+without narrowing numeric text. List requests require an object named `filters`.
+Other fields, including `fields`, `order_by`, `page`, `per_page`, `timezone` and
+nested `route` filters, remain in the copied JSON body. The service validates
+their detailed constraints. Each invocation reads one page without automatic
+pagination or fallback requests.
+
+Sequence requests contain a nonempty `coordinates` array of objects with
+numeric `lat` and `lng`. The response contains zero-based positions into that
+input array. The SDK preserves the array order and response without applying
+the result to a route. Column updates require string `columns_configurator_key`
+and a string array named `order`; order and duplicate entries are retained.
+
+All complete response objects and their additional fields remain accessible
+through `get_json_resp()` and `get_raw_resp()`. New calls enforce HTTP and strict
+JSON errors, required response shapes and empty-body failures, including empty
+202/204. There are no implicit retries or follow-up writes.
+
+With `ROUTE4ME_API_KEY` set, select one action:
+
+```text
+./build/test/RouteDestinationQueries get DESTINATION_ID
+./build/test/RouteDestinationQueries label "BOX 123 & fragile"
+./build/test/RouteDestinationQueries order ORDER_UUID
+./build/test/RouteDestinationQueries columns CONFIG_KEY
+./build/test/RouteDestinationQueries fields
+./build/test/RouteDestinationQueries list LIST.json
+./build/test/RouteDestinationQueries sequence COORDINATES.json
+./build/test/RouteDestinationQueries save-columns COLUMNS.json
+```
+
+Example request files:
+
+| File | JSON |
+| --- | --- |
+| `LIST.json` | `{"filters":{"route_id":"ROUTE_ID"},"fields":["route_destination_id","sequence_no"],"page":1,"per_page":100}` |
+| `COORDINATES.json` | `{"coordinates":[{"lat":50.4501,"lng":30.5234},{"lat":51.5074,"lng":-0.1278}]}` |
+| `COLUMNS.json` | `{"columns_configurator_key":"CONFIG_KEY","order":["destination_alias","sequence_no"]}` |
+
+Only `save-columns` changes saved data; it reports status instead of printing
+the response. Other actions print JSON. No arguments print usage without a
+request. Hosted offline fixtures exercise all eight operations and their error
+and reuse paths with simulated transfers and dummy credentials.
+
 ### More examples
 
 `export_route_v5(route_id, format, all_custom_fields, columns)` returns a
