@@ -4991,6 +4991,136 @@ int CRoute4Me::get_oa_system_algos()
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_detected_routes(const Json::Value& member_id, const Json::Value& timestamps)
+{
+    return request_oa_detected_routes(member_id, "", timestamps, false);
+}
+
+int CRoute4Me::get_oa_detected_route(const Json::Value& member_id, const std::string& internal_route_id)
+{
+    return get_oa_detected_route(member_id, internal_route_id, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_oa_detected_route(const Json::Value& member_id, const std::string& internal_route_id,
+                                   const Json::Value& timestamps)
+{
+    return request_oa_detected_routes(member_id, internal_route_id, timestamps, true);
+}
+
+int CRoute4Me::request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
+                                        const Json::Value& timestamps, bool single)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty() || (single && internal_route_id.empty())) {
+        m_err_msg = "an API key and, for an item read, an internal route ID are required";
+        return m_err_code = ERR_PARAM;
+    }
+    if (member_id.type() != Json::intValue && member_id.type() != Json::uintValue) {
+        m_err_msg = "expect an integer member ID";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (!timestamps.isObject()) {
+        m_err_msg = "expect a timestamp options object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (!single && (!timestamps.isMember("timestamp_from") || !timestamps.isMember("timestamp_to"))) {
+        m_err_msg = "the detected-route list requires timestamp_from and timestamp_to";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body;
+    for (auto it = timestamps.begin(); it != timestamps.end(); ++it) {
+        const std::string name = it.name();
+        if (name == "api_key") continue;
+        if (name != "timestamp_from" && name != "timestamp_to") {
+            m_err_msg = "unsupported detected-route query option";
+            return m_err_code = ERR_PARAM;
+        }
+        if (it->type() != Json::intValue && it->type() != Json::uintValue) {
+            m_err_msg = "detected-route timestamps must be JSON integers";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        query[name] = it->asString();
+    }
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string member, route;
+    if (!encode_path_segment(m_curl, member_id.asString(), member) ||
+        (single && !encode_path_segment(m_curl, internal_route_id, route))) {
+        m_err_msg = "cannot encode detected-route path";
+        return m_err_code = ERR_CURL;
+    }
+    const std::string url = "https://oa.route4me.com/api/v1/audit/members/" + member +
+        "/detected-routes" + (single ? "/" + route : "");
+    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isArray()) {
+        m_err_msg = "expect a detected-route response object with a data array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_oa_depots(const std::string& member_id, const std::string& algo_id)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (member_id.empty()) {
+        m_err_msg = "a member ID is required for the OA depot list";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["member_id"] = member_id;
+    if (!algo_id.empty()) query["algo_id"] = algo_id;
+    return request_oa_depots("", query);
+}
+
+int CRoute4Me::get_oa_depot(const std::string& depot_id)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (depot_id.empty()) {
+        m_err_msg = "a depot ID is required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    return request_oa_depots(depot_id, query);
+}
+
+int CRoute4Me::request_oa_depots(const std::string& depot_id, Json::Value& query)
+{
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for OA depots";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://oa.route4me.com/api/v1/depot/");
+    if (!depot_id.empty()) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, depot_id, encoded)) {
+            m_err_msg = "cannot encode OA depot ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += encoded;
+    }
+    Json::Value body;
+    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || (depot_id.empty() ? !reply["data"].isArray() : !reply["data"].isObject())) {
+        m_err_msg = "unexpected OA depot response envelope";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+template <class T> void CRoute4Me::append_url(std::string& url, T arg) const
+{
+    std::stringstream ss;
+    ss << arg;
+    url += ss.str() + "/";
+}
+
 int CRoute4Me::get_oa_analysis_monitoring(Json::Int64 start, Json::Int64 length, Json::Int64 ts_from, Json::Int64 ts_to)
 {
     Json::Value query(Json::objectValue);
@@ -5073,66 +5203,6 @@ int CRoute4Me::request_oa_analysis_read(const char* path, const std::string* id,
         return m_err_code = ERR_API;
     }
     return m_err_code;
-}
-
-int CRoute4Me::get_oa_depots(const std::string& member_id, const std::string& algo_id)
-{
-    m_json_resp = Json::Value();
-    m_raw_resp.clear();
-    if (member_id.empty()) {
-        m_err_msg = "a member ID is required for the OA depot list";
-        return m_err_code = ERR_PARAM;
-    }
-    Json::Value query(Json::objectValue);
-    query["member_id"] = member_id;
-    if (!algo_id.empty()) query["algo_id"] = algo_id;
-    return request_oa_depots("", query);
-}
-
-int CRoute4Me::get_oa_depot(const std::string& depot_id)
-{
-    m_json_resp = Json::Value();
-    m_raw_resp.clear();
-    if (depot_id.empty()) {
-        m_err_msg = "a depot ID is required";
-        return m_err_code = ERR_PARAM;
-    }
-    Json::Value query(Json::objectValue);
-    return request_oa_depots(depot_id, query);
-}
-
-int CRoute4Me::request_oa_depots(const std::string& depot_id, Json::Value& query)
-{
-    if (m_key.empty()) {
-        m_err_msg = "an API key is required for OA depots";
-        return m_err_code = ERR_PARAM;
-    }
-    query["api_key"] = m_key;
-    if (!validate(query)) return m_err_code;
-    std::string url("https://oa.route4me.com/api/v1/depot/");
-    if (!depot_id.empty()) {
-        std::string encoded;
-        if (!encode_path_segment(m_curl, depot_id, encoded)) {
-            m_err_msg = "cannot encode OA depot ID";
-            return m_err_code = ERR_CURL;
-        }
-        url += encoded;
-    }
-    Json::Value body;
-    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
-    const Json::Value& reply = m_json_resp;
-    if (!reply.isObject() || (depot_id.empty() ? !reply["data"].isArray() : !reply["data"].isObject())) {
-        m_err_msg = "unexpected OA depot response envelope";
-        return m_err_code = ERR_JSON;
-    }
-    return m_err_code;
-}
-
-template <class T> void CRoute4Me::append_url(std::string& url, T arg) const
-{
-    std::stringstream ss;
-    ss << arg;
-    url += ss.str() + "/";
 }
 
 int CRoute4Me::get_street_address(int seqno)
