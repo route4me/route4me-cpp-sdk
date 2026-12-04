@@ -2041,6 +2041,50 @@ int CRoute4Me::create_notes_custom_type_v5(const Json::Value& definition)
     return request_note_v5(NoteOperation::create_type, nullptr, definition);
 }
 
+int CRoute4Me::request_route_destination_write_v5(ReqType method, const char* destination_id, const Json::Value& data)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    const bool remove = method == REQ_DELETE;
+    if (m_key.empty() || (remove && (!destination_id || !*destination_id))) {
+        m_err_msg = "expect API key and nonempty destination ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!remove && !data.isObject()) {
+        m_err_msg = "expect a destination update object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://wh.route4me.com/modules/api/v5.0/route-destinations");
+    if (remove) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, destination_id, encoded)) {
+            m_err_msg = "cannot encode route destination ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    }
+    Json::Value body(data);
+    if (!request_json(method, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    if (!m_json_resp.isObject()) {
+        m_err_msg = "expect a route destination response object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::update_route_destination_v5(const Json::Value& data)
+{
+    return request_route_destination_write_v5(REQ_PUT, nullptr, data);
+}
+
+int CRoute4Me::delete_route_destination_v5(const char* destination_id)
+{
+    return request_route_destination_write_v5(REQ_DELETE, destination_id, Json::Value());
+}
+
 int CRoute4Me::get_route_notes(const char* route_id, const char* route_destination_id)
 {
     Json::Value props(Json::objectValue);

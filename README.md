@@ -2615,6 +2615,42 @@ arguments only prints usage. Hosted offline regressions use simulated transfers
 and dummy credentials to exercise all requests, response shapes, errors and
 reuse with legacy notes and the separate custom-type endpoint.
 
+### V5 destination writes
+
+`update_route_destination_v5(data)` sends a JSON object unchanged using PUT
+`https://wh.route4me.com/modules/api/v5.0/route-destinations`.
+`delete_route_destination_v5(destination_id)` uses DELETE on the same endpoint
+with one encoded, nonempty ID path component. Both use the constructor API key
+in the query and preserve the returned destination object. They do not replace
+the existing v4 or multipart destination APIs.
+
+The [official update example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/mark_address_as_visited.bat)
+and [body](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/mark_address_as_visited_data.json)
+identify one destination with `route_id` and integer `route_destination_id`,
+then set `is_visited`, `lat` and `lng`. This is a single-destination object;
+no multi-destination array contract is inferred from the catalog's plural label.
+Fields and integer widths are retained and the service validates their values.
+The [delete example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/remove_route_destination.bat)
+and [OpenAPI DELETE definition](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-destinations.json)
+confirm a JSON destination response, not an empty success or boolean envelope.
+
+HTTP failures, empty responses (including 202/204), malformed/duplicate JSON,
+API errors and non-object replies return an error. The raw and parsed responses
+remain available. The methods do not retry or issue a read-before-write request.
+
+Set `ROUTE4ME_API_KEY`, then select one write explicitly:
+
+```text
+./build/test/RouteDestinationWrites update BODY.json
+./build/test/RouteDestinationWrites delete DESTINATION_ID
+```
+
+For example, `BODY.json` can contain
+`{"route_id":"ROUTE_ID","route_destination_id":123,"is_visited":true,"lat":38.1,"lng":-85.6}`.
+The example reports only the request outcome. Running without arguments prints
+usage without a request. Hosted offline tests use simulated transfers and dummy
+credentials to cover both writes, response preservation, errors and handle reuse.
+
 ### More examples
 
 `export_route_v5(route_id, format, all_custom_fields, columns)` returns a

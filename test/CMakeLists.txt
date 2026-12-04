@@ -341,6 +341,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteListingEndpointsRequestTest COMMAND RouteListingEndpointsRequestTest)
 
+            add_executable(RouteDestinationWriteRequestTest RouteDestinationWriteRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteDestinationWriteRequestTest PRIVATE route4me)
+            target_link_options(RouteDestinationWriteRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteDestinationWriteRequestTest COMMAND RouteDestinationWriteRequestTest)
+
             add_executable(RouteBreakRequestTest RouteBreakRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteBreakRequestTest PRIVATE route4me)
             target_link_options(RouteBreakRequestTest PRIVATE "${curl_wrap_flags}"
@@ -596,6 +602,13 @@ target_link_libraries(RouteListingEndpoints PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME RouteListingEndpointsUsage COMMAND RouteListingEndpoints)
     set_tests_properties(RouteListingEndpointsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteListingEndpoints ")
+endif()
+
+add_executable(RouteDestinationWrites RouteDestinationWrites.cpp)
+target_link_libraries(RouteDestinationWrites PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteDestinationWritesUsage COMMAND RouteDestinationWrites)
+    set_tests_properties(RouteDestinationWritesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteDestinationWrites ")
 endif()
 
 add_executable(RouteBreaks RouteBreaks.cpp)
