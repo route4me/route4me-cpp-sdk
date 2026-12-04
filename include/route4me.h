@@ -486,6 +486,21 @@ public:
     */
     int remove_address_book_contacts_by_areas_v5(const Json::Value& filter);
 
+    /** Submit an export with a nonempty integer ID array and filename.
+    * Returns the existing {status, jobId, location, data} job envelope.
+    * A queued response does not mean the export file is ready.
+    */
+    int export_address_book_contacts_by_ids_v5(const Json::Value& address_ids, const char* filename);
+    /** Export contacts in a nonempty array of nonempty string territory IDs.
+    * IDs and filename are sent in the JSON body without rewriting the IDs.
+    */
+    int export_address_book_contacts_by_area_ids_v5(const Json::Value& territory_ids, const char* filename);
+    /** Export contacts using an object sent unchanged inside {filter: ...}.
+    * The filter may include filename, query, bounding_box and selected_areas.
+    * These calls submit once and do not poll or download the resulting file.
+    */
+    int export_address_book_contacts_by_areas_v5(const Json::Value& filter);
+
     /** Retrieve depot addresses. On success get_json_resp() holds the server JSON. */
     int get_address_book_depots_v5();
     /** Read the status of an address book job once using its nonempty ID.
@@ -1184,6 +1199,7 @@ private:
     int request_order_query_v4(ReqType method, const char* url, const Json::Value& options, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
     bool validate_address_book_ids_v5(const Json::Value& address_ids);
+    int submit_address_book_export_v5(const char* operation, const Json::Value& data);
     int get_address_book_query_v5(const char* path, const Json::Value& options);
     int post_address_book_query_v5(const char* path, const Json::Value& options);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
