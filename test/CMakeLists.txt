@@ -77,6 +77,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME GPSTrackingRequestTest COMMAND GPSTrackingRequestTest)
 
+            add_executable(DeviceGPSHistoryRequestTest DeviceGPSHistoryRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DeviceGPSHistoryRequestTest PRIVATE route4me)
+            target_link_options(DeviceGPSHistoryRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DeviceGPSHistoryRequestTest COMMAND DeviceGPSHistoryRequestTest)
+
             add_executable(AddressBookGroupV4RequestTest AddressBookGroupV4RequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(AddressBookGroupV4RequestTest PRIVATE route4me)
             target_link_options(AddressBookGroupV4RequestTest PRIVATE "${curl_wrap_flags}"
@@ -136,6 +142,12 @@ if(BUILD_TESTING)
             target_link_options(CustomerRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME CustomerRequestTest COMMAND CustomerRequestTest)
+
+            add_executable(DriverReviewRequestTest DriverReviewRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DriverReviewRequestTest PRIVATE route4me)
+            target_link_options(DriverReviewRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DriverReviewRequestTest COMMAND DriverReviewRequestTest)
 
             add_executable(LocationTypeRequestTest LocationTypeRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(LocationTypeRequestTest PRIVATE route4me)
@@ -466,6 +478,13 @@ if(BUILD_TESTING)
     set_tests_properties(CustomersV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: CustomersV5 ")
 endif()
 
+add_executable(DriverReviewsV5 DriverReviewsV5.cpp)
+target_link_libraries(DriverReviewsV5 PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DriverReviewsV5Usage COMMAND DriverReviewsV5)
+    set_tests_properties(DriverReviewsV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DriverReviewsV5 ")
+endif()
+
 add_executable(AddressBookExports AddressBookExports.cpp)
 target_link_libraries(AddressBookExports PRIVATE route4me)
 if(BUILD_TESTING)
@@ -689,6 +708,13 @@ TARGET_LINK_LIBRARIES(GPSTracking route4me)
 if(BUILD_TESTING)
     add_test(NAME GPSTrackingUsage COMMAND GPSTracking)
     set_tests_properties(GPSTrackingUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: GPSTracking")
+endif()
+
+add_executable(DeviceGPSHistory DeviceGPSHistory.cpp)
+target_link_libraries(DeviceGPSHistory PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DeviceGPSHistoryUsage COMMAND DeviceGPSHistory)
+    set_tests_properties(DeviceGPSHistoryUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DeviceGPSHistory")
 endif()
 
 ADD_EXECUTABLE(AddAddressToOptimization AddAddressToOptimization.cpp)

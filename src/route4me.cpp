@@ -1278,6 +1278,149 @@ int CRoute4Me::request_customer_v5(ReqType method, const char* customer_id, cons
     return m_err_code;
 }
 
+int CRoute4Me::create_driver_review_v5(const Json::Value& data)
+{
+    return request_driver_review_v5(DriverReviewOperation::create, nullptr, data);
+}
+
+int CRoute4Me::get_driver_review_v5(const char* review_id)
+{
+    return request_driver_review_v5(DriverReviewOperation::read, review_id, Json::Value());
+}
+
+int CRoute4Me::update_driver_review_v5(const char* review_id, const Json::Value& data)
+{
+    return request_driver_review_v5(DriverReviewOperation::update, review_id, data);
+}
+
+int CRoute4Me::update_driver_review_put_v5(const char* review_id, const Json::Value& data)
+{
+    return request_driver_review_v5(DriverReviewOperation::replace, review_id, data);
+}
+
+int CRoute4Me::get_driver_reviews_v5(const Json::Value& options)
+{
+    return request_driver_review_v5(DriverReviewOperation::list, nullptr, Json::Value(), options);
+}
+
+int CRoute4Me::get_driver_review_settings_v5(const char* tracking_number)
+{
+    return request_driver_review_v5(DriverReviewOperation::settings, tracking_number, Json::Value());
+}
+
+int CRoute4Me::get_driver_review_settings_by_member_v5()
+{
+    return request_driver_review_v5(DriverReviewOperation::member_settings, nullptr, Json::Value());
+}
+
+int CRoute4Me::upload_driver_review_settings_v5(const Json::Value& data)
+{
+    return request_driver_review_v5(DriverReviewOperation::upload_settings, nullptr, data);
+}
+
+int CRoute4Me::request_driver_review_v5(DriverReviewOperation operation, const char* id,
+                                       const Json::Value& data, const Json::Value& options)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    const bool item = operation == DriverReviewOperation::read || operation == DriverReviewOperation::update ||
+                      operation == DriverReviewOperation::replace;
+    const bool writing = operation == DriverReviewOperation::create || operation == DriverReviewOperation::update ||
+                         operation == DriverReviewOperation::replace || operation == DriverReviewOperation::upload_settings;
+    if (m_key.empty() || ((item || operation == DriverReviewOperation::settings) && (!id || !*id))) {
+        m_err_msg = "an API key and any required review ID or tracking number must be nonempty";
+        return m_err_code = ERR_PARAM;
+    }
+    if ((writing && !data.isObject()) || !options.isObject()) {
+        m_err_msg = "expect driver review data and options as JSON objects";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    if (operation == DriverReviewOperation::settings) query["tracking_number"] = id;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        const auto name = it.name();
+        bool valid = !it->isNull() && !it->isObject() && !it->isArray();
+        if (name == "rating" || name == "member_ids") {
+            valid = it->isArray() || (name == "rating" &&
+                    (it->type() == Json::intValue || it->type() == Json::uintValue));
+            if (it->isArray()) for (const auto& value : *it)
+                valid = valid && (value.type() == Json::intValue || value.type() == Json::uintValue);
+        } else if (name == "member_id") {
+            valid = it->type() == Json::intValue || it->type() == Json::uintValue;
+        } else if (name == "page" || name == "per_page") {
+            const Json::UInt64 minimum = name == "page" ? 0 : 1;
+            valid = it->type() == Json::uintValue ? it->asUInt64() >= minimum :
+                    it->type() == Json::intValue && it->asInt64() >= static_cast<Json::Int64>(minimum);
+        } else if (name == "comments" || name == "start" || name == "end" || name == "text" || name == "tracking_number") {
+            valid = it->isString();
+        }
+        if (!valid) {
+            m_err_msg = "invalid driver review query option type";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    if (!validate(query)) return m_err_code;
+    std::string url("https://wh.route4me.com/modules/api/v5.0/driver-reviews");
+    if (item) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, id, encoded)) {
+            m_err_msg = "cannot encode driver review ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    } else if (operation == DriverReviewOperation::settings) url += "/settings/get";
+    else if (operation == DriverReviewOperation::member_settings) url += "/settings/get-by-member";
+    else if (operation == DriverReviewOperation::upload_settings) url += "/settings/upload";
+
+    // The published form/explode array filters require repeated query names.
+    bool first = true;
+    const auto append = [&](const std::string& name, const Json::Value& value) {
+        std::string encoded;
+        const auto text = value.isBool() ? (value.asBool() ? std::string("1") : std::string("0")) : value.asString();
+        if (!encode_url_component(m_curl, text, encoded)) return false;
+        url += first ? '?' : '&';
+        if (!append_query_name(m_curl, name, url)) return false;
+        url += '=';
+        url += encoded;
+        first = false;
+        return true;
+    };
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        bool encoded = true;
+        if (it->isArray()) {
+            for (const auto& value : *it) {
+                if (!append(it.name(), value)) { encoded = false; break; }
+            }
+        } else encoded = append(it.name(), *it);
+        if (!encoded) {
+            m_err_msg = "cannot encode driver review query";
+            return m_err_code = ERR_CURL;
+        }
+    }
+    ReqType method = REQ_GET;
+    if (operation == DriverReviewOperation::create || operation == DriverReviewOperation::upload_settings) method = REQ_POST;
+    else if (operation == DriverReviewOperation::update) method = REQ_PATCH;
+    else if (operation == DriverReviewOperation::replace) method = REQ_PUT;
+    Json::Value body(data), noQuery;
+    if (!request_json(method, url.c_str(), noQuery, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || (reply.isMember("status") && !reply["status"].isBool())) {
+        m_err_msg = "expect a driver review response object and boolean status when present";
+        return m_err_code = ERR_JSON;
+    }
+    if (reply.isMember("status") && !reply["status"].asBool()) {
+        m_err_msg = "driver review request failed";
+        return m_err_code = ERR_API;
+    }
+    if ((operation == DriverReviewOperation::list && !reply["data"].isArray()) ||
+        (operation == DriverReviewOperation::settings && !reply["data"].isObject())) {
+        m_err_msg = "unexpected driver review response data type";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_address_book_query_v5(const char* path, const Json::Value& filters)
 {
     for (const char* field : {"query", "fields", "display"}) {
@@ -4394,6 +4537,25 @@ int CRoute4Me::get_device_location_history_raw(const Json::Value& filters)
     return request_device_history(filters, true);
 }
 
+int CRoute4Me::get_device_tracking_history_v5(const std::string& vehicle_id)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty() || vehicle_id.empty()) {
+        m_err_msg = "an API key and vehicle ID are required for device GPS history";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["format"] = "json";
+    query["vehicle_id"] = vehicle_id;
+    if (!validate(query)) return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/gps",
+                 query, body, JsonResponseMode::json_value);
+    return m_err_code;
+}
+
 int CRoute4Me::export_tracking_history_v5(const Json::Value& filters)
 {
     if (!validate(filters))
@@ -6041,7 +6203,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
     const bool strict_json_response = mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count ||
-                                      mode == JsonResponseMode::dictionary;
+                                      mode == JsonResponseMode::json_value || mode == JsonResponseMode::dictionary;
     const bool raw_response = mode == JsonResponseMode::raw;
     if (!m_curl) {
         m_err_code = ERR_CURL;
@@ -6205,7 +6367,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             reader["failIfExtra"] = true;
             if (strict_json_response || (job_response && method == REQ_GET))
                 Json::CharReaderBuilder::strictMode(&reader.settings_);
-            if (mode == JsonResponseMode::destination_count)
+            if (mode == JsonResponseMode::destination_count || mode == JsonResponseMode::json_value)
                 reader["strictRoot"] = false;
             std::istringstream input(m_raw_resp);
             std::string errors;
