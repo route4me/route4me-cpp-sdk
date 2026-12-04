@@ -790,6 +790,43 @@ settings such as `max_distance` and `vehicle_median_int`. Retrieve the full
 response with `get_json_resp()`. `OAStopDetection TRACE.json` prints the
 number of detected stops and reads the account key from `ROUTE4ME_API_KEY`.
 
+The OA route-data proxy has three separate reads, all using GET with the
+constructor API key in the query:
+
+| Method | Literal URL |
+| --- | --- |
+| `get_oa_route_data(route_id)` | `https://oa.route4me.com/api/v1/route-data-proxy/{route_id}` |
+| `get_oa_actual_route_data(analyzed_route_id)` | `https://oa.route4me.com/api/v1/route-data-proxy/actual/{analyzed_route_id}` |
+| `get_oa_combined_route_data(analyzed_route_id)` | `https://oa.route4me.com/api/v1/route-data-proxy/combined/{analyzed_route_id}` |
+
+Identifiers and the constructor key must be nonempty. IDs remain strings and
+are encoded as one path component, including leading zeros and reserved bytes.
+The methods use the literal OA host and query authentication in the pinned
+[cURL scripts](https://github.com/route4me/route4me-curl/tree/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Route%20Data%20Proxy).
+The [request schemas](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/RD_proxy_route_get.json)
+also document query API keys, although their descriptions name `api.route4me.com`;
+the wrappers do not switch hosts or authentication forms.
+
+Planned and actual replies are complete objects. Their directions, addresses,
+vehicle information, coordinates, timestamps, raw tracks, costs, compressed
+paths and extension fields remain untouched. The combined reply preserves its
+`data` and `metadata` objects, including scenario-keyed routes, savings, depot
+polygons and links. Those two properties are optional in the
+[combined response schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/RD_proxy_combined_route_get_response.json);
+the SDK checks their object types only when present. It does not require every
+field from an example or infer units beyond the received values.
+
+Complete parsed and raw replies remain available. HTTP errors, empty bodies,
+malformed/ambiguous JSON, API `errors` and incorrect response shapes fail with
+existing SDK error codes. No links or storage URLs are followed, and no
+secondary requests or retries are added. These calls do not replace the
+existing v4 route or tracking-history methods.
+
+Set `ROUTE4ME_API_KEY`, then run `OARouteData planned ROUTE_ID`,
+`OARouteData actual ANALYZED_ROUTE_ID` or `OARouteData combined ANALYZED_ROUTE_ID`.
+No arguments print usage only. Hosted CI exercises synthetic offline request,
+response/error and reuse fixtures, including isolation from OA token calls.
+
 `get_oa_depots(member_id, algo_id)` lists OA depots with a required nonempty
 string member ID and an optional string algorithm ID. Omitting `algo_id`, or
 passing an empty string, omits that filter. `get_oa_depot(depot_id)` reads one

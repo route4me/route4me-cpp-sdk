@@ -1044,6 +1044,15 @@ public:
      */
     int get_oa_depot(const std::string& depot_id);
 
+    /** Read planned, actual or combined data from the OA route-data proxy.
+     * Planned data uses a route ID; actual/combined use an analyzed-route ID.
+     * IDs must be nonempty and are encoded as one path component. Complete
+     * objects and raw replies are retained; returned links are not fetched.
+     */
+    int get_oa_route_data(const std::string& route_id);
+    int get_oa_actual_route_data(const std::string& analyzed_route_id);
+    int get_oa_combined_route_data(const std::string& analyzed_route_id);
+
     /** Read the OA activity feed with an unchanged filter object.
     * Supported filters: integer from_ts and trim_ts (Unix seconds), nonnegative
     * integer offset and limit, string type, and boolean hidden. Unknown filters
@@ -1721,6 +1730,7 @@ private:
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
+    int request_oa_route_data(const char* kind, const std::string& id);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
                          JsonResponseMode mode = JsonResponseMode::normal,

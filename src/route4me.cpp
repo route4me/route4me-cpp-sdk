@@ -4845,6 +4845,49 @@ int CRoute4Me::get_oa_system_algos()
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_route_data(const std::string& route_id)
+{
+    return request_oa_route_data("", route_id);
+}
+
+int CRoute4Me::get_oa_actual_route_data(const std::string& analyzed_route_id)
+{
+    return request_oa_route_data("actual/", analyzed_route_id);
+}
+
+int CRoute4Me::get_oa_combined_route_data(const std::string& analyzed_route_id)
+{
+    return request_oa_route_data("combined/", analyzed_route_id);
+}
+
+int CRoute4Me::request_oa_route_data(const char* kind, const std::string& id)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty() || id.empty()) {
+        m_err_msg = "an API key and route or analyzed-route ID are required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string encoded;
+    if (!encode_path_segment(m_curl, id, encoded)) {
+        m_err_msg = "cannot encode OA route-data identifier";
+        return m_err_code = ERR_CURL;
+    }
+    const std::string url = std::string("https://oa.route4me.com/api/v1/route-data-proxy/") + kind + encoded;
+    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || (std::string_view(kind) == "combined/" &&
+        ((reply.isMember("data") && !reply["data"].isObject()) ||
+         (reply.isMember("metadata") && !reply["metadata"].isObject())))) {
+        m_err_msg = "unexpected OA route-data response shape";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_depots(const std::string& member_id, const std::string& algo_id)
 {
     m_json_resp = Json::Value();
