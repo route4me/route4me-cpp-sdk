@@ -3431,6 +3431,54 @@ int CRoute4Me::compare_telematics_vendors(const char* vendor_ids)
     return search_telematics_vendors(filters);
 }
 
+int CRoute4Me::get_oa_api_keys(const std::string& auth_token, int offset, int limit)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (offset < -1 || limit < -1) {
+        m_err_msg = "expect nonnegative OA pagination or -1 to omit the field";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    if (offset >= 0) query["offset"] = offset;
+    if (limit >= 0) query["limit"] = limit;
+    Json::Value body;
+    return request_oa_api_keys(REQ_GET, auth_token, query, body);
+}
+
+int CRoute4Me::create_oa_api_key(const std::string& auth_token, const std::string& user_id)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (user_id.empty()) {
+        m_err_msg = "OA user ID is required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body(Json::objectValue);
+    body["user_id"] = user_id;
+    return request_oa_api_keys(REQ_POST, auth_token, query, body);
+}
+
+int CRoute4Me::request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body)
+{
+    if (auth_token.empty() || auth_token.find_first_of("\r\n\0", 0, 3) != std::string::npos) {
+        m_err_msg = "a valid OA session token is required";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!validate(query))
+        return m_err_code;
+    const std::string header = "x-auth-token: " + auth_token;
+    if (!perform_request(method, "https://oa.route4me.com/api/v1/api_keys", query, body, nullptr, nullptr,
+                         true, JsonResponseMode::strict, nullptr, header.c_str()))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || (method == REQ_GET ? !reply["data"].isArray() : !reply["data"].isObject())) {
+        m_err_msg = "unexpected OA key response";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_vendors()
 {
     Json::Value props(Json::objectValue);
@@ -4571,6 +4619,13 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
                                 curl_mime *form, curl_httppost *legacy_form, bool json_headers,
                                 JsonResponseMode mode, const std::string* encoded_form)
 {
+    return perform_request(method, url, props, content, form, legacy_form, json_headers, mode, encoded_form, nullptr);
+}
+
+bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
+                                curl_mime *form, curl_httppost *legacy_form, bool json_headers,
+                                JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header)
+{
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
     const bool strict_json_response = mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count;
     const bool raw_response = mode == JsonResponseMode::raw;
@@ -4607,7 +4662,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         // forms. New form calls request a JSON response without overriding it.
         const char* content_type = form ? nullptr : encoded_form ?
             "Content-Type: application/x-www-form-urlencoded" : "Content-Type: application/json";
-        for (const char* header : {content_type, "Accept: application/json"}) {
+        for (const char* header : {content_type, "Accept: application/json", sensitive_header}) {
             if (!header) continue;
             curl_slist* extended = curl_slist_append(headers.get(), header);
             if (!extended) {
@@ -4639,7 +4694,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         set(CURLOPT_USERAGENT, "libcurl-agent/1.0");
         if (headers)
             set(CURLOPT_HTTPHEADER, headers.get());
-        if (m_verbose)
+        if (m_verbose && !sensitive_header)
             set(CURLOPT_VERBOSE, 1L);
         switch (verb) {
             case REQ_GET:

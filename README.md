@@ -762,6 +762,22 @@ replaces it. If the group was created solely for this lookup, delete it
 with `delete_address_book_group_v4` after consuming the results, including
 when the lookup fails. Keep the ID if deletion fails so the caller can retry.
 
+## Operational Assessment API keys
+
+OA administrators can call `get_oa_api_keys(oa_token, offset, limit)` and
+`create_oa_api_key(oa_token, user_id)` on the OA service. Omit both pagination
+arguments for the default list, or pass `-1` to omit either one independently.
+Creation sends the string user ID in a JSON object. These requests use the
+explicit OA token in the `x-auth-token` header. They suppress verbose transfer
+output and send each request once.
+
+Read the response's `data` array or created record with `get_json_resp()`.
+Set `ROUTE4ME_OA_AUTH_TOKEN` and run `OAApiKeys list` to print the number
+of returned records. `OAApiKeys create USER_ID` issues a real key when run
+with authorized credentials and prints only the outcome.
+[OA list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/ApiKeys_get_list.sh)
+and [OA create example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/Apikeys_apikey_create.sh).
+
 ## Telematics gateway
 
 `register_telematics_member(member_id)` calls the v4 gateway registration endpoint

@@ -17,6 +17,7 @@ extern bool failInfo, failSetopt;
 extern bool usedMime;
 extern curl_mime* attachedMime;
 extern bool usedHeaderCallback;
+extern bool usedVerbose;
 extern unsigned transfers;
 bool detached();
 }

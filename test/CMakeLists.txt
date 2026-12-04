@@ -101,6 +101,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME UserLicensePurchaseRequestTest COMMAND UserLicensePurchaseRequestTest)
 
+            add_executable(OAApiKeyRequestTest OAApiKeyRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAApiKeyRequestTest PRIVATE route4me)
+            target_link_options(OAApiKeyRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAApiKeyRequestTest COMMAND OAApiKeyRequestTest)
+
             add_executable(LocationCustomerListRequestTest LocationCustomerListRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(LocationCustomerListRequestTest PRIVATE route4me)
             target_link_options(LocationCustomerListRequestTest PRIVATE "${curl_wrap_flags}"
@@ -541,6 +547,13 @@ target_link_libraries(SubmitUserLicensePurchase PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME SubmitUserLicensePurchaseUsage COMMAND SubmitUserLicensePurchase)
     set_tests_properties(SubmitUserLicensePurchaseUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: SubmitUserLicensePurchase")
+endif()
+
+add_executable(OAApiKeys OAApiKeys.cpp)
+target_link_libraries(OAApiKeys PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAApiKeysUsage COMMAND OAApiKeys)
+    set_tests_properties(OAApiKeysUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAApiKeys")
 endif()
 
 ADD_EXECUTABLE(VerifyDeviceLicense VerifyDeviceLicense.cpp)
