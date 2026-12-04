@@ -1457,6 +1457,60 @@ LocationCustomerLists customers REQUEST.json
 Running without arguments only prints usage. Hosted CI builds the example and
 runs offline request/response regressions using synthetic credentials.
 
+## Location data, clustering and export-column reads (v5)
+
+These methods send one unchanged JSON object with POST and the constructor API
+key in the query to `https://wh.route4me.com/modules/api/v5.0/address-book/locations/`:
+
+| Method | Endpoint suffix | Response |
+| --- | --- | --- |
+| `get_locations_combined_v5(options)` | `list/combined` | Object containing location data and display configuration |
+| `get_locations_clustering_v5(options)` | `clustering` | Object containing clusters and individual locations |
+| `get_locations_heatmap_v5(options)` | `heatmap` | Object containing heatmap data and field names |
+| `get_locations_territories_v5(options)` | `territories` | Object containing territories, counts and pagination |
+| `get_locations_export_columns_v5(options)` | `export/columns` | Array of export-column metadata |
+
+The [official cURL scripts and JSON files](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Locations)
+confirm the production paths, query-key authentication and POST bodies. The
+[.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/LocationManagerV5.cs)
+and [response models](https://github.com/route4me/route4me-net-core/tree/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Locations)
+establish the object/array response forms. The matching methods on the
+[older facade](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs#L2611-L2724)
+delegate to these POST methods; they do not establish separate GET operations.
+
+Supply `filters`, `order_by`, `page`, `per_page`, `group_by` and
+`selected_fields` as needed. Clustering can include `clustering.zoom` and
+`with_clusters`; heatmap uses `zoom`; territory reads support
+`territories_page`, `territories_per_page`, `territories_search_query` and
+`territories_order_by`; export-column reads can include `address_ids` and
+`excluded_ids`. The SDK requires an object and leaves field/range validation to
+the service. It preserves nested filters, nulls, arrays and extensions without
+adding defaults, requesting further pages or changing coordinates.
+
+Complete responses remain available through `get_json_resp()` and
+`get_raw_resp()`. Only the documented root object/array form is required; optional
+model fields are not synthesized. HTTP failures, empty bodies, malformed or
+ambiguous JSON and API `errors` return SDK errors. These calls read data or
+metadata; they do not start an export or follow returned links. The separate
+`locations/export` operation is not implemented here: its exact asynchronous
+response status/body contract still needs confirmation.
+
+Set `ROUTE4ME_API_KEY` and supply an object file, for example
+`{"filters":{"search_query":""},"page":1,"per_page":10}`:
+
+```text
+LocationReads combined REQUEST.json
+LocationReads clusters REQUEST.json
+LocationReads heatmap REQUEST.json
+LocationReads territories REQUEST.json
+LocationReads export-columns REQUEST.json
+```
+
+No arguments prints usage only. Hosted CI builds the example and runs synthetic,
+offline request/response tests, including failure recovery and reuse with legacy
+and asynchronous methods. Existing location-list and facility methods retain
+their behavior.
+
 ## Order custom field definitions (v4)
 
 `get_order_custom_user_fields()`, `create_order_custom_user_field(data)`,

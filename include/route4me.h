@@ -627,6 +627,22 @@ public:
     * address-book/locations/list endpoint; no defaults or extra pages are added.
     */
     int get_locations_list_v5(const Json::Value& options);
+    /** Read combined location data and display configuration using POST.
+    * All location read methods below send one unchanged JSON object, use the
+    * constructor API key and retain the complete JSON/raw response. They add
+    * no defaults, pagination requests or geographic transformations.
+    */
+    int get_locations_combined_v5(const Json::Value& options);
+    /** Read location clusters and individual locations using POST. */
+    int get_locations_clustering_v5(const Json::Value& options);
+    /** Read location heatmap data and its field names using POST. */
+    int get_locations_heatmap_v5(const Json::Value& options);
+    /** Read territories with location counts using POST. */
+    int get_locations_territories_v5(const Json::Value& options);
+    /** Read the array of available export-column metadata using POST.
+    * This reads metadata only; it does not start or download an export.
+    */
+    int get_locations_export_columns_v5(const Json::Value& options);
     /** Read one v5 customers list using an unchanged JSON object. Uses the
     * separate customers/list resource; retains server items and metadata.
     * Both list methods use the constructor key and strict JSON error handling.
@@ -1721,6 +1737,8 @@ private:
     int request_telematics_info(VehicleInfoRead operation, const char* api_token, const char* vehicle_id);
     int request_telematics_gateway_vehicles(const char* api_token, const char* connection_token,
                                             const char* suffix);
+    int request_location_read_v5(const char* suffix, const Json::Value& options,
+                                 bool array_response = false);
     int request_location_type_v5(ReqType method, const char* location_type_id,
                                  const Json::Value& data, bool collection = false);
     int request_facility_v5(ReqType method, const char* facility_id,
