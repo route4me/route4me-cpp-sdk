@@ -1369,6 +1369,11 @@ public:
     */
     int get_telematics_gateway_connections(const char* api_token);
 
+    /** Read one page of production gateway errors with the telematics token.
+     * Page numbering starts at one. get_json_resp() includes data and pagination fields.
+     */
+    int get_telematics_errors(const char* api_token, int page, int limit);
+
     /** \brief Get a v4 connection using nonempty gateway API and connection tokens. */
     int get_telematics_connection(const char* api_token, const char* connection_token);
 

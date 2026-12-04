@@ -805,6 +805,12 @@ production gateway, `https://production-api-telematics.route4me.com/api/connecti
 using the same token query authentication. Choose `gateway-list` in the example
 to call this endpoint instead of the v4 connection list.
 
+`get_telematics_errors(api_token, page, limit)` retrieves one page of connection
+errors from `GET /api/errors` on the production telematics gateway. Supply a
+one-based page and a positive limit. The response includes the `data` array
+and the server's pagination fields. `Telematics errors 1 25` prints the
+number of records on the requested page.
+
 `get_telematics_vendors_info(api_token)` calls the token-authenticated
 `/api.v4/telematics/vendors.php` endpoint for gateway vendor connection information.
 This differs from the public vendor catalog at `telematics.route4me.com`.
