@@ -2125,6 +2125,54 @@ The example prints only request outcomes and returned-order counts, and makes
 no follow-up requests. Hosted CI builds it and runs no-argument usage plus
 deterministic simulated-transport regressions without provider calls.
 
+### Creating recurring routes and checking copies
+
+`create_master_route(data)` sends a JSON object to
+`POST https://wh.route4me.com/modules/api/v5.0/recurring-routes/master-routes`.
+Fields can include `route_id`, `route_name`, `member_id`, `vehicle_id`,
+`schedule_uid`, `name`, `schedule_blacklist`, `advance_interval`,
+`advance_schedule_interval_days`, `schedule`, `timezone` and `sync`.
+The object is sent unchanged, including the PHP/cURL JSON-string or .NET array
+representation of `schedule`. No schedule defaults or synchronization choice
+are supplied. The service validates these fields.
+
+`create_route_schedule(data)` sends an unchanged object to POST
+`/modules/api/v5.0/recurring-routes/route-schedules`, normally containing
+`route_id`, `schedule_uid` and optional `member_id`/`vehicle_id`.
+Both writes use the constructor API-key query. Master creation requires boolean
+`status:true`; false returns `ERR_API`. Route-schedule creation requires its
+`data` array envelope. Additional response fields are retained through
+`get_json_resp()` and `get_raw_resp()`.
+
+`check_scheduled_route_copy(route_id)` reads
+`GET /modules/api/v5.0/recurring-routes/scheduled-routes/is-copy/{route_id}`
+on the same host. The nonempty identifier is encoded as one path component.
+The SDK returns zero for either boolean answer: read `get_json_resp()["status"]`
+to distinguish a copied route from a route that is not a copy. Missing or
+incorrectly typed status is `ERR_JSON`; false is not a request failure.
+
+These contracts follow the [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs#L302),
+[PHP operations](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/RecurringRoutes/Schedules.php#L428)
+and [cURL requests](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RecurringRoutes/create_master_route.sh).
+The shortened `schedules/is-copied` catalog label refers to the same
+`scheduled-routes/is-copy/{route_id}` read, not an additional endpoint.
+All three methods reject HTTP errors, empty replies and malformed/ambiguous
+JSON. They do not add retries or polling. Existing schedule methods retain
+their behavior.
+
+Set `ROUTE4ME_API_KEY` and select one explicit operation:
+
+```text
+./build/test/MasterRouteSchedules master MASTER_ROUTE.json
+./build/test/MasterRouteSchedules schedule ROUTE_SCHEDULE.json
+./build/test/MasterRouteSchedules is-copy ROUTE_ID
+```
+
+A route-schedule file can contain `{"route_id":"ROUTE_ID","schedule_uid":"SCHEDULE_UID"}`.
+The example prints the request outcome or boolean copy answer. Hosted CI builds
+it and runs no-argument usage plus deterministic simulated-transport checks
+without creating routes at the provider.
+
 ### More examples
 
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run
