@@ -1203,6 +1203,21 @@ public:
     /** Mark or clear a member's departure from a route address. */
     int mark_address_departed(const char* route_id, const char* address_id, bool departed, int member_id);
 
+    /** PUT /actions/address/update_address_visited.php with a member ID.
+     * Success requires a JSON object with boolean status=true. A false status
+     * returns ERR_API; missing or invalid status returns ERR_JSON. The server
+     * response remains available. Existing destination status methods are unchanged.
+     */
+    int mark_address_visited_action(const char* route_id, const char* address_id, bool visited,
+                                    Json::Int64 member_id);
+    /** GET /api/route/mark_address_departed.php. The three-argument overload
+     * omits member_id; the other sends the explicit full-width member ID.
+     * Uses the same response rules as mark_address_visited_action.
+     */
+    int mark_address_departed_get(const char* route_id, const char* address_id, bool departed);
+    int mark_address_departed_get(const char* route_id, const char* address_id, bool departed,
+                                  Json::Int64 member_id);
+
     /** Update the detected visit flag on a v4 route destination. */
     int mark_address_detected_visited(const char* route_id, const char* destination_id, bool visited);
     /** Update the detected departure flag on a v4 route destination. */
@@ -1236,6 +1251,9 @@ private:
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     enum class JsonResponseMode { normal, strict, job, raw, job_status };
+    int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
+                               const char* address_id, const char* field, bool value,
+                               const Json::Value& member_id);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
                   JsonResponseMode mode);

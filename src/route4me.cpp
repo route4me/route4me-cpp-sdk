@@ -538,6 +538,57 @@ int CRoute4Me::set_detected_destination_flag(const char* route_id, const char* d
     return m_err_code;
 }
 
+int CRoute4Me::set_destination_status(ReqType method, const char* endpoint, const char* route_id,
+                                      const char* address_id, const char* field, bool value,
+                                      const Json::Value& member_id)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!route_id || !*route_id || !address_id || !*address_id) {
+        m_err_msg = "route_id and address_id must be nonempty";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    query["route_id"] = route_id;
+    query["address_id"] = address_id;
+    query[field] = value ? 1 : 0;
+    if (!member_id.isNull())
+        query["member_id"] = member_id.asString();
+    Json::Value body;
+    if (!request_json(method, endpoint, query, body, JsonResponseMode::strict))
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
+        m_err_msg = "expect boolean status in destination response";
+        return m_err_code = ERR_JSON;
+    }
+    if (!m_json_resp["status"].asBool()) {
+        m_err_msg = "destination status update failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::mark_address_visited_action(const char* route_id, const char* address_id, bool visited,
+                                          Json::Int64 member_id)
+{
+    return set_destination_status(REQ_PUT, "https://api.route4me.com/actions/address/update_address_visited.php",
+                                  route_id, address_id, "is_visited", visited, Json::Value(member_id));
+}
+
+int CRoute4Me::mark_address_departed_get(const char* route_id, const char* address_id, bool departed)
+{
+    return set_destination_status(REQ_GET, "https://api.route4me.com/api/route/mark_address_departed.php",
+                                  route_id, address_id, "is_departed", departed, Json::Value());
+}
+
+int CRoute4Me::mark_address_departed_get(const char* route_id, const char* address_id, bool departed,
+                                        Json::Int64 member_id)
+{
+    return set_destination_status(REQ_GET, "https://api.route4me.com/api/route/mark_address_departed.php",
+                                  route_id, address_id, "is_departed", departed, Json::Value(member_id));
+}
+
 int CRoute4Me::mark_address_detected_visited(const char* route_id, const char* destination_id, bool visited)
 {
     return set_detected_destination_flag(route_id, destination_id, "is_visited", visited);

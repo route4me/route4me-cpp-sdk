@@ -514,6 +514,42 @@ a route destination ID. Pass `true` to set a flag or `false` to clear it.
 ./build/test/DestinationStatus detected-departed ROUTE_ID DESTINATION_ID false
 ```
 
+Two additive methods expose the separately documented request variants:
+
+| Method | Request |
+| --- | --- |
+| `mark_address_visited_action(route_id, address_id, visited, member_id)` | PUT `https://api.route4me.com/actions/address/update_address_visited.php` |
+| `mark_address_departed_get(route_id, address_id, departed[, member_id])` | GET `https://api.route4me.com/api/route/mark_address_departed.php` |
+
+Both send the constructor API key, route ID, address ID and a `1`/`0` flag in
+the query, with no request body. Member IDs retain their signed 64-bit width;
+the three-argument departed overload omits `member_id`. Route and address IDs
+must be nonempty and are URL encoded. Each method makes one request without
+following redirects or retrying.
+
+The [Node visited request and response validator](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/addresses.js#L5)
+and [.NET departed request](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L3371)
+use an object with boolean `status`. A zero SDK return code requires
+`status:true`; `status:false` returns `ERR_API`, and a missing or non-boolean
+status returns `ERR_JSON`. Parsed error details and the raw response remain
+available. HTTP errors, empty replies and malformed or ambiguous JSON are
+rejected. The existing member and detected status methods keep their original
+request paths and response behavior.
+
+The `DestinationStatusVariants` example requires an explicit operation and
+changes the destination once. Without arguments it only prints usage:
+
+```text
+DestinationStatusVariants visited-action ROUTE_ID ADDRESS_ID true MEMBER_ID
+DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID false
+DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID true MEMBER_ID
+```
+
+The GET visited variant is not exposed here. Its cited .NET method deserializes
+a scalar string and then parses a count, unlike the confirmed object response
+above; its wire response still needs confirmation. The v5 route-status and
+route-stop-status APIs are also separate operations.
+
 ## Route schedules
 
 `get_schedule_calendar()` reads the schedule calendar. The filtered overload
