@@ -19,6 +19,7 @@
 #include "../include/route4me.h"
 
 namespace {
+const char* vehicles_v5 = "https://wh.route4me.com/modules/api/v5.0/vehicles";
 const char* address_barcodes_host = "https://wh.route4me.com/modules/api/v5.0/address-barcodes";
 const char* address_book_v5 = "https://wh.route4me.com/modules/api/v5.0/address-book/addresses";
 
@@ -2513,6 +2514,139 @@ int CRoute4Me::modify_config(Json::Value &value, ReqType method)
 
     request(method, CRoute4Me::CONFIG_SERVICE, props, value);
     return m_err_code;
+}
+
+int CRoute4Me::get_vehicles_by_state(const char* state, const char* search_query)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!state || (std::string_view(state) != "active" && std::string_view(state) != "all" &&
+                   std::string_view(state) != "pending" && std::string_view(state) != "deleted")) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect vehicle state active, all, pending or deleted";
+        return m_err_code;
+    }
+    query["api_key"] = m_key;
+    query["show"] = state;
+    if (search_query && *search_query)
+        query["search_query"] = search_query;
+    Json::Value body;
+    request_json(REQ_GET, vehicles_v5, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::request_vehicle_lifecycle(const char* action, const Json::Value& vehicle_ids)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!vehicle_ids.isArray()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect vehicle IDs as a JSON array";
+        return m_err_code;
+    }
+    if (vehicle_ids.empty()) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect at least one vehicle ID";
+        return m_err_code;
+    }
+    for (Json::ArrayIndex i = 0; i < vehicle_ids.size(); ++i) {
+        if (!vehicle_ids[i].isString() || vehicle_ids[i].asString().empty()) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect nonempty string vehicle IDs";
+            return m_err_code;
+        }
+        query["vehicle_ids[" + std::to_string(i) + "]"] = vehicle_ids[i];
+    }
+    query["api_key"] = m_key;
+    const std::string url = std::string(vehicles_v5) + "/bulk/" + action;
+    Json::Value body;
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::job);
+    return m_err_code;
+}
+
+int CRoute4Me::bulk_activate_vehicles(const Json::Value& vehicle_ids)
+{
+    return request_vehicle_lifecycle("activate", vehicle_ids);
+}
+
+int CRoute4Me::bulk_deactivate_vehicles(const Json::Value& vehicle_ids)
+{
+    return request_vehicle_lifecycle("deactivate", vehicle_ids);
+}
+
+int CRoute4Me::bulk_restore_vehicles(const Json::Value& vehicle_ids)
+{
+    return request_vehicle_lifecycle("restore", vehicle_ids);
+}
+
+int CRoute4Me::bulk_delete_vehicles(const Json::Value& vehicle_ids)
+{
+    return request_vehicle_lifecycle("delete", vehicle_ids);
+}
+
+int CRoute4Me::bulk_update_vehicles(const Json::Value& vehicles)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!vehicles.isArray()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect vehicles as a JSON array";
+        return m_err_code;
+    }
+    if (vehicles.empty()) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect at least one vehicle";
+        return m_err_code;
+    }
+    for (const auto& vehicle : vehicles) {
+        if (!vehicle.isObject() || !vehicle["vehicle_id"].isString() || vehicle["vehicle_id"].asString().empty()) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect vehicle objects with nonempty string vehicle_id";
+            return m_err_code;
+        }
+    }
+    query["api_key"] = m_key;
+    Json::Value body(Json::objectValue);
+    body["vehicles"] = vehicles;
+    const std::string url = std::string(vehicles_v5) + "/bulk/update";
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::job);
+    return m_err_code;
+}
+
+int CRoute4Me::request_vehicle_job(const char* kind, const char* job_id)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!job_id || !*job_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty vehicle job ID";
+        return m_err_code;
+    }
+    std::string encoded;
+    if (!encode_path_segment(m_curl, job_id, encoded)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode vehicle job ID";
+        return m_err_code;
+    }
+    query["api_key"] = m_key;
+    const std::string url = std::string(vehicles_v5) + "/job-tracker/" + kind + "/" + encoded;
+    Json::Value body;
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::job);
+    return m_err_code;
+}
+
+int CRoute4Me::get_vehicle_job_status(const char* job_id)
+{
+    return request_vehicle_job("status", job_id);
+}
+
+int CRoute4Me::get_vehicle_job_result(const char* job_id)
+{
+    return request_vehicle_job("result", job_id);
 }
 
 int CRoute4Me::get_vehicles(int offset, int limit)
