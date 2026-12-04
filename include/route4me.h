@@ -1532,6 +1532,13 @@ public:
     */
     int get_telematics_gateway_connections(const char* api_token);
 
+    /** Read vehicle information with the telematics API token. Lists and tracks
+     * return arrays, and the individual vehicle read returns an object.
+     */
+    int get_telematics_info_vehicles(const char* api_token);
+    int get_telematics_info_vehicle(const char* api_token, const char* vehicle_id);
+    int get_telematics_info_vehicle_track(const char* api_token, const char* vehicle_id);
+
     /** Read a connection's vehicles or locations from the production gateway.
      * Both arguments must be nonempty; the connection token is encoded as one
      * path segment. Only api_token is sent in the query, without a constructor
@@ -1641,6 +1648,8 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    enum class VehicleInfoRead { list, vehicle, track };
+    int request_telematics_info(VehicleInfoRead operation, const char* api_token, const char* vehicle_id);
     int request_telematics_gateway_vehicles(const char* api_token, const char* connection_token,
                                             const char* suffix);
     int request_location_type_v5(ReqType method, const char* location_type_id,

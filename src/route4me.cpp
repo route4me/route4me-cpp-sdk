@@ -5502,6 +5502,55 @@ int CRoute4Me::get_telematics_errors(const char* api_token, int page, int limit)
     return m_err_code;
 }
 
+int CRoute4Me::request_telematics_info(VehicleInfoRead operation, const char* api_token, const char* vehicle_id)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (!api_token || !*api_token || (operation != VehicleInfoRead::list && (!vehicle_id || !*vehicle_id))) {
+        m_err_msg = "expect a telematics token and a vehicle ID for item reads";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_token"] = api_token;
+    std::string url = "https://production-api-telematics.route4me.com/api/info/";
+    if (operation == VehicleInfoRead::list) {
+        url += "vehicles";
+    } else {
+        std::string id;
+        if (!encode_path_segment(m_curl, vehicle_id, id)) {
+            m_err_msg = "cannot encode telematics vehicle ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "vehicle/" + id;
+        if (operation == VehicleInfoRead::track)
+            url += "/track";
+    }
+    Json::Value body;
+    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict))
+        return m_err_code;
+    if (operation == VehicleInfoRead::vehicle ? !m_json_resp.isObject() : !m_json_resp.isArray()) {
+        m_err_msg = "unexpected telematics vehicle information response shape";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_telematics_info_vehicles(const char* api_token)
+{
+    return request_telematics_info(VehicleInfoRead::list, api_token, nullptr);
+}
+
+int CRoute4Me::get_telematics_info_vehicle(const char* api_token, const char* vehicle_id)
+{
+    return request_telematics_info(VehicleInfoRead::vehicle, api_token, vehicle_id);
+}
+
+int CRoute4Me::get_telematics_info_vehicle_track(const char* api_token, const char* vehicle_id)
+{
+    return request_telematics_info(VehicleInfoRead::track, api_token, vehicle_id);
+}
+
 int CRoute4Me::get_telematics_gateway_connections(const char* api_token)
 {
     Json::Value props(Json::objectValue);

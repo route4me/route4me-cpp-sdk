@@ -913,10 +913,16 @@ set `ROUTE4ME_API_KEY` for `register` or `sync`, or
 `delete`, `gateway-vehicles`, `gateway-locations` and `gateway-resync` modes also
 require `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`.
 
+The three `info-` commands use the telematics API token alone. The vehicle list
+and track return arrays. The single-vehicle read returns an object.
+
 ```text
 Telematics register MEMBER_ID
 Telematics list
 Telematics gateway-list
+Telematics info-vehicles
+Telematics info-vehicle VEHICLE_ID
+Telematics info-track VEHICLE_ID
 Telematics gateway-vehicles
 Telematics gateway-locations
 Telematics gateway-resync
