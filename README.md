@@ -1310,6 +1310,48 @@ Create, update and delete modify records. Running the example without arguments
 only prints usage. Hosted CI builds it and runs offline request/response tests
 without provider calls.
 
+## Vehicle tracking and location search
+
+`get_vehicle_track_v5(vehicle_id)` reads
+`https://wh.route4me.com/modules/api/v5.0/vehicles/{id}/track` with GET. The
+overload accepting a JSON options object forwards optional string `start` and
+`end` dates. The nonempty vehicle ID is encoded as one path component, including
+slashes and dot segments. Other non-null scalar query extensions are accepted;
+arrays and objects are rejected. Empty strings are omitted and booleans use 1/0.
+The caller's options remain unchanged.
+
+`search_vehicles_v5(data)` sends an unchanged JSON object to
+`https://wh.route4me.com/modules/api/v5.0/vehicles/search` with POST. The documented
+body contains `vehicle_ids` (an array of strings), `lat` and `lng`. Field
+validation belongs to the service. Both methods use JSON headers and the
+constructor's API key in the query.
+
+Read the original JSON through `get_json_resp()` or `get_raw_resp()`. Tracks
+retain the `{ "data": [...] }` response and search retains its vehicle array,
+including empty results. HTTP failures, empty responses, malformed or ambiguous
+JSON and API `errors` return SDK errors. Neither method polls jobs or follows
+response locations. Existing vehicle methods keep their behavior.
+
+Set `ROUTE4ME_API_KEY` and select an action:
+
+```text
+VehicleTracking track VEHICLE_ID [OPTIONS.json]
+VehicleTracking search DATA.json
+```
+
+An options file can contain `{"start":"2026-01-01","end":"2026-01-02"}`.
+A search body can contain
+`{"vehicle_ids":["VEHICLE_ID"],"lat":40.777213,"lng":-73.9669}`.
+Running without arguments only prints usage. Hosted offline tests capture the
+requests and supply synthetic responses without contacting a provider.
+
+These contracts follow the [official vehicle OpenAPI](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/vehicles.json),
+[Node track and search methods](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/vehicles-v5.js),
+and production cURL [track](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/get_vehicle_track.sh)
+and [search](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/search_vehicles.sh)
+examples. No facility-array query encoding is inferred from the .NET model;
+that optional variant lacks a working serialization contract in the cited source.
+
 ## Temporary vehicle assignment and execution
 
 `assign_vehicle_v5(data)` sends POST to

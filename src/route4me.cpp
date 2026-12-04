@@ -3299,6 +3299,56 @@ int CRoute4Me::get_vehicle_profile_by_license_plate(const char* license_plate)
     return m_err_code;
 }
 
+int CRoute4Me::get_vehicle_track_v5(const char* vehicle_id)
+{
+    return get_vehicle_track_v5(vehicle_id, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_vehicle_track_v5(const char* vehicle_id, const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    if (!vehicle_id || !*vehicle_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty vehicle ID";
+        return m_err_code;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject() ||
+            ((it.name() == "start" || it.name() == "end") && !it->isString())) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect string track dates and non-null scalar query options";
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    std::string encoded;
+    if (!encode_path_segment(m_curl, vehicle_id, encoded)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode vehicle ID";
+        return m_err_code;
+    }
+    const std::string url = std::string(vehicles_v5) + "/" + encoded + "/track";
+    Json::Value body;
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::search_vehicles_v5(const Json::Value& data)
+{
+    if (!validate(data))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    const std::string url = std::string(vehicles_v5) + "/search";
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::assign_vehicle_v5(const Json::Value& data)
 {
     if (!validate(data))

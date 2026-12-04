@@ -149,6 +149,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehicleAssignmentRequestTest COMMAND VehicleAssignmentRequestTest)
 
+            add_executable(VehicleTrackingRequestTest VehicleTrackingRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(VehicleTrackingRequestTest PRIVATE route4me)
+            target_link_options(VehicleTrackingRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME VehicleTrackingRequestTest COMMAND VehicleTrackingRequestTest)
+
             add_executable(RouteOperationsRequestTest RouteOperationsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteOperationsRequestTest PRIVATE route4me)
             target_link_options(RouteOperationsRequestTest PRIVATE "${curl_wrap_flags}"
@@ -490,6 +496,13 @@ TARGET_LINK_LIBRARIES(GetConfig route4me)
 
 ADD_EXECUTABLE(GetVehicles GetVehicles.cpp)
 TARGET_LINK_LIBRARIES(GetVehicles route4me)
+
+add_executable(VehicleTracking VehicleTracking.cpp)
+target_link_libraries(VehicleTracking PRIVATE route4me)
+if (BUILD_TESTING)
+    add_test(NAME VehicleTrackingUsage COMMAND VehicleTracking)
+    set_tests_properties(VehicleTrackingUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: VehicleTracking ")
+endif()
 
 add_executable(VehicleAssignment VehicleAssignment.cpp)
 target_link_libraries(VehicleAssignment PRIVATE route4me)
