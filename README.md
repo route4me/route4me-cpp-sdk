@@ -147,6 +147,58 @@ Route4Me API C++ client comprises 2 core files:
 
 and additional source files test/*.cpp containing exhaustive samples for each section of Route4Me API:
 
+## Route and destination operations
+
+`update_address(route_id, destination_id, body)` sends an unchanged JSON object
+to `PUT /api.v4/address.php`, with the route ID, destination ID and constructor
+API key in the query. It supports ordinary address fields and the .NET request
+shape `{"custom_fields":{"Customer":"Example"}}`. No field names or nested
+values are rewritten or inferred from the response schema.
+
+`update_route(route_id, body, options)` adds scalar query options to the existing
+route update operation. For example, an empty body with
+`{"reoptimize":true,"remaining":true}` requests reoptimization of remaining
+stops. The explicit route ID and constructor key override corresponding options.
+Null, array and object query values are rejected; numeric values retain their
+full width. Caller objects, array order and duplicate entries remain unchanged.
+The existing two-argument and destination-specific overloads retain their
+interfaces and behavior.
+
+Manual resequencing uses the same route update operation with an `addresses`
+array containing `route_destination_id` and `sequence_no`, for example:
+`{"addresses":[{"route_destination_id":123,"sequence_no":2},{"route_destination_id":456,"sequence_no":1}]}`.
+The Node optimization body `{"disable_optimization":"0","optimize":"Time"}`
+also uses that existing PUT operation.
+
+`resequence_route(route_id, optimize, disable_optimization)` calls
+`GET https://api.route4me.com/api.v3/route/reoptimize_2.php`. It sends the
+optimization criterion unchanged and the disable flag as `0` or `1`; the
+default flag is false. This operation changes the route despite using GET.
+These new interfaces reject HTTP errors, empty responses, invalid or ambiguous
+JSON, and API `errors` responses. Server JSON remains available unchanged;
+inspect operation-specific result fields such as `status` when present.
+
+The existing methods also support route tracking history (`get_route` with
+`device_tracking_history=1`), one route destination (`get_address`), the first
+page of routes (`get_multiple_routes`, limit 10 and offset 0), and deletion of
+one or more comma-separated route IDs (`delete_route`).
+
+Set `ROUTE4ME_API_KEY` and select one action:
+
+```text
+RouteOperations tracking ROUTE_ID
+RouteOperations list
+RouteOperations get-address ROUTE_ID DESTINATION_ID
+RouteOperations delete-routes ROUTE_ID_1,ROUTE_ID_2
+RouteOperations update ROUTE_ID BODY.json [QUERY.json]
+RouteOperations update-address ROUTE_ID DESTINATION_ID BODY.json
+RouteOperations resequence ROUTE_ID Time [0|1]
+```
+
+Update, resequence and delete actions change account data. Without arguments,
+the example only prints usage. Hosted tests use simulated transport and dummy
+credentials to verify the new operations and existing request behavior.
+
 ## Optimization operations
 
 The existing `get_optimization(id)`, `get_optimizations(states, limit, offset)`,
@@ -636,6 +688,9 @@ constructor API key in the query string:
 | `get_address_book_contact_v5(id)` | GET `/show?address_id=...` |
 | `search_address_book_contacts_v5(filters)` | GET `/index/all` with explicit `offset` and `limit` |
 | `get_address_book_contacts_by_ids_v5(ids)` | POST `/show` with `{"address_ids":[...]}` |
+| `create_address_book_contacts_v5(contacts)` | POST `/batch-create` with `{"data":[...]}` |
+| `update_address_book_contacts_by_ids_v5(ids, changes)` | PUT `/batch-update` with `address_ids` alongside the fields to update |
+| `update_address_book_contacts_by_areas_v5(filter, changes)` | PUT `/update-by-areas` with `{"filter":{...},"data":{...}}` |
 | `get_address_book_depots_v5()` | GET `/depots` |
 | `get_address_book_job_status_v5(id)` | GET `/job-tracker/status/{id}` |
 | `get_address_book_job_result_v5(id)` | GET `/job-tracker/result/{id}` |
@@ -656,11 +711,16 @@ and returns the server JSON without a job
 envelope. The area filter can contain `query`, `bounding_box` and `selected_areas`;
 it is sent as supplied without filling in defaults or removing fields.
 
-The two v5 deletion methods and both job reads expose a job response in `get_json_resp()`:
+Batch creation takes a nonempty array of contact objects. For updates by ID,
+the first argument supplies the IDs even if the changes object also contains
+`address_ids`. Both calls return the server JSON, including its `results`
+array. An update by areas requires a nonempty filter object.
+
+The area update, the two v5 deletion methods and both job reads expose a job response in `get_json_resp()`:
 `{"status":202,"jobId":"...","location":"...","data":null}`. `status` is
 the HTTP status; `jobId` and `location` come from `X-Job-Id` and `Location`
 headers (empty strings if absent). `data` contains the server JSON, or null
-for an empty HTTP 202 response. A 202 response to a deletion means the job was
+for an empty HTTP 202 response. A 202 response to a submission means the job was
 accepted. Pass the job ID to the status or result method to read the next state.
 Each call makes one GET request and encodes the ID as a single path segment.
 
@@ -682,13 +742,18 @@ AddressBookV5 job-status JOB_ID
 AddressBookV5 job-result JOB_ID
 AddressBookV5 get-many IDS_JSON_FILE
 AddressBookV5 update CONTACT_ID CONTACT_JSON_FILE
+AddressBookV5 create-many CONTACTS_JSON_FILE
+AddressBookV5 update-many IDS_JSON_FILE CHANGES_JSON_FILE
+AddressBookV5 update-areas FILTER_JSON_FILE CHANGES_JSON_FILE
 AddressBookV5 delete-many IDS_JSON_FILE
 AddressBookV5 delete-areas FILTER_JSON_FILE
 AddressBookV5 search FILTERS_JSON_FILE
 AddressBookV5 delete-searched FILTERS_JSON_FILE
 ```
 
-An ID file contains an array such as `[12345,67890]`; an update file can contain
+A contact file for batch creation contains an array such as
+`[{"address_1":"10 Main St","lat":38.024654,"lng":-77.338814}]`.
+An ID file can contain `[12345,67890]` and a changes file can contain
 `{"address_alias":"Receiving desk"}`. An area filter file can contain:
 
 ```json
