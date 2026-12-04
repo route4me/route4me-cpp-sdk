@@ -614,7 +614,9 @@ object such as the following:
 ```
 
 The method submits one POST to `/address-book/groups/filter/all` and returns
-the server JSON, including the list of matching addresses.
+the server JSON, including the list of matching addresses. To select routed
+or unrouted addresses, pass `routed` or `unrouted` as the second SDK argument
+or after the file name on the command line.
 
 ### V4 address book groups
 
@@ -660,7 +662,8 @@ and value to match.
 
 Pass that object to `create_address_book_group_v4`. After success, use the
 returned `group_id` with `get_address_book_group_contacts_v4` and the fields
-`["address_id"]`. If the group was created solely for this lookup, delete it
+`["address_id"]`. Save the lookup result or error before the next SDK call
+replaces it. If the group was created solely for this lookup, delete it
 with `delete_address_book_group_v4` after consuming the results, including
 when the lookup fails. Keep the ID if deletion fails so the caller can retry.
 

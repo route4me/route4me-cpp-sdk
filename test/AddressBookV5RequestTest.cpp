@@ -403,11 +403,16 @@ bool checkGroupFilter(CRoute4Me& sdk)
     selection["order_by"][0].append("desc");
     selection["bounding_box"] = Json::Value();
     const auto original = selection;
-    respond({{R"({"results":[{"address_id":12}]})"}});
-    if (sdk.filter_address_book_groups_v5(selection) != 0 || selection != original ||
-        !matches("POST", "/filter/all", original, "api_key=key%26value",
+    respond({{R"({"results":[{"address_id":12}],"total":1,"fields":["address_id"]})"}});
+    if (sdk.filter_address_book_groups_v5(selection, "unrouted") != 0 || selection != original ||
+        !matches("POST", "/filter/all", original, "api_key=key%26value&display=unrouted",
                  "https://wh.route4me.com/modules/api/v5.0/address-book/groups") ||
         sdk.get_json_resp()["results"][0]["address_id"] != 12 || requests.size() != 1)
+        return false;
+    respond({{R"({"results":[],"total":0,"fields":["address_id"]})"}});
+    if (sdk.filter_address_book_groups_v5(selection) != 0 ||
+        !matches("POST", "/filter/all", original, "api_key=key%26value",
+                 "https://wh.route4me.com/modules/api/v5.0/address-book/groups"))
         return false;
     respond({});
     if (sdk.filter_address_book_groups_v5(Json::Value(Json::arrayValue)) != CRoute4Me::ERR_SYNTAX ||

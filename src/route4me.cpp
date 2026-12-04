@@ -735,7 +735,7 @@ int CRoute4Me::get_address_book_groups()
     return m_err_code;
 }
 
-int CRoute4Me::filter_address_book_groups_v5(const Json::Value& selection)
+int CRoute4Me::filter_address_book_groups_v5(const Json::Value& selection, const char* display)
 {
     if (!validate(selection))
         return m_err_code;
@@ -745,6 +745,8 @@ int CRoute4Me::filter_address_book_groups_v5(const Json::Value& selection)
     }
     Json::Value query(Json::objectValue);
     query["api_key"] = m_key;
+    if (display)
+        query["display"] = display;
     Json::Value body(selection);
     const std::string url = std::string(R5_ADDRESS_BOOK_GROUPS) + "/filter/all";
     request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::strict);
