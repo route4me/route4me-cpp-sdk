@@ -10,7 +10,7 @@ using namespace simulated_curl;
 bool check(CRoute4Me& sdk)
 {
     Json::Value purchase(Json::objectValue);
-    purchase["member_id"] = Json::UInt64(5000000000ULL);
+    purchase["member_id"] = Json::Int64(5000000000LL);
     purchase["session_guid"] = "fixture-session";
     purchase["device_id"] = "fixture-device";
     purchase["device_type"] = "fixture-type";
@@ -42,7 +42,10 @@ bool check(CRoute4Me& sdk)
     Json::Value sent;
     Json::CharReaderBuilder reader;
     std::string errors;
-    if (!Json::parseFromStream(reader, stream, &sent, &errors) || sent != original) return false;
+    if (!Json::parseFromStream(reader, stream, &sent, &errors) || sent != original) {
+        std::cerr << "Purchase JSON fields changed on the wire\n";
+        return false;
+    }
 
     status = 403;
     response = "fixture denial";
