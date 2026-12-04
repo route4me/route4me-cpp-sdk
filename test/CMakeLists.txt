@@ -185,6 +185,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME CustomNoteTypesRequestTest COMMAND CustomNoteTypesRequestTest)
 
+            add_executable(NotesV5RequestTest NotesV5RequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(NotesV5RequestTest PRIVATE route4me)
+            target_link_options(NotesV5RequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME NotesV5RequestTest COMMAND NotesV5RequestTest)
+
             add_executable(DriverSkillsRequestTest DriverSkillsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(DriverSkillsRequestTest PRIVATE route4me)
             target_link_options(DriverSkillsRequestTest PRIVATE "${curl_wrap_flags}"
@@ -831,6 +837,13 @@ target_link_libraries(CustomNoteTypes PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME CustomNoteTypesUsage COMMAND CustomNoteTypes)
     set_tests_properties(CustomNoteTypesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: CustomNoteTypes")
+endif()
+
+add_executable(NotesV5 NotesV5.cpp)
+target_link_libraries(NotesV5 PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME NotesV5Usage COMMAND NotesV5)
+    set_tests_properties(NotesV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: NotesV5 ")
 endif()
 
 add_executable(DriverSkills DriverSkills.cpp)

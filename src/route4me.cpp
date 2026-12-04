@@ -1754,6 +1754,150 @@ int CRoute4Me::create_custom_note_type_v5(const Json::Value& definition)
     return request_custom_note_types_v5(REQ_POST, definition);
 }
 
+int CRoute4Me::request_note_v5(NoteOperation operation, const char* id, const Json::Value& data,
+                              const Json::Value& options)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    const bool bulk = operation == NoteOperation::bulk_create;
+    const bool custom = operation == NoteOperation::types || operation == NoteOperation::create_type;
+    const bool collection = operation == NoteOperation::by_route || operation == NoteOperation::by_destination;
+    const bool item = operation == NoteOperation::get || operation == NoteOperation::update || operation == NoteOperation::erase;
+    const bool post = operation == NoteOperation::create || bulk || operation == NoteOperation::update || operation == NoteOperation::create_type;
+    if (m_key.empty() || ((item || collection) && (!id || !*id))) {
+        m_err_msg = "expect API key and nonempty note, route or destination identifier";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!options.isObject() || (post && !data.isObject())) {
+        m_err_msg = "expect note body and query objects";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    const auto note_fields = [](const Json::Value& value) {
+        return value.isObject() && value.isMember("route_id") && value["route_id"].isString() &&
+            !value["route_id"].asString().empty() && value.isMember("strNoteContents") &&
+            value["strNoteContents"].isString() && !value["strNoteContents"].asString().empty();
+    };
+    bool body_valid = true;
+    if (operation == NoteOperation::create) body_valid = note_fields(data);
+    if (bulk) {
+        body_valid = data.isMember("notes") && data["notes"].isArray() && !data["notes"].empty();
+        if (body_valid) for (const auto& note : data["notes"]) body_valid = body_valid && note_fields(note);
+    }
+    if (operation == NoteOperation::create_type) {
+        body_valid = data.isMember("note_custom_type") && data["note_custom_type"].isString() &&
+            !data["note_custom_type"].asString().empty() && data.isMember("note_custom_type_values") &&
+            data["note_custom_type_values"].isArray() && !data["note_custom_type_values"].empty();
+        if (body_valid) for (const auto& value : data["note_custom_type_values"]) body_valid = body_valid && value.isString();
+    }
+    if (!body_valid) {
+        m_err_msg = "expect required note fields or custom type name and values";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isObject() || it->isArray()) {
+            m_err_msg = "expect scalar note query param: " + it.name();
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (it.name() == "page" || it.name() == "per_page") {
+            if ((it->type() != Json::intValue && it->type() != Json::uintValue) ||
+                    (it->type() == Json::intValue && it->asInt64() <= 0) ||
+                    (it->type() == Json::uintValue && it->asUInt64() == 0)) {
+                m_err_msg = "expect positive integer note pagination";
+                return m_err_code = ERR_PARAM_TP;
+            }
+        }
+        if (it->isNumeric()) *it = it->asString();
+    }
+    if (!validate(query)) return m_err_code;
+    std::string url("https://wh.route4me.com/modules/api/v5.0/notes");
+    if (bulk) url += "/bulk-create";
+    else if (custom) url += "/custom-types";
+    else if (operation == NoteOperation::by_route) url += "/route";
+    else if (operation == NoteOperation::by_destination) url += "/destination";
+    if (item || collection) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, id, encoded)) {
+            m_err_msg = "cannot encode note request identifier";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    }
+    const auto method = post ? REQ_POST : operation == NoteOperation::erase ? REQ_DELETE : REQ_GET;
+    Json::Value body(data);
+    if (!request_json(method, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject()) {
+        m_err_msg = "expect a note response object";
+        return m_err_code = ERR_JSON;
+    }
+    if (custom || bulk || operation == NoteOperation::erase) {
+        if (!reply["status"].isBool()) {
+            m_err_msg = "expect a boolean note response status";
+            return m_err_code = ERR_JSON;
+        }
+        if (!reply["status"].asBool()) {
+            m_err_msg = "note operation failed";
+            return m_err_code = ERR_API;
+        }
+    }
+    if ((custom || collection) && !reply["data"].isArray()) {
+        m_err_msg = "expect a note response data array";
+        return m_err_code = ERR_JSON;
+    }
+    if (bulk && reply.isMember("async") && !reply["async"].isBool()) {
+        m_err_msg = "expect a boolean note async flag";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::create_note_v5(const Json::Value& data)
+{
+    return request_note_v5(NoteOperation::create, nullptr, data);
+}
+
+int CRoute4Me::bulk_create_notes_v5(const Json::Value& data)
+{
+    return request_note_v5(NoteOperation::bulk_create, nullptr, data);
+}
+
+int CRoute4Me::get_note_v5(const char* note_id)
+{
+    return request_note_v5(NoteOperation::get, note_id, Json::Value());
+}
+
+int CRoute4Me::update_note_v5(const char* note_id, const Json::Value& data)
+{
+    return request_note_v5(NoteOperation::update, note_id, data);
+}
+
+int CRoute4Me::delete_note_v5(const char* note_id)
+{
+    return request_note_v5(NoteOperation::erase, note_id, Json::Value());
+}
+
+int CRoute4Me::get_notes_by_route_v5(const char* route_id, const Json::Value& options)
+{
+    return request_note_v5(NoteOperation::by_route, route_id, Json::Value(), options);
+}
+
+int CRoute4Me::get_notes_by_destination_v5(const char* destination_id, const Json::Value& options)
+{
+    return request_note_v5(NoteOperation::by_destination, destination_id, Json::Value(), options);
+}
+
+int CRoute4Me::get_notes_custom_types_v5()
+{
+    return request_note_v5(NoteOperation::types, nullptr, Json::Value());
+}
+
+int CRoute4Me::create_notes_custom_type_v5(const Json::Value& definition)
+{
+    return request_note_v5(NoteOperation::create_type, nullptr, definition);
+}
+
 int CRoute4Me::get_route_notes(const char* route_id, const char* route_destination_id)
 {
     Json::Value props(Json::objectValue);
