@@ -113,6 +113,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OASystemAlgosRequestTest COMMAND OASystemAlgosRequestTest)
 
+            add_executable(OADepotRequestTest OADepotRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OADepotRequestTest PRIVATE route4me)
+            target_link_options(OADepotRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OADepotRequestTest COMMAND OADepotRequestTest)
+
             add_executable(LocationCustomerListRequestTest LocationCustomerListRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(LocationCustomerListRequestTest PRIVATE route4me)
             target_link_options(LocationCustomerListRequestTest PRIVATE "${curl_wrap_flags}"
@@ -663,6 +669,13 @@ target_link_libraries(OASystemAlgos PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OASystemAlgosUsage COMMAND OASystemAlgos)
     set_tests_properties(OASystemAlgosUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OASystemAlgos")
+endif()
+
+add_executable(OADepots OADepots.cpp)
+target_link_libraries(OADepots PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OADepotsUsage COMMAND OADepots)
+    set_tests_properties(OADepotsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OADepots")
 endif()
 
 ADD_EXECUTABLE(VerifyDeviceLicense VerifyDeviceLicense.cpp)

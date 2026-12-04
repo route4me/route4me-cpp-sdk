@@ -776,7 +776,34 @@ replaces it. If the group was created solely for this lookup, delete it
 with `delete_address_book_group_v4` after consuming the results, including
 when the lookup fails. Keep the ID if deletion fails so the caller can retry.
 
-## Operational Assessment algorithms and API keys
+## Operational Assessment reads and API keys
+
+`get_oa_depots(member_id, algo_id)` lists OA depots with a required nonempty
+string member ID and an optional string algorithm ID. Omitting `algo_id`, or
+passing an empty string, omits that filter. `get_oa_depot(depot_id)` reads one
+nonempty depot ID, encoded as one path component. The methods send GET to
+`https://oa.route4me.com/api/v1/depot/` and `/api/v1/depot/{depot_id}` respectively,
+with the nonempty constructor API key in the query. Identifiers remain strings,
+preserving leading zeros and avoiding numeric narrowing.
+
+The pinned [list](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Depots/Depots_get_list.sh)
+and [single-depot](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/Depots/Depots_get_depot.sh)
+examples establish these literal OA-host URLs and query authentication. The
+[list schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/Depots_get_list.json)
+requires `member_id` and makes `algo_id` optional. Schema descriptions name
+`api.route4me.com`; these wrappers follow the explicit OA examples without
+switching hosts or authentication forms.
+
+The list response retains its `data` array (including an empty list), while a
+single response retains its `data` object and separate `metadata`. Both preserve
+polygon/depot values, nested algorithm parameters, unknown fields and the raw
+body. They use strict HTTP/JSON/API errors and reject a response with the wrong
+data envelope. No links are followed or additional pages requested. These OA
+reads are distinct from `get_address_book_depots_v5()`.
+
+Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
+`OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
+offline request/error/reuse fixtures and the example's no-argument usage.
 
 `get_oa_system_algos()` lists system algorithms using GET
 `https://oa.route4me.com/api/v1/algos/` with the constructor API key in the query.

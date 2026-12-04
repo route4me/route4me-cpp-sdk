@@ -939,6 +939,17 @@ public:
      */
     int get_oa_system_algos();
 
+    /** List OA depots for a nonempty string member ID. Empty algo_id omits
+     * the optional algorithm filter. Uses the constructor API key in the query.
+     * Preserves the full object/data-array response and nested metadata.
+     */
+    int get_oa_depots(const std::string& member_id, const std::string& algo_id = "");
+
+    /** Read one OA depot using a nonempty ID encoded as one path component.
+     * Preserves the full object/data-object response and metadata.
+     */
+    int get_oa_depot(const std::string& depot_id);
+
     /** Read the OA activity feed with an unchanged filter object.
     * Supported filters: integer from_ts and trim_ts (Unix seconds), nonnegative
     * integer offset and limit, string type, and boolean hidden. Unknown filters
@@ -1560,6 +1571,7 @@ private:
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
+    int request_oa_depots(const std::string& depot_id, Json::Value& query);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
                          JsonResponseMode mode = JsonResponseMode::normal,
