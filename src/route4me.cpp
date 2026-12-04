@@ -22,6 +22,7 @@ namespace {
 const char* vehicles_v5 = "https://wh.route4me.com/modules/api/v5.0/vehicles";
 const char* address_barcodes_host = "https://wh.route4me.com/modules/api/v5.0/address-barcodes";
 const char* address_book_v5 = "https://wh.route4me.com/modules/api/v5.0/address-book/addresses";
+const char* location_types_v5 = "https://wh.route4me.com/modules/api/v5.0/address-book/locations/types";
 const char* address_book_group_v4 = "https://api.route4me.com/api.v4/address_book_group.php";
 
 bool encode_url_component(CURL *curl, std::string_view input, std::string& output)
@@ -1026,6 +1027,73 @@ int CRoute4Me::search_address_book_contacts_v5(const Json::Value& filters)
         }
     }
     return get_address_book_query_v5("/index/all", filters);
+}
+
+int CRoute4Me::request_location_type_v5(ReqType method, const char* location_type_id,
+                                        const Json::Value& data, bool collection)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if ((method == REQ_POST || method == REQ_PUT) && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect location type data as a JSON object";
+        return m_err_code;
+    }
+    std::string url(location_types_v5);
+    if (!collection) {
+        if (!location_type_id || !*location_type_id) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect nonempty location type ID";
+            return m_err_code;
+        }
+        std::string encoded;
+        if (!encode_path_segment(m_curl, location_type_id, encoded)) {
+            m_err_code = ERR_CURL;
+            m_err_msg = "cannot encode location type ID";
+            return m_err_code;
+        }
+        url += "/" + encoded;
+    }
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_location_types_v5()
+{
+    return request_location_type_v5(REQ_GET, nullptr, Json::Value(), true);
+}
+
+int CRoute4Me::get_location_type_v5(const char* location_type_id)
+{
+    return request_location_type_v5(REQ_GET, location_type_id, Json::Value());
+}
+
+int CRoute4Me::create_location_type_v5(const Json::Value& data)
+{
+    return request_location_type_v5(REQ_POST, nullptr, data, true);
+}
+
+int CRoute4Me::update_location_type_v5(const char* location_type_id, const Json::Value& data)
+{
+    return request_location_type_v5(REQ_PUT, location_type_id, data);
+}
+
+int CRoute4Me::delete_location_type_v5(const char* location_type_id)
+{
+    if (request_location_type_v5(REQ_DELETE, location_type_id, Json::Value()) != 0)
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
+        m_err_msg = "expect boolean status in location type deletion response";
+        return m_err_code = ERR_JSON;
+    }
+    if (!m_json_resp["status"].asBool()) {
+        m_err_msg = "location type deletion failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
 }
 
 int CRoute4Me::get_locations_list_v5(const Json::Value& options)

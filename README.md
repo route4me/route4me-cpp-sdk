@@ -1430,6 +1430,59 @@ and [search](https://github.com/route4me/route4me-curl/blob/643121fcc1fec1912962
 examples. No facility-array query encoding is inferred from the .NET model;
 that optional variant lacks a working serialization contract in the cited source.
 
+## Location types
+
+The v5 location-type methods use
+`https://wh.route4me.com/modules/api/v5.0/address-book/locations/types`, JSON
+headers and the constructor's API key in the query:
+
+| Method | Request |
+| --- | --- |
+| `get_location_types_v5()` | GET collection, without a body |
+| `get_location_type_v5(id)` | GET `/{id}` |
+| `create_location_type_v5(data)` | POST collection with JSON object |
+| `update_location_type_v5(id, data)` | PUT `/{id}` with JSON object |
+| `delete_location_type_v5(id)` | DELETE `/{id}`, expecting JSON |
+
+The nonempty identifier is encoded as one path component. Create and update
+preserve the supplied object, including `name`, nullable `description`, boolean
+`is_parent_type` and `is_child_type`, and extension fields. The service validates
+field requirements. Read the original response with `get_json_resp()` or
+`get_raw_resp()`: listing retains `data`, `meta` and `links`, item calls retain
+the resource, and deletion retains its `status` field. Deletion requires boolean
+`status: true` for success; false returns an API error, while a missing or
+non-boolean status returns a JSON error. HTTP failures, empty responses,
+malformed or ambiguous JSON and API `errors` also return SDK errors.
+
+The list method matches the no-filter C# and cURL calls. Optional GET-body
+filtering and pagination documented by the service are not sent by this method;
+it does not fetch additional pages or follow links. Existing location/customer
+list methods and their POST body semantics remain unchanged.
+
+Set `ROUTE4ME_API_KEY` and choose an explicit action:
+
+```text
+LocationTypes list
+LocationTypes get LOCATION_TYPE_ID
+LocationTypes create DATA.json
+LocationTypes update LOCATION_TYPE_ID DATA.json
+LocationTypes delete LOCATION_TYPE_ID
+```
+
+A create/update object can contain
+`{"name":"Depot","description":null,"is_parent_type":true,"is_child_type":false}`.
+Create, update and delete modify records. Without arguments the example only
+prints usage. Hosted offline tests capture requests and supply synthetic
+responses; they do not call the provider.
+
+The paths and responses follow the official [list](https://integrate.route4me.com/reference/list-location-types),
+[create](https://integrate.route4me.com/reference/create-location-type),
+[read](https://integrate.route4me.com/reference/get-location-type),
+[update](https://integrate.route4me.com/reference/update-location-type), and
+[delete](https://integrate.route4me.com/reference/delete-location-type) contracts,
+the pinned [.NET location-type methods](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/LocationManagerV5.cs#L445-L779),
+and production [cURL examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/LocationTypes).
+
 ## Temporary vehicle assignment and execution
 
 `assign_vehicle_v5(data)` sends POST to
