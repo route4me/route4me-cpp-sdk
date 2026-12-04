@@ -203,7 +203,8 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = requests(sdk) && validation(sdk) && errorsAndRecovery(sdk) && depotUpdates(sdk);
+        CRoute4Me verboseSdk("key&value", true);
+        passed = requests(sdk) && validation(sdk) && errorsAndRecovery(sdk) && depotUpdates(verboseSdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
