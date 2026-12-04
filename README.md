@@ -931,6 +931,15 @@ with authorized credentials and prints only the outcome.
 [OA list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/ApiKeys_get_list.sh)
 and [OA create example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/Apikeys_apikey_create.sh).
 
+## Depot service
+
+The `DepotService` example lists its commands with no arguments. It reads the
+depot API description, channel, jobs, job views, routes and job downloads on
+`apps.route4me.com`. Use `get_raw_resp()` for downloaded bytes and
+`get_json_resp()` for the JSON reads. Set `ROUTE4ME_API_KEY` for the job list,
+individual job lookup, depot routes or deletion. `DepotService delete JOB_ID`
+deletes the job and expects an empty HTTP 204.
+
 ## Telematics gateway
 
 `register_telematics_member(member_id)` calls the v4 gateway registration endpoint
