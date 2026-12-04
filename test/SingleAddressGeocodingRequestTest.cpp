@@ -56,6 +56,27 @@ bool rapidStreetPagination(CRoute4Me& sdk)
     return true;
 }
 
+bool autocomplete(CRoute4Me& sdk)
+{
+    const std::string base = "https://api.route4me.com/autocomplete.php?address=Main%20%26%20East&api_key=key%26value";
+    const auto before = transfers;
+    CHECK(sdk.autocomplete_address("", true, false) == CRoute4Me::ERR_PARAM && transfers == before);
+    response = R"([{"name":"Fixture","coordinates":[1,2],"extension":null}])";
+    CHECK(sdk.autocomplete_address("Main & East", true, false) == 0);
+    CHECK(captured.method == "GET" && captured.url == base + "&include_ab=true&include_orders=false");
+    CHECK(captured.payload.empty() && sdk.get_json_resp()[0]["name"] == "Fixture" && sdk.get_raw_resp() == response);
+    response = "[]";
+    CHECK(sdk.autocomplete_address("Main & East", false, true) == 0);
+    CHECK(captured.url == base + "&include_ab=false&include_orders=true" && sdk.get_json_resp().isArray());
+    status = 503;
+    CHECK(sdk.autocomplete_address("Main & East", false, false) == CRoute4Me::ERR_HTTP);
+    status = 200;
+    response = "[] trailing";
+    CHECK(sdk.autocomplete_address("Main & East", true, true) == CRoute4Me::ERR_JSON);
+    CHECK(detached() && transfers == before + 4);
+    return true;
+}
+
 bool errorsAndReuse(CRoute4Me& sdk)
 {
     struct Failure { long http; const char* body; int error; };
@@ -102,7 +123,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = request(sdk) && validation(sdk) && rapidStreetPagination(sdk) && errorsAndReuse(sdk);
+        passed = request(sdk) && validation(sdk) && autocomplete(sdk) && rapidStreetPagination(sdk) && errorsAndReuse(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;

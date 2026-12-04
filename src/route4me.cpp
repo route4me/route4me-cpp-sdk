@@ -3731,6 +3731,24 @@ int CRoute4Me::search_user_locations(const char* search)
     return m_err_code;
 }
 
+int CRoute4Me::autocomplete_address(const std::string& address, bool include_address_book, bool include_orders)
+{
+    if (address.empty()) {
+        m_err_msg = "expect nonempty address text";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["address"] = address;
+    query["include_ab"] = include_address_book ? "true" : "false";
+    query["include_orders"] = include_orders ? "true" : "false";
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://api.route4me.com/autocomplete.php", query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::geocode_address(const char* address)
 {
     if (!address || !*address) {

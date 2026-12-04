@@ -390,11 +390,18 @@ Build the examples, set `ROUTE4ME_API_KEY`, and run:
 
 ```text
 SingleAddressGeocoding "123 Example Street"
+SingleAddressGeocoding autocomplete "123 Example" true false
 ```
 
 Without arguments the example prints usage. Hosted CI uses the shared
 simulated transport and synthetic responses to check encoding, response
 handling and isolation from existing calls, without contacting the service.
+
+`autocomplete_address(text, include_address_book, include_orders)` retrieves
+matching suggestions for partial address text. It sends the two flags as
+`include_ab` and `include_orders` to `GET /autocomplete.php`. The first flag
+includes address-book entries and the second includes orders. Read suggestions
+through `get_json_resp()`. [Public request example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Windows/Other/autocomplete_address.bat).
 
 ## Rapid street data
 

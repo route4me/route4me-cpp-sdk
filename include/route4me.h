@@ -1121,6 +1121,9 @@ public:
      */
     int geocode_address(const char* address);
 
+    /** Get suggestions for address text. Choose whether to include address-book entries and orders. */
+    int autocomplete_address(const std::string& address, bool include_address_book, bool include_orders);
+
     /**
      * \brief Reverse geocoding
      * \param addresses
