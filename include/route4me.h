@@ -543,6 +543,17 @@ public:
     */
     int get_customers_list_v5(const Json::Value& options);
 
+    /** Create a v5 customer from an unchanged JSON object. */
+    int create_customer_v5(const Json::Value& data);
+    /** Read a customer by a nonempty ID encoded as one path component. */
+    int get_customer_v5(const char* customer_id);
+    /** Update a customer with PUT and an unchanged JSON object. */
+    int update_customer_v5(const char* customer_id, const Json::Value& data);
+    /** Delete one customer. Success is HTTP 204 with no response body;
+     * get_raw_resp() is empty and get_json_resp() is null after success.
+     */
+    int delete_customer_v5(const char* customer_id);
+
     /** Manage location types on the v5 address-book API.
      * List sends no filters or pagination body and retains data/meta/links.
      * Item IDs must be nonempty and are encoded as one path component.
@@ -1547,6 +1558,7 @@ private:
                                  const Json::Value& data, bool collection = false);
     int request_facility_v5(ReqType method, const char* facility_id,
                             const Json::Value& data, bool collection = false);
+    int request_customer_v5(ReqType method, const char* customer_id, const Json::Value& data);
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,
@@ -1586,7 +1598,7 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204 };
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
                                const char* address_id, const char* field, bool value,
                                const Json::Value& member_id, JsonResponseMode mode);

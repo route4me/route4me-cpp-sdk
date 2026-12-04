@@ -1220,6 +1220,64 @@ int CRoute4Me::get_customers_list_v5(const Json::Value& options)
     return m_err_code;
 }
 
+int CRoute4Me::create_customer_v5(const Json::Value& data)
+{
+    return request_customer_v5(REQ_POST, nullptr, data);
+}
+
+int CRoute4Me::get_customer_v5(const char* customer_id)
+{
+    return request_customer_v5(REQ_GET, customer_id, Json::Value());
+}
+
+int CRoute4Me::update_customer_v5(const char* customer_id, const Json::Value& data)
+{
+    return request_customer_v5(REQ_PUT, customer_id, data);
+}
+
+int CRoute4Me::delete_customer_v5(const char* customer_id)
+{
+    return request_customer_v5(REQ_DELETE, customer_id, Json::Value());
+}
+
+int CRoute4Me::request_customer_v5(ReqType method, const char* customer_id, const Json::Value& data)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for customers";
+        return m_err_code = ERR_PARAM;
+    }
+    if ((method == REQ_POST || method == REQ_PUT) && !data.isObject()) {
+        m_err_msg = "expect customer data as a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://wh.route4me.com/modules/api/v5.0/customers");
+    if (method != REQ_POST) {
+        if (!customer_id || !*customer_id) {
+            m_err_msg = "a customer ID is required";
+            return m_err_code = ERR_PARAM;
+        }
+        std::string encoded;
+        if (!encode_path_segment(m_curl, customer_id, encoded)) {
+            m_err_msg = "cannot encode customer ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    }
+    Json::Value body(data);
+    const auto mode = method == REQ_DELETE ? JsonResponseMode::empty_204 : JsonResponseMode::strict;
+    if (!request_json(method, url.c_str(), query, body, mode)) return m_err_code;
+    if (method != REQ_DELETE && !m_json_resp.isObject()) {
+        m_err_msg = "expect a customer response object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_address_book_query_v5(const char* path, const Json::Value& filters)
 {
     for (const char* field : {"query", "fields", "display"}) {
@@ -5652,6 +5710,19 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         }
         if (raw_response)
             return true;
+        if (mode == JsonResponseMode::empty_204) {
+            if (status != 204) {
+                m_err_code = ERR_HTTP;
+                m_err_msg = "expected HTTP 204, received " + std::to_string(status);
+                return false;
+            }
+            if (!m_raw_resp.empty()) {
+                m_err_code = ERR_JSON;
+                m_err_msg = "expected an empty HTTP 204 response";
+                return false;
+            }
+            return true;
+        }
         Json::Value data;
         if (m_raw_resp.empty()) {
             if (!(job_response && status == 202) && !(job_result_available && !job_headers->location.empty())) {

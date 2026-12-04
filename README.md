@@ -1229,6 +1229,39 @@ These commands change real account membership when run with a live key.
 
 ## Location and customer lists (v5)
 
+Four customer methods use `https://wh.route4me.com/modules/api/v5.0/customers`
+with constructor API-key query authentication:
+
+- `create_customer_v5(data)` sends POST to the collection.
+- `get_customer_v5(customer_id)` sends GET to the encoded item path.
+- `update_customer_v5(customer_id, data)` sends PUT to the encoded item path.
+- `delete_customer_v5(customer_id)` sends DELETE to the encoded item path.
+
+Create and update accept JSON objects and preserve them unchanged, including
+contacts, addresses, contracts, facility IDs, nulls and extension fields. The
+service validates field requirements. Supply nonempty IDs and a nonempty
+constructor key. The [official cURL examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Customers)
+and [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/CustomerManagerV5.cs)
+establish these paths and verbs. Update and deletion are item operations; no
+collection PUT or DELETE is inferred from older labels.
+
+Create/read/update retain the complete customer JSON object and raw body. A
+customer's numeric `status` field is preserved as record data. The
+[DELETE contract](https://integrate.route4me.com/reference/delete-customer)
+specifies HTTP 204 No Content: deletion succeeds only on 204 with an empty body,
+leaving `get_raw_resp()` empty and `get_json_resp()` null. Other statuses fail,
+and a nonempty 204 body is rejected. This behavior is scoped to the new deletion
+method; existing JSON requests still reject empty responses. HTTP/JSON/API
+errors and unexpected customer response shapes use existing SDK error codes.
+
+Set `ROUTE4ME_API_KEY`, then run `CustomersV5 create BODY.json`,
+`CustomersV5 get CUSTOMER_ID`, `CustomersV5 update CUSTOMER_ID BODY.json`, or
+`CustomersV5 delete CUSTOMER_ID`. A synthetic create/update body is
+`{"name":"Example customer","external_id":"customer-001","status":0}`.
+The example reports only success or an error code. No arguments print usage;
+hosted CI exercises that usage plus offline synthetic request/error/reuse tests.
+The existing list operations below retain their request and response behavior.
+
 `get_locations_list_v5(options)` sends POST to
 `https://wh.route4me.com/modules/api/v5.0/address-book/locations/list`.
 `get_customers_list_v5(options)` sends POST to
