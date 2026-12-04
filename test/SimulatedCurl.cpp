@@ -6,19 +6,23 @@
 namespace simulated_curl {
 CapturedRequest captured;
 std::string response = "{\"status\":true,\"extension\":null}";
+std::string responseHeaders;
 long status = 200;
 CURLcode transferResult = CURLE_OK;
 bool failInfo = false, failSetopt = false;
 bool usedMime = false;
 curl_mime* attachedMime = nullptr;
+bool usedHeaderCallback = false;
 unsigned transfers = 0;
 namespace {
 CapturedRequest pending;
 std::string customMethod;
 curl_write_callback receiver = nullptr;
 void* receiverData = nullptr;
+curl_write_callback headerReceiver = nullptr;
+void* headerData = nullptr;
 }
-bool detached() { return !receiver && !receiverData && !attachedMime; }
+bool detached() { return !receiver && !receiverData && !attachedMime && !headerReceiver && !headerData; }
 }
 
 extern "C" void __real_curl_easy_reset(CURL*);
@@ -30,6 +34,8 @@ extern "C" void __wrap_curl_easy_reset(CURL* handle)
     receiver = nullptr;
     receiverData = nullptr;
     attachedMime = nullptr;
+    headerReceiver = nullptr;
+    headerData = nullptr;
     __real_curl_easy_reset(handle);
 }
 
@@ -58,6 +64,10 @@ extern "C" CURLcode __wrap_curl_easy_setopt(CURL*, CURLoption option, ...)
         receiver = va_arg(args, curl_write_callback);
     else if (option == CURLOPT_WRITEDATA)
         receiverData = va_arg(args, void*);
+    else if (option == CURLOPT_HEADERFUNCTION)
+        headerReceiver = va_arg(args, curl_write_callback);
+    else if (option == CURLOPT_HEADERDATA)
+        headerData = va_arg(args, void*);
     else if (option == CURLOPT_HTTPHEADER) {
         for (auto* header = va_arg(args, curl_slist*); header; header = header->next)
             pending.headers.emplace_back(header->data);
@@ -72,12 +82,24 @@ extern "C" CURLcode __wrap_curl_easy_perform(CURL*)
     ++transfers;
     captured = pending;
     usedMime = attachedMime != nullptr;
+    usedHeaderCallback = headerReceiver != nullptr;
     if (!customMethod.empty())
         captured.method = customMethod;
     if (transferResult != CURLE_OK)
         return transferResult;
     if (!receiver || !receiverData)
         return CURLE_FAILED_INIT;
+    if (headerReceiver) {
+        if (!headerData)
+            return CURLE_FAILED_INIT;
+        for (size_t offset = 0; offset < responseHeaders.size();) {
+            const size_t end = responseHeaders.find('\n', offset);
+            const size_t count = (end == std::string::npos ? responseHeaders.size() : end + 1) - offset;
+            if (headerReceiver(responseHeaders.data() + offset, 1, count, headerData) != count)
+                return CURLE_WRITE_ERROR;
+            offset += count;
+        }
+    }
     if (!response.empty() && receiver(response.data(), 1, response.size(), receiverData) != response.size())
         return CURLE_WRITE_ERROR;
     return CURLE_OK;

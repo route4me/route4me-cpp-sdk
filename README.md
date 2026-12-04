@@ -705,6 +705,9 @@ constructor API key in the query string:
 | `get_address_book_contact_v5(id)` | GET `/show?address_id=...` |
 | `search_address_book_contacts_v5(filters)` | GET `/index/all` with explicit `offset` and `limit` |
 | `get_address_book_contacts_by_ids_v5(ids)` | POST `/show` with `{"address_ids":[...]}` |
+| `create_address_book_contacts_v5(contacts)` | POST `/batch-create` with `{"data":[...]}` |
+| `update_address_book_contacts_by_ids_v5(ids, changes)` | PUT `/batch-update` with `address_ids` alongside the fields to update |
+| `update_address_book_contacts_by_areas_v5(filter, changes)` | PUT `/update-by-areas` with `{"filter":{...},"data":{...}}` |
 | `get_address_book_depots_v5()` | GET `/depots` |
 | `get_address_book_job_status_v5(id)` | GET `/job-tracker/status/{id}` |
 | `get_address_book_job_result_v5(id)` | GET `/job-tracker/result/{id}` |
@@ -725,11 +728,16 @@ and returns the server JSON without a job
 envelope. The area filter can contain `query`, `bounding_box` and `selected_areas`;
 it is sent as supplied without filling in defaults or removing fields.
 
-The two v5 deletion methods and both job reads expose a job response in `get_json_resp()`:
+Batch creation takes a nonempty array of contact objects. For updates by ID,
+the first argument supplies the IDs even if the changes object also contains
+`address_ids`. Both calls return the server JSON, including its `results`
+array. An update by areas requires a nonempty filter object.
+
+The area update, the two v5 deletion methods and both job reads expose a job response in `get_json_resp()`:
 `{"status":202,"jobId":"...","location":"...","data":null}`. `status` is
 the HTTP status; `jobId` and `location` come from `X-Job-Id` and `Location`
 headers (empty strings if absent). `data` contains the server JSON, or null
-for an empty HTTP 202 response. A 202 response to a deletion means the job was
+for an empty HTTP 202 response. A 202 response to a submission means the job was
 accepted. Pass the job ID to the status or result method to read the next state.
 Each call makes one GET request and encodes the ID as a single path segment.
 
@@ -751,13 +759,18 @@ AddressBookV5 job-status JOB_ID
 AddressBookV5 job-result JOB_ID
 AddressBookV5 get-many IDS_JSON_FILE
 AddressBookV5 update CONTACT_ID CONTACT_JSON_FILE
+AddressBookV5 create-many CONTACTS_JSON_FILE
+AddressBookV5 update-many IDS_JSON_FILE CHANGES_JSON_FILE
+AddressBookV5 update-areas FILTER_JSON_FILE CHANGES_JSON_FILE
 AddressBookV5 delete-many IDS_JSON_FILE
 AddressBookV5 delete-areas FILTER_JSON_FILE
 AddressBookV5 search FILTERS_JSON_FILE
 AddressBookV5 delete-searched FILTERS_JSON_FILE
 ```
 
-An ID file contains an array such as `[12345,67890]`; an update file can contain
+A contact file for batch creation contains an array such as
+`[{"address_1":"10 Main St","lat":38.024654,"lng":-77.338814}]`.
+An ID file can contain `[12345,67890]` and a changes file can contain
 `{"address_alias":"Receiving desk"}`. An area filter file can contain:
 
 ```json
@@ -894,6 +907,57 @@ The existing `get_device_location()` and `asset_tracking()` behavior is unchange
 These additions do not implement vehicle locations, a route-specific user filter,
 or the separate asset-route lookup. CI builds the example, checks its no-argument
 usage and exercises offline request/response fixtures with dummy credentials.
+
+## Vehicle lifecycle
+
+The v5 lifecycle methods use `https://wh.route4me.com/modules/api/v5.0/vehicles`
+with the constructor's API key in the query. Existing vehicle methods retain
+their endpoints and behavior.
+
+- `get_vehicles_by_state(state, search_query)` sends GET to the base endpoint
+  with `show=active`, `all`, `pending` or `deleted` and an optional search string.
+- `bulk_activate_vehicles(ids)`, `bulk_deactivate_vehicles(ids)`,
+  `bulk_restore_vehicles(ids)` and `bulk_delete_vehicles(ids)` send POST to
+  `/bulk/activate`, `/bulk/deactivate`, `/bulk/restore` and `/bulk/delete`.
+  Supply a nonempty JSON array of nonempty string IDs. They are encoded as
+  indexed query fields `vehicle_ids[0]`, `vehicle_ids[1]`, etc.; no body is sent.
+- `bulk_update_vehicles(vehicles)` sends POST to `/bulk/update` with the JSON
+  body `{"vehicles":[...]}`. Supply a nonempty array of objects, each containing
+  a nonempty string `vehicle_id`. Additional fields, nested values, order and
+  duplicates are preserved. All array arguments are left unchanged.
+- `get_vehicle_job_status(job_id)` and `get_vehicle_job_result(job_id)` send
+  GET to `/job-tracker/status/{job_id}` and `/job-tracker/result/{job_id}`.
+  A nonempty job identifier is encoded as one path component.
+
+State-list responses retain their JSON structure. Lifecycle submissions and
+job reads expose `{"status":202,"jobId":"...","location":"...","data":...}`
+through `get_json_resp()`: `status` is the HTTP status, `jobId` and `location`
+come from response headers, and `data` retains the service's JSON response.
+An empty accepted HTTP 202 body has null `data`; missing headers give empty
+strings. Acceptance does not mean that the background job has completed.
+Read `get_raw_resp()` for the unmodified response body. HTTP errors, malformed
+JSON and API `errors` are reported through existing SDK errors. Empty 204
+responses and 303 redirects are not treated as successful vehicle job replies.
+These methods do not poll or follow a returned Location automatically.
+
+Set `ROUTE4ME_API_KEY` and choose an explicit action in the example:
+
+```text
+VehicleLifecycle list active
+VehicleLifecycle list deleted "Depot van"
+VehicleLifecycle activate IDS.json
+VehicleLifecycle deactivate IDS.json
+VehicleLifecycle restore IDS.json
+VehicleLifecycle delete IDS.json
+VehicleLifecycle update VEHICLES.json
+VehicleLifecycle job-status JOB_ID
+VehicleLifecycle job-result JOB_ID
+```
+
+An ID file contains `["VEHICLE_ID_1","VEHICLE_ID_2"]`; an update file can contain
+`[{"vehicle_id":"VEHICLE_ID_1","vehicle_alias":"Depot van"}]`. Lifecycle actions
+modify only the explicitly listed vehicles. CI builds the example, checks its
+no-argument usage and runs offline transport fixtures with dummy credentials.
 
 ### More examples
 
