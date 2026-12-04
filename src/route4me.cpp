@@ -1870,6 +1870,24 @@ int CRoute4Me::get_order_groups_v5(const Json::Value& data)
     return request_orders_v5(REQ_POST, "orders/aggregation/combined", nullptr, data);
 }
 
+int CRoute4Me::assign_optimization_profile_to_order_group_v5(const std::string& profile_id, const std::string& group_id)
+{
+    if (profile_id.empty() || group_id.empty()) {
+        m_err_msg = "optimization profile ID and order group ID are required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    Json::Value body(Json::objectValue);
+    body["optimization_profile_id"] = profile_id;
+    body["group_id"] = group_id;
+    request_json(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/orders/aggregation/assign-optimization-profile",
+                 query, body, JsonResponseMode::raw);
+    return m_err_code;
+}
+
 int CRoute4Me::get_order_history_v5()
 {
     return get_order_history_v5(Json::Value(Json::objectValue));

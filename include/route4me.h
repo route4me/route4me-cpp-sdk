@@ -683,6 +683,9 @@ public:
      * containing filters.scheduled_for_range and filters.statuses; it is preserved. */
     int get_order_groups_v5(const Json::Value& data);
 
+    /** Assign an optimization profile to an order group. Read the service reply with get_raw_resp(). */
+    int assign_optimization_profile_to_order_group_v5(const std::string& profile_id, const std::string& group_id);
+
     /** Read /orders/history. Optional order_id is an integer and tracking_number
      * is a string; other non-null scalar query options are forwarded unchanged. */
     int get_order_history_v5();
