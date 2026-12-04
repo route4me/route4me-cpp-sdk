@@ -1546,6 +1546,60 @@ only request success or an SDK error code. Hosted CI builds it and runs its
 no-argument usage check and simulated-transport regressions without live user
 creation.
 
+### Account and webinar registration
+
+`register_account(fields)` and its `(fields, options)` overload send one POST to
+`https://api.route4me.com/actions/register_action.php` using
+`application/x-www-form-urlencoded`. Supply a JSON object of string values using
+the wire field names, such as `strEmail`, `strFirstName`, `strLastName`,
+`strPassword_1`, `strPassword_2`, `chkTerms`, `strIndustry` and `device_type`.
+The two password fields and terms choice are supplied explicitly by the caller.
+The SDK adds `format=json` when omitted and rejects another format; otherwise
+form values, including empty strings, are preserved. It does not repeat a
+password, accept terms or choose a plan automatically.
+
+Optional query fields include string `plan` and integer `member_type`.
+Other non-null scalar query fields are forwarded, with the constructor API key
+taking precedence. An empty constructor key is omitted, supporting registration
+before an account has a key. Caller objects are never changed.
+
+`register_for_webinar(fields)` sends one form-encoded POST to
+`https://api.route4me.com/actions/webinar_register.php` with constructor API-key
+query authentication. Supply all seven string fields: `email_address`,
+`first_name`, `last_name`, `phone_number`, `company_name`, `member_id` and
+`webiinar_date`. The last name deliberately preserves the documented spelling;
+`webinar_date` is not substituted for it. Additional string fields are preserved.
+
+Both operations require a successful HTTP response containing boolean
+`status:true`. A false status returns `ERR_API`; missing or incorrectly typed
+status returns `ERR_JSON`. Parsed response details remain in `get_json_resp()`
+and the original body in `get_raw_resp()`. HTTP errors, empty replies and
+malformed or ambiguous JSON are errors. There are no retries or redirects for
+these POST requests. Registration replies may include an API key and session
+credentials, so the example prints only success or an SDK error code.
+
+Account form encoding and response fields are documented by the
+[Java implementation](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/users/UsersManager.java#L53)
+and [.NET implementation](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L2102).
+The [Python webinar method](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/members.py#L164)
+establishes its form fields and API host; the
+[Go method](https://github.com/route4me/route4me-go-sdk/blob/725323655d28f11dfdd58fa0ae76a93db9989994/users/users.go#L41)
+uses a JSON status response. These wrappers choose the form-encoded request
+variants; existing authentication and upload methods keep their behavior.
+
+Choose an explicit operation and provide data through files:
+
+```text
+./build/test/Registration account ACCOUNT_FORM.json ACCOUNT_QUERY.json
+./build/test/Registration webinar WEBINAR_FORM.json
+```
+
+The optional account query file can contain `{"plan":"free"}`. Form file values
+are strings. Set `ROUTE4ME_API_KEY` for webinar registration; it is optional for
+account registration. The example submits only the selected registration.
+Hosted CI builds the example and runs its no-argument usage and offline
+simulated-transport checks without creating accounts or registering attendees.
+
 ### More examples
 
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run
