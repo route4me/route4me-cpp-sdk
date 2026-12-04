@@ -396,6 +396,25 @@ Without arguments the example prints usage. Hosted CI uses the shared
 simulated transport and synthetic responses to check encoding, response
 handling and isolation from existing calls, without contacting the service.
 
+## Rapid street data
+
+Use the existing street-data methods to list addresses, fetch a record by
+ID, or filter by postal code and house number. Postal codes and house numbers
+are strings, so leading zeros are preserved.
+
+```cpp
+sdk.get_all_streets();                         // All street data
+sdk.get_all_streets(10, 5);                    // 10 results starting at offset 5
+sdk.get_street_address(123);                   // Single record with ID 123
+sdk.get_street_address(AddressData{"00601", ""});    // Postal code
+sdk.get_street_address(AddressData{"00601", "17"});  // Postal code and house number
+sdk.get_street_address(AddressData{"00601", ""}, 5, 10); // Offset 5, limit 10
+```
+
+The collection method takes `(limit, offset)`. The filtered overload takes
+`(address, offset, limit)`. Omit both numbers to leave pagination out of the
+request. After each successful call, read the response with `get_json_resp()`.
+
 ## Save previously geocoded addresses
 
 `save_geocoded_addresses(optimization_problem_id)` persists previously geocoded
