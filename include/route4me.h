@@ -778,6 +778,13 @@ public:
     /** Retrieve one page of account activities from the v5 activity feed. */
     int get_account_activities(int offset = 0, int limit = 30);
 
+    /** Read the authenticated account profile. The returned object can include credentials. */
+    int get_account_profile_v5();
+    /** Read the account owner's preferred_units using the profile's root_member_id.
+    * On success, unit contains the string from the owner record. On error, unit is unchanged.
+    */
+    int get_account_preferred_unit_v5(std::string& unit);
+
     /** \brief Get the v4 activity feed with query filters.
     * \param filters An object, left unchanged. String filters: route_id,
     * activity_type, device_id, team (e.g. "true"), activity_message. Integer

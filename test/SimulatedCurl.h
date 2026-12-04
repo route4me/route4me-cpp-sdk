@@ -7,6 +7,8 @@
 // No request reaches libcurl's network transfer implementation.
 namespace simulated_curl {
 extern CapturedRequest captured;
+// A multi-request fixture can select the next response from the captured request.
+extern void (*onRequest)(const CapturedRequest&);
 extern std::string response;
 extern std::string responseHeaders;
 extern long status;

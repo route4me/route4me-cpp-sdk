@@ -988,6 +988,20 @@ Existing v4 lookup, search, update and deletion methods are unchanged. CI
 builds the example, checks its no-argument usage path and runs offline
 request/response fixtures without provider calls.
 
+## Account profile and preferred unit
+
+`get_account_profile_v5()` reads `GET /modules/api/v5.0/profile-api` and returns
+the profile object through `get_json_resp()`. `get_account_preferred_unit_v5(unit)`
+reads the profile, then requests `/api.v4/user.php` with the profile's positive
+integer `root_member_id` as the `member_id` query. On success it writes the
+owner record's `preferred_units` string to `unit`. A failed lookup leaves the
+output argument unchanged.
+
+Set `ROUTE4ME_API_KEY` and run `AccountProfile profile` to print the member IDs
+and profile unit, or `AccountProfile owner-unit` for the owner setting.
+The example selects individual profile fields because the full response can
+include an API key.
+
 ## Location and customer lists (v5)
 
 `get_locations_list_v5(options)` sends POST to
