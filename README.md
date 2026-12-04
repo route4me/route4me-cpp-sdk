@@ -973,6 +973,21 @@ without a request. Hosted CI checks the example's usage and offline synthetic
 requests, including reuse after an OA administrator-token call. The existing
 OA API-key management methods below retain their separate authentication.
 
+`get_oa_telematics_connections(pagination)` reads
+`https://oa.route4me.com/api/v1/user/telematics-connections`, while
+`get_oa_participant_telematics_connection(participant_id, connection_id)` reads
+`/api/v1/user/participants/{id}/telematics-connection/{id}` on the same host.
+Both send GET requests with the constructor's API key in the query. For a list,
+supply any integer `offset` or `limit` you need, for example `{"offset":0,"limit":10}`.
+Read the complete reply with `get_json_resp()`. Its `data` field holds an array
+for a list and an object for a single connection.
+[List request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_telematics_connections_get.sh),
+[participant connection request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_get.sh).
+
+Set `ROUTE4ME_API_KEY` and run `OAConnectionReads list [PAGINATION.json]` or
+`OAConnectionReads get PARTICIPANT_ID CONNECTION_ID`. The example prints a
+count or completion message because a connection record can contain credentials.
+
 OA administrators can call `get_oa_api_keys(oa_token, offset, limit)` and
 `create_oa_api_key(oa_token, user_id)` on the OA service. Omit both pagination
 arguments for the default list, or pass `-1` to omit either one independently.

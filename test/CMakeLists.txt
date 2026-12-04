@@ -107,6 +107,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME UserLicensePurchaseRequestTest COMMAND UserLicensePurchaseRequestTest)
 
+            add_executable(OAConnectionReadsRequestTest OAConnectionReadsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAConnectionReadsRequestTest PRIVATE route4me)
+            target_link_options(OAConnectionReadsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAConnectionReadsRequestTest COMMAND OAConnectionReadsRequestTest)
+
             add_executable(OAApiKeyRequestTest OAApiKeyRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OAApiKeyRequestTest PRIVATE route4me)
             target_link_options(OAApiKeyRequestTest PRIVATE "${curl_wrap_flags}"
@@ -598,6 +604,13 @@ TARGET_LINK_LIBRARIES(OAActivityFeed route4me)
 if(BUILD_TESTING)
     add_test(NAME OAActivityFeedUsage COMMAND OAActivityFeed)
     set_tests_properties(OAActivityFeedUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAActivityFeed")
+endif()
+
+add_executable(OAConnectionReads OAConnectionReads.cpp)
+target_link_libraries(OAConnectionReads PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAConnectionReadsUsage COMMAND OAConnectionReads)
+    set_tests_properties(OAConnectionReadsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAConnectionReads")
 endif()
 
 ADD_EXECUTABLE(RouteSchedules RouteSchedules.cpp)
