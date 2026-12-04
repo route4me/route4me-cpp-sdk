@@ -1,0 +1,92 @@
+#include "SimulatedCurl.h"
+
+#include <iostream>
+#include <sstream>
+#include <route4me.h>
+
+namespace {
+using namespace simulated_curl;
+const std::string endpoint = "https://api.route4me.com/api.v4/address_book_group.php?api_key=a%26b";
+
+bool matches(const char* method, const std::string& suffix, const Json::Value& expected = Json::Value())
+{
+    if (captured.method != method || captured.url != endpoint + suffix || !detached() ||
+        captured.headers != std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"})
+        return false;
+    if (expected.isNull())
+        return captured.payload.empty();
+    std::istringstream input(captured.payload);
+    Json::Value actual;
+    std::string errors;
+    return Json::parseFromStream(Json::CharReaderBuilder(), input, &actual, &errors) && actual == expected;
+}
+
+bool checkGroups(CRoute4Me& sdk)
+{
+    const char* id = "team /&+";
+    Json::Value group(Json::objectValue);
+    group["group_name"] = "Receiving";
+    group["filter"]["filters"][0]["enabled"] = false;
+    group["filter"]["filters"][0]["value"] = Json::Value();
+    group["member_id"] = Json::Int64(5000000000LL);
+    const auto original = group;
+    response = R"({"group_id":"new"})";
+    if (sdk.create_address_book_group_v4(group) != 0 || !matches("POST", "", original) ||
+        group != original || sdk.get_json_resp()["group_id"] != "new")
+        return false;
+
+    Json::Value update = group;
+    update["group_id"] = "old";
+    auto expected = group;
+    expected["group_id"] = id;
+    if (sdk.update_address_book_group_v4(id, update) != 0 || !matches("PUT", "", expected) ||
+        update["group_id"] != "old")
+        return false;
+    Json::Value deletion(Json::objectValue);
+    deletion["group_id"] = id;
+    if (sdk.delete_address_book_group_v4(id) != 0 || !matches("DELETE", "", deletion) ||
+        sdk.get_address_book_group_v4(id) != 0 || !matches("GET", "&group_id=team%20%2F%26%2B"))
+        return false;
+    response = R"([{"group_id":"page"}])";
+    if (sdk.get_address_book_groups_v4(20, 10) != 0 || !matches("GET", "&limit=10&offset=20") ||
+        sdk.get_json_resp()[0]["group_id"] != "page")
+        return false;
+
+    const auto before = transfers;
+    if (sdk.get_address_book_groups_v4(-1, 10) != CRoute4Me::ERR_PARAM ||
+        sdk.get_address_book_groups_v4(0, 0) != CRoute4Me::ERR_PARAM ||
+        sdk.get_address_book_group_v4(nullptr) != CRoute4Me::ERR_PARAM ||
+        sdk.update_address_book_group_v4("", group) != CRoute4Me::ERR_PARAM ||
+        sdk.delete_address_book_group_v4("") != CRoute4Me::ERR_PARAM ||
+        sdk.create_address_book_group_v4(Json::Value()) != CRoute4Me::ERR_PARAM_TP ||
+        sdk.update_address_book_group_v4(id, Json::Value(Json::arrayValue)) != CRoute4Me::ERR_PARAM_TP ||
+        transfers != before)
+        return false;
+    status = 404;
+    response = R"({"message":"missing"})";
+    if (sdk.get_address_book_group_v4(id) != CRoute4Me::ERR_HTTP ||
+        sdk.get_raw_resp() != response || !sdk.get_json_resp().isNull())
+        return false;
+    status = 200;
+    response = "invalid JSON";
+    if (sdk.delete_address_book_group_v4(id) != CRoute4Me::ERR_JSON)
+        return false;
+    response = "[]";
+    return sdk.get_address_book_groups_v4(0, 1) == 0 && matches("GET", "&limit=1&offset=0") &&
+           sdk.get_json_resp().isArray() && transfers == before + 3;
+}
+}
+
+int main()
+{
+    CRoute4Me::init();
+    bool passed;
+    {
+        CRoute4Me sdk("a&b");
+        passed = checkGroups(sdk);
+    }
+    CRoute4Me::cleanup();
+    if (!passed)
+        std::cerr << "V4 address book group request or response check failed\n";
+    return passed ? 0 : 1;
+}

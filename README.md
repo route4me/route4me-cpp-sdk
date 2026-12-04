@@ -537,6 +537,24 @@ one request. Running the example without arguments prints usage. CI builds the
 example and runs request tests with synthetic credentials, without contacting
 the service. The existing v4 contact methods keep their current behavior.
 
+### V4 address book groups
+
+The v4 group methods use `https://api.route4me.com/api.v4/address_book_group.php`.
+Set `ROUTE4ME_API_KEY` to use the corresponding `GetAddressBookGroups` commands.
+
+| SDK call | Example arguments |
+| --- | --- |
+| `get_address_book_groups_v4(offset, limit)` | `--list-v4 0 20` |
+| `get_address_book_group_v4(id)` | `--get-v4 GROUP_ID` |
+| `create_address_book_group_v4(data)` | `--create-v4 GROUP.json` |
+| `update_address_book_group_v4(id, data)` | `--update-v4 GROUP_ID CHANGES.json` |
+| `delete_address_book_group_v4(id)` | `--delete-v4 GROUP_ID` |
+
+Listing retrieves one page. The group lookup sends the ID in the query.
+Create and update take JSON objects and preserve nested fields such as
+`filter`. Update and delete send the explicit `group_id` in the JSON body.
+The server response is available from `get_json_resp()`.
+
 ## Telematics gateway
 
 `register_telematics_member(member_id)` calls the v4 gateway registration endpoint
