@@ -96,6 +96,16 @@ bool errorsAndReuse(CRoute4Me& sdk)
 {
     const Json::Value options(Json::objectValue);
     for (unsigned operation = 0; operation != 5; ++operation) {
+        status = 200; response = R"({"filters":{"search_query":"prior"},"page":1})";
+        CHECK(sdk.get_device_tracking_history_v5("vehicle") == 0);
+        const Json::Value prior(sdk.get_json_resp());
+        response = replies[operation];
+        CHECK((sdk.*calls[operation])(sdk.get_json_resp()) == 0 && matches(operation, prior));
+        response = R"({"request":{"filters":{"search_query":"child"},"page":2}})";
+        CHECK(sdk.get_device_tracking_history_v5("vehicle") == 0);
+        const Json::Value child(sdk.get_json_resp()["request"]);
+        response = replies[operation];
+        CHECK((sdk.*calls[operation])(sdk.get_json_resp()["request"]) == 0 && matches(operation, child));
         for (const char* scalar : {"true", "7", "\"opaque\""}) {
             status = 200; response = scalar;
             CHECK(sdk.get_device_tracking_history_v5("vehicle") == 0);
