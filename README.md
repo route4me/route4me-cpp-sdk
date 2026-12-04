@@ -1055,6 +1055,11 @@ and profile unit, or `AccountProfile owner-unit` for the owner setting.
 The example selects individual profile fields because the full response can
 include an API key.
 
+`get_member_capabilities_v4()` retrieves the current member's capability
+object from `GET /api/member/capabilities.php`. Read its fields with
+`get_json_resp()`, or run `AccountProfile capabilities` to list the names of
+the capability groups returned for the constructor key.
+
 ## Location and customer lists (v5)
 
 `get_locations_list_v5(options)` sends POST to

@@ -2314,6 +2314,23 @@ int CRoute4Me::get_account_profile_v5()
     return m_err_code;
 }
 
+int CRoute4Me::get_member_capabilities_v4()
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    Json::Value body;
+    if (!request_json(REQ_GET, "https://api.route4me.com/api/member/capabilities.php",
+                      query, body, JsonResponseMode::strict))
+        return m_err_code;
+    if (!m_json_resp.isObject()) {
+        m_err_msg = "expect a member capabilities object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_account_preferred_unit_v5(std::string& unit)
 {
     if (get_account_profile_v5() != 0)

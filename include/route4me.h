@@ -780,6 +780,8 @@ public:
 
     /** Read the authenticated account profile. The returned object can include credentials. */
     int get_account_profile_v5();
+    /** Read the capability object for the constructor's API key. */
+    int get_member_capabilities_v4();
     /** Read the account owner's preferred_units using the profile's root_member_id.
     * On success, unit contains the string from the owner record. On error, unit is unchanged.
     */
