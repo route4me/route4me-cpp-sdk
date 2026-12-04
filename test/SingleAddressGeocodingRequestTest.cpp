@@ -1,0 +1,91 @@
+#include "SimulatedCurl.h"
+
+#include <iostream>
+#include <route4me.h>
+
+namespace {
+using namespace simulated_curl;
+#define CHECK(condition) do { if (!(condition)) { std::cerr << "Check failed at line " << __LINE__ << ": " << #condition << '\n'; return false; } } while (false)
+
+bool request(CRoute4Me& sdk)
+{
+    response = "[{\"address\":\"Fixture result\",\"lat\":40.5,\"lng\":-74.25,\"extension\":null}]";
+    const std::string text = "Caf\xc3\xa9 / Main & 2nd + #4?";
+    const auto before = transfers;
+    CHECK(sdk.geocode_address(text.c_str()) == 0 && transfers == before + 1);
+    CHECK(text == "Caf\xc3\xa9 / Main & 2nd + #4?");
+    CHECK(captured.url == "https://api.route4me.com/api/address.php?address=Caf%C3%A9%20%2F%20Main%20%26%202nd%20%2B%20%234%3F&api_key=key%26value&detailed=true&format=json");
+    CHECK(captured.method == "GET" && captured.payload.empty() && !usedMime && !usedHeaderCallback && detached());
+    CHECK(captured.headers == (std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}));
+    CHECK(sdk.get_raw_resp() == response && sdk.get_json_resp().isArray());
+    CHECK(sdk.get_json_resp()[0]["lat"] == 40.5 && sdk.get_json_resp()[0]["extension"].isNull());
+    response = "[]";
+    CHECK(sdk.geocode_address("No match fixture") == 0 && sdk.get_json_resp().isArray() && sdk.get_json_resp().empty());
+    response = "{\"status\":\"not_found\",\"extension\":{\"count\":0}}";
+    CHECK(sdk.geocode_address("No match fixture") == 0 && sdk.get_json_resp()["status"] == "not_found");
+    return true;
+}
+
+bool validation(CRoute4Me& sdk)
+{
+    const auto before = transfers;
+    CHECK(sdk.geocode_address(nullptr) == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.geocode_address("") == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.geocode_address("escape-failure") == CRoute4Me::ERR_CURL);
+    CRoute4Me badKey("escape-failure");
+    CHECK(badKey.geocode_address("Fixture address") == CRoute4Me::ERR_CURL);
+    CHECK(transfers == before && detached());
+    return true;
+}
+
+bool errorsAndReuse(CRoute4Me& sdk)
+{
+    struct Failure { long http; const char* body; int error; };
+    for (const auto& failure : {Failure{302, "[]", CRoute4Me::ERR_HTTP}, Failure{403, "[]", CRoute4Me::ERR_HTTP},
+            Failure{503, "[]", CRoute4Me::ERR_HTTP}, Failure{200, "", CRoute4Me::ERR_CURL_EMPTY},
+            Failure{204, "", CRoute4Me::ERR_CURL_EMPTY}, Failure{200, "[] trailing", CRoute4Me::ERR_JSON},
+            Failure{200, "not JSON", CRoute4Me::ERR_JSON}, Failure{200, "{\"lat\":1,\"lat\":2}", CRoute4Me::ERR_JSON},
+            Failure{200, "{\"errors\":[\"denied\"]}", CRoute4Me::ERR_API}}) {
+        status = 200; response = "{\"stale\":true}";
+        CHECK(sdk.geocode_address("Fixture") == 0);
+        status = failure.http; response = failure.body;
+        const auto before = transfers;
+        CHECK(sdk.geocode_address("Fixture") == failure.error && transfers == before + 1);
+        CHECK(!sdk.get_json_resp().isMember("stale") && sdk.get_raw_resp() == response && detached());
+    }
+    status = 200; response = "[]";
+    transferResult = CURLE_RECV_ERROR;
+    CHECK(sdk.geocode_address("Fixture") == CRoute4Me::ERR_CURL_RESP && sdk.get_json_resp().isNull() && detached());
+    transferResult = CURLE_OK;
+    failInfo = true;
+    CHECK(sdk.geocode_address("Fixture") == CRoute4Me::ERR_CURL_RESP && detached());
+    failInfo = false;
+    failSetopt = true;
+    const auto before = transfers;
+    CHECK(sdk.geocode_address("Fixture") == CRoute4Me::ERR_CURL_RESP && transfers == before && detached());
+    failSetopt = false;
+    CHECK(sdk.geocode_address("Fixture") == 0 && sdk.get_json_resp().isArray());
+    // Existing geocoder and rapid street-data operations retain separate paths.
+    response = "{\"legacy\":true}"; status = 503;
+    CHECK(sdk.batch_geocoding("Fixture", "json") == 0);
+    CHECK(captured.url == "https://www.route4me.com/api/geocoder.php?addresses=Fixture&api_key=key%26value&format=json");
+    CHECK(captured.method == "POST" && captured.headers.empty() && captured.payload.empty());
+    CHECK(sdk.get_street_address(123) == 0);
+    CHECK(captured.url == "https://rapid.route4me.com/street_data/123/?api_key=key%26value");
+    CHECK(captured.method == "GET" && captured.headers.empty() && captured.payload.empty() && detached());
+    status = 200; response = "[]";
+    return sdk.geocode_address("Fixture") == 0 && detached();
+}
+}
+
+int main()
+{
+    CRoute4Me::init();
+    bool passed;
+    {
+        CRoute4Me sdk("key&value");
+        passed = request(sdk) && validation(sdk) && errorsAndReuse(sdk);
+    }
+    CRoute4Me::cleanup();
+    return passed ? 0 : 1;
+}
