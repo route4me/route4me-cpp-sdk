@@ -1117,6 +1117,11 @@ object from `GET /api/member/capabilities.php`. Read its fields with
 `get_json_resp()`, or run `AccountProfile capabilities` to list the names of
 the capability groups returned for the constructor key.
 
+`get_auth_history_config_v5()` reads the authentication history module's
+configuration from `GET /modules/api/v5.0/auth-history/apiconf`. Use
+`get_json_resp()` to access its `api_capabilities`, `api_preferences` and
+any additional fields. `AccountProfile auth-history-config` lists the group names.
+
 ## V4 member changes
 
 `create_user_v4(member)` sends a JSON object to create a member.

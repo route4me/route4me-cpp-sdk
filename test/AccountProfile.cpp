@@ -6,8 +6,9 @@
 int main(int argc, char** argv)
 {
     const std::string_view action = argc > 1 ? argv[1] : "";
-    if (argc != 2 || (action != "profile" && action != "owner-unit" && action != "capabilities")) {
-        std::cout << "Usage: AccountProfile profile | owner-unit | capabilities\n";
+    if (argc != 2 || (action != "profile" && action != "owner-unit" &&
+                      action != "capabilities" && action != "auth-history-config")) {
+        std::cout << "Usage: AccountProfile profile | owner-unit | capabilities | auth-history-config\n";
         return argc == 1 ? 0 : 1;
     }
     const char* key = std::getenv("ROUTE4ME_API_KEY");
@@ -19,11 +20,12 @@ int main(int argc, char** argv)
     int result;
     {
         CRoute4Me sdk(key);
-        if (action == "capabilities") {
-            result = sdk.get_member_capabilities_v4();
+        if (action == "capabilities" || action == "auth-history-config") {
+            result = action == "capabilities" ? sdk.get_member_capabilities_v4() : sdk.get_auth_history_config_v5();
             if (result == 0) {
-                for (const auto& name : sdk.get_json_resp().getMemberNames())
-                    std::cout << name << '\n';
+                const auto& groups = sdk.get_json_resp();
+                for (auto it = groups.begin(); it != groups.end(); ++it)
+                    std::cout << it.name() << '\n';
             }
         } else if (action == "profile") {
             result = sdk.get_account_profile_v5();

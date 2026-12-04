@@ -885,6 +885,8 @@ public:
     int get_account_profile_v5();
     /** Read the capability object for the constructor's API key. */
     int get_member_capabilities_v4();
+    /** Read the v5 authentication history configuration, including capability and preference groups. */
+    int get_auth_history_config_v5();
     /** Read the account owner's preferred_units using the profile's root_member_id.
     * On success, unit contains the string from the owner record. On error, unit is unchanged.
     */
@@ -1487,6 +1489,7 @@ private:
                                     const char* field, bool value, int member_id);
     int set_detected_destination_flag(const char* route_id, const char* destination_id,
                                       const char* field, bool value);
+    int request_account_object(const char* endpoint, const char* shape_error);
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
     int request_recurring_schedule(ReqType method, const char* endpoint, const char* id,
