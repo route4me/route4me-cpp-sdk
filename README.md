@@ -1496,6 +1496,27 @@ usage. CI captures requests with dummy credentials and makes no provider calls.
 
 ## GPS history and user locations
 
+`get_device_tracking_history_v5(vehicle_id)` implements the exact request in the
+[official device history cURL example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/API_5/Windows/TrackingHistory/get_device_tracking_history.bat):
+GET `https://wh.route4me.com/modules/api/v5.0/gps` with constructor `api_key`,
+`format=json` and the nonempty string `vehicle_id`, all URL encoded. No other
+query fields or body are added. This is distinct from `/gps/tracking`, which has
+different application, device and coordinate parameters, and from the tracking
+history export below.
+
+No response envelope or matching response fixture is published with that cURL
+example. This method therefore retains any valid JSON value in `get_json_resp()`,
+including arrays, objects, scalar values and JSON null, without inventing fields
+or interpreting a `status` property. The exact response text remains available in
+`get_raw_resp()`. HTTP failures, empty bodies, malformed/duplicate/trailing JSON
+and the SDK's standard top-level API `errors` responses return an error. Other
+methods retain their existing response contracts. There is no retry or polling.
+
+Set `ROUTE4ME_API_KEY` and run `DeviceGPSHistory get VEHICLE_ID` to print the
+returned JSON. No arguments print usage without a request. Hosted offline tests
+verify the published request and generic JSON preservation using synthetic
+responses; they do not verify production service behavior or a provider envelope.
+
 `get_device_location_history(filters)` reads JSON from
 `https://api.route4me.com/api/track/get_device_location.php`. Supply a nonempty
 string `route_id`. Optional fields are integer `member_id`, `start_date` and

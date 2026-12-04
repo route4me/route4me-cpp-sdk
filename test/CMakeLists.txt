@@ -77,6 +77,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME GPSTrackingRequestTest COMMAND GPSTrackingRequestTest)
 
+            add_executable(DeviceGPSHistoryRequestTest DeviceGPSHistoryRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DeviceGPSHistoryRequestTest PRIVATE route4me)
+            target_link_options(DeviceGPSHistoryRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DeviceGPSHistoryRequestTest COMMAND DeviceGPSHistoryRequestTest)
+
             add_executable(AddressBookGroupV4RequestTest AddressBookGroupV4RequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(AddressBookGroupV4RequestTest PRIVATE route4me)
             target_link_options(AddressBookGroupV4RequestTest PRIVATE "${curl_wrap_flags}"
@@ -676,6 +682,13 @@ TARGET_LINK_LIBRARIES(GPSTracking route4me)
 if(BUILD_TESTING)
     add_test(NAME GPSTrackingUsage COMMAND GPSTracking)
     set_tests_properties(GPSTrackingUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: GPSTracking")
+endif()
+
+add_executable(DeviceGPSHistory DeviceGPSHistory.cpp)
+target_link_libraries(DeviceGPSHistory PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DeviceGPSHistoryUsage COMMAND DeviceGPSHistory)
+    set_tests_properties(DeviceGPSHistoryUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DeviceGPSHistory")
 endif()
 
 ADD_EXECUTABLE(AddAddressToOptimization AddAddressToOptimization.cpp)

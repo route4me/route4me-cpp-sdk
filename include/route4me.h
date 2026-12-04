@@ -1229,6 +1229,15 @@ public:
      * Read get_raw_resp(); get_json_resp() is null after a raw request.
      */
     int get_device_location_history_raw(const Json::Value& filters);
+
+    /** Read v5 /gps using the request documented by the official cURL example.
+     * Sends a nonempty vehicle_id and format=json with the constructor API key.
+     * The cited example supplies no response envelope: any valid JSON value
+     * is retained, including scalar or null roots. HTTP, JSON and API error checks
+     * still apply. This is separate from /gps/tracking and tracking-history export.
+     */
+    int get_device_tracking_history_v5(const std::string& vehicle_id);
+
     /** Export tracking history using a scalar query object. The original file
      * bytes are available in get_raw_resp(), including when format is JSON.
      */
@@ -1661,7 +1670,7 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204 };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value };
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
                                const char* address_id, const char* field, bool value,
                                const Json::Value& member_id, JsonResponseMode mode);
