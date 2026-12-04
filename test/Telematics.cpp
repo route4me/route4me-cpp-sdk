@@ -9,14 +9,15 @@
 static void usage()
 {
     std::cout << "Usage: Telematics register MEMBER_ID\n"
+              << "       Telematics register-vendor MEMBER_ID true|false\n"
               << "       Telematics list|gateway-list|get|delete|vendors-info\n"
               << "       Telematics errors PAGE LIMIT\n"
               << "       Telematics info-vehicles | info-vehicle VEHICLE_ID | info-track VEHICLE_ID\n"
               << "       Telematics gateway-vehicles|gateway-locations|gateway-resync\n"
               << "       Telematics create|update|sync JSON_FILE\n"
-              << "Register and sync use ROUTE4ME_API_KEY. Other modes use ROUTE4ME_TELEMATICS_API_TOKEN.\n"
+              << "Register, register-vendor and sync use ROUTE4ME_API_KEY. Other modes use ROUTE4ME_TELEMATICS_API_TOKEN.\n"
               << "Get, update, delete and gateway vehicle modes also use ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
-              << "Register, create, update, delete, sync and gateway-resync change account data.\n";
+              << "Register, register-vendor, create, update, delete, sync and gateway-resync change account data.\n";
 }
 
 int main(int argc, char** argv)
@@ -25,12 +26,14 @@ int main(int argc, char** argv)
     const bool hasBody = operation == "create" || operation == "update" || operation == "sync";
     const bool gatewayVehicle = operation == "gateway-vehicles" || operation == "gateway-locations" || operation == "gateway-resync";
     const bool needsConnection = operation == "get" || operation == "update" || operation == "delete" || gatewayVehicle;
-    const bool needsKey = operation == "register" || operation == "sync";
+    const bool registerVendor = operation == "register-vendor" && argc == 4 &&
+        (std::string_view(argv[3]) == "true" || std::string_view(argv[3]) == "false");
+    const bool needsKey = operation == "register" || registerVendor || operation == "sync";
     const bool infoList = operation == "info-vehicles" && argc == 2;
     const bool infoItem = (operation == "info-vehicle" || operation == "info-track") && argc == 3 && *argv[2];
     if (!(((operation == "list" || operation == "gateway-list" || operation == "get" || operation == "delete" || operation == "vendors-info" || gatewayVehicle) && argc == 2) ||
           ((operation == "register" || hasBody) && argc == 3) || (operation == "errors" && argc == 4) ||
-          infoList || infoItem)) {
+          infoList || infoItem || registerVendor)) {
         usage();
         return argc == 1 ? 0 : 1;
     }
@@ -56,7 +59,7 @@ int main(int argc, char** argv)
             return 1;
         }
     }
-    if (operation == "register") {
+    if (operation == "register" || registerVendor) {
         const std::string input(argv[2]);
         const auto parsed = std::from_chars(input.data(), input.data() + input.size(), member);
         if (parsed.ec != std::errc() || parsed.ptr != input.data() + input.size()) {
@@ -82,6 +85,8 @@ int main(int argc, char** argv)
         CRoute4Me sdk(key ? key : "");
         if (operation == "register")
             result = sdk.register_telematics_member(member);
+        else if (registerVendor)
+            result = sdk.register_telematics_vendor_account(member, std::string_view(argv[3]) == "true");
         else if (operation == "list")
             result = sdk.get_telematics_connections(token);
         else if (operation == "gateway-list")

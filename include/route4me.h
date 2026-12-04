@@ -363,6 +363,25 @@ public:
      */
     int update_address(const char* route_id, const char* destination_id, const Json::Value& body);
 
+    /** V5 destination queries. IDs are encoded path components; label/configuration
+     * selectors are encoded query values. Complete response objects are retained.
+     */
+    int get_route_destination_v5(const std::string& destination_id);
+    int get_route_destination_by_label_v5(const std::string& label_code);
+    int get_route_destinations_by_order_v5(const std::string& order_uuid);
+    int get_route_destination_columns_v5(const std::string& columns_configurator_key);
+    int get_route_destination_fields_v5();
+    /** Send one list request with an unchanged object containing filters.
+     * Pagination, field selection and ordering stay in the body. No auto paging.
+     */
+    int get_route_destinations_list_v5(const Json::Value& data);
+    /** Calculate an index sequence from an unchanged coordinates array of lat/lng
+     * objects. This returns optimized_sequence without applying it to a route.
+     */
+    int get_route_destination_sequence_v5(const Json::Value& data);
+    /** Save columns_configurator_key and an ordered string array named order. */
+    int update_route_destination_columns_v5(const Json::Value& data);
+
     /** \brief Add route notes
     * \param route_id
     * \param destination_id
@@ -1050,6 +1069,11 @@ public:
      * JSON object with its data array and applies strict HTTP/JSON errors.
      */
     int get_oa_system_algos();
+    /** Download an OA member analysis report (csv, xls or pdf). Use get_raw_resp() for its bytes. */
+    int download_oa_analysis_report(Json::Int64 member_id, Json::Int64 from_ts, Json::Int64 trim_ts,
+                                    const std::string& format);
+    /** Download a comparison for an analyzed route (csv or xls). */
+    int download_oa_routes_comparison_report(const std::string& analyzed_route_id, const std::string& format);
     /** Submit an OA vehicle trace and read the returned stops array. */
     int detect_oa_stops(const Json::Value& trace_data);
 
@@ -1583,6 +1607,8 @@ public:
 
     /** \brief Register a member with the v4 telematics gateway using the constructor's API key. */
     int register_telematics_member(Json::Int64 member_id);
+    /** Register a vendor account on the production telematics gateway using the constructor API key. */
+    int register_telematics_vendor_account(Json::Int64 member_id, bool is_virtual);
 
     /** \brief List v4 connections using a nonempty gateway API token. */
     int get_telematics_connections(const char* api_token);
@@ -1751,6 +1777,8 @@ private:
     int request_custom_note_types(ReqType method, const char* url, const Json::Value& definition);
     int request_custom_note_types_v4(ReqType method, const Json::Value& definition);
     enum class NoteOperation { create, bulk_create, get, update, erase, by_route, by_destination, types, create_type };
+    enum class DestinationQuery { item, label, by_order, columns, fields, list, sequence, edit_columns };
+    int request_destination_query_v5(DestinationQuery operation, const std::string& selector, const Json::Value& data);
     int request_route_destination_write_v5(ReqType method, const char* destination_id, const Json::Value& data);
     int request_note_v5(NoteOperation operation, const char* id, const Json::Value& data,
                         const Json::Value& options = Json::Value(Json::objectValue));
@@ -1764,9 +1792,10 @@ private:
                                         const Json::Value& data, const char* collection_path = nullptr);
     int request_optimization_profile_entities_v5(const char* path, const Json::Value& data);
     int get_automatic_territories_job(const char* operation, const char* job_id);
+    int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download };
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
