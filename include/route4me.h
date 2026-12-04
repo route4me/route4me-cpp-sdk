@@ -1078,6 +1078,14 @@ public:
     /** Create an OA API key for user_id using an OA administrator's session token. */
     int create_oa_api_key(const std::string& auth_token, const std::string& user_id);
 
+    /** Deactivate the identified OA user by setting is_active to false.
+     * Each method takes a nonempty user ID for its respective directory.
+     */
+    int deactivate_oa_user_admin(const std::string& admin_id);
+    int deactivate_oa_user_affiliate(const std::string& affiliate_id);
+    int deactivate_oa_participant(const std::string& participant_id);
+    int deactivate_oa_user_vendor(const std::string& vendor_id);
+
     /** List system algorithms at the OA /api/v1/algos/ endpoint.
      * Uses the nonempty constructor API key in the query. Preserves the full
      * JSON object with its data array and applies strict HTTP/JSON errors.
@@ -1752,6 +1760,7 @@ private:
                                   const Json::Value& data, const Json::Value& options = Json::Value(Json::objectValue));
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
+    int deactivate_oa_directory_user(const char* directory, const std::string& user_id);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,
                              const Json::Value& data, const Json::Value& options);
     int request_route_collection_v5(ReqType method, const char* path,
