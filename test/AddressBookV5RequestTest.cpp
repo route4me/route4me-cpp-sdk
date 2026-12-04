@@ -562,6 +562,56 @@ bool checkBatchWrites(CRoute4Me& sdk)
            jobHeaderCapture == std::vector<bool>({true, false, false}) && requests.size() == 3 && detached();
 }
 
+bool checkChunkedRemoval(CRoute4Me& sdk)
+{
+    auto selected = ids();
+    selected.append(selected[0]);
+    const auto original = selected;
+    std::vector<Json::ArrayIndex> offsets, counts;
+    std::vector<std::string> jobs;
+    auto record = [&](Json::ArrayIndex offset, Json::ArrayIndex count, const Json::Value& receipt) {
+        offsets.push_back(offset);
+        counts.push_back(count);
+        jobs.push_back(receipt["jobId"].asString());
+    };
+    const Reply first{"", 202, CURLE_OK, {"X-Job-Id: first\r\n"}};
+    const Reply second{"", 202, CURLE_OK, {"X-Job-Id: second\r\n"}};
+    respond({first, second});
+    if (address_book_example::remove_id_chunks(sdk, selected, 2, record) != 0 || selected != original ||
+        offsets != std::vector<Json::ArrayIndex>({0, 2}) || counts != std::vector<Json::ArrayIndex>({2, 1}) ||
+        jobs != std::vector<std::string>({"first", "second"}) || requests.size() != 2 || unexpectedRequest)
+        return false;
+    for (size_t i = 0; i < requests.size(); ++i) {
+        const auto& request = requests[i];
+        std::istringstream input(request.payload);
+        Json::Value body;
+        std::string errors;
+        Json::Value expected(Json::objectValue);
+        expected["address_ids"].append(original[offsets[i]]);
+        if (i == 0)
+            expected["address_ids"].append(original[1]);
+        if (request.method != "DELETE" || request.url != endpoint + "/delete?api_key=key%26value" ||
+            !Json::parseFromStream(Json::CharReaderBuilder(), input, &body, &errors) || body != expected)
+            return false;
+    }
+    offsets.clear();
+    counts.clear();
+    jobs.clear();
+    respond({first, {"{}", 503}});
+    if (address_book_example::remove_id_chunks(sdk, selected, 1, record) != CRoute4Me::ERR_HTTP ||
+        offsets != std::vector<Json::ArrayIndex>{0} || counts != std::vector<Json::ArrayIndex>{1} ||
+        jobs != std::vector<std::string>{"first"} || requests.size() != 2 || unexpectedRequest || !detached())
+        return false;
+
+    respond({});
+    selected.append("invalid");
+    const Json::Value empty(Json::arrayValue);
+    return address_book_example::remove_id_chunks(sdk, selected, 2, record) == CRoute4Me::ERR_PARAM_TP &&
+           address_book_example::remove_id_chunks(sdk, original, 0, record) == CRoute4Me::ERR_PARAM &&
+           address_book_example::remove_id_chunks(sdk, empty, 2, record) == 0 &&
+           requests.empty() && !unexpectedRequest && jobs.size() == 1;
+}
+
 bool checkSearchedRemoval(CRoute4Me& sdk)
 {
     const auto filters = page();
@@ -735,7 +785,7 @@ int main()
         CRoute4Me sdk("key&value");
         passed = checkRequests(sdk) && checkJobs(sdk) && checkErrors(sdk) && checkValidation(sdk) &&
                  checkSearch(sdk) && checkSearchedRemoval(sdk) && checkDepotAndJobReads(sdk) && checkBatchWrites(sdk) &&
-                 checkIndexReads(sdk) && checkGroupFilter(sdk);
+                 checkIndexReads(sdk) && checkGroupFilter(sdk) && checkChunkedRemoval(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)
