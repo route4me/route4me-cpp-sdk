@@ -11,6 +11,8 @@ extern std::string response;
 extern long status;
 extern CURLcode transferResult;
 extern bool failInfo, failSetopt;
+extern bool usedMime;
+extern curl_mime* attachedMime;
 extern unsigned transfers;
 bool detached();
 }
