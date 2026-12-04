@@ -14,6 +14,7 @@ struct Reply {
     std::string url, body;
     long code = 200;
     CURLcode transfer = CURLE_OK;
+    bool jsonHeaders = true;
 };
 std::deque<Reply> replies;
 bool matched;
@@ -33,14 +34,48 @@ void reply(const CapturedRequest& request)
     }
     const auto next = replies.front();
     replies.pop_front();
+    const std::vector<std::string> expectedHeaders = next.jsonHeaders
+        ? std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}
+        : std::vector<std::string>{};
     matched = matched && request.method == "GET" && request.url == next.url && request.payload.empty() &&
-              request.headers == std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"};
+              request.headers == expectedHeaders;
     status = next.code;
     response = next.body;
     transferResult = next.transfer;
 }
 
 bool complete() { return matched && replies.empty() && detached(); }
+
+bool memberReads(CRoute4Me& sdk)
+{
+    const std::string directory = "https://www.route4me.com/api/member/view_users.php?api_key=test%26key";
+    const std::string single = "https://api.route4me.com/api.v4/user.php?api_key=test%26key&member_id=001%26x";
+    plan({});
+    const auto before = transfers;
+    if (sdk.get_user_v4("") != CRoute4Me::ERR_PARAM || sdk.get_users_page_v4(-1, 0) != CRoute4Me::ERR_PARAM ||
+        sdk.get_users_page_v4(10, -1) != CRoute4Me::ERR_PARAM || transfers != before || !complete())
+        return false;
+    plan({{single, R"({"member_id":"001&x","field":null})"}});
+    if (sdk.get_user_v4("001&x") != 0 || sdk.get_json_resp()["member_id"] != "001&x" || !complete())
+        return false;
+    plan({{directory + "&limit=10&offset=5", R"([{"member_id":20},{"member_id":10}])"}});
+    if (sdk.get_users_page_v4(10, 5) != 0 || sdk.get_json_resp()[0]["member_id"] != 20 || !complete())
+        return false;
+    plan({{directory + "&limit=0&offset=0", "[]"}});
+    if (sdk.get_users_page_v4(0, 0) != 0 || !sdk.get_json_resp().isArray() || !complete())
+        return false;
+    plan({{single, "{}", 404}});
+    if (sdk.get_user_v4("001&x") != CRoute4Me::ERR_HTTP || !complete())
+        return false;
+    plan({{directory + "&limit=10&offset=5", "[] trailing"}});
+    if (sdk.get_users_page_v4(10, 5) != CRoute4Me::ERR_JSON || !complete())
+        return false;
+    plan({{directory, "[]", 200, CURLE_OK, false}});
+    if (sdk.get_users() != 0 || !complete())
+        return false;
+    plan({{"https://www.route4me.com/api.v4/user.php?api_key=test%26key", "[]", 200, CURLE_OK, false}});
+    return sdk.get_subusers() == 0 && complete();
+}
 
 bool check(CRoute4Me& sdk)
 {
@@ -85,7 +120,7 @@ int main()
     {
         CRoute4Me sdk("test&key");
         simulated_curl::onRequest = reply;
-        passed = check(sdk);
+        passed = check(sdk) && memberReads(sdk);
         simulated_curl::onRequest = nullptr;
     }
     CRoute4Me::cleanup();
