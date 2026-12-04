@@ -3,12 +3,14 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <route4me.h>
 
 static void usage()
 {
     std::cout << "Usage: Telematics register MEMBER_ID\n"
               << "       Telematics list|gateway-list|get|delete|vendors-info\n"
+              << "       Telematics errors PAGE LIMIT\n"
               << "       Telematics create|update|sync JSON_FILE\n"
               << "Register and sync use ROUTE4ME_API_KEY. Other modes use ROUTE4ME_TELEMATICS_API_TOKEN.\n"
               << "Get, update and delete also use ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
@@ -22,7 +24,7 @@ int main(int argc, char** argv)
     const bool needsConnection = operation == "get" || operation == "update" || operation == "delete";
     const bool needsKey = operation == "register" || operation == "sync";
     if (!(((operation == "list" || operation == "gateway-list" || operation == "get" || operation == "delete" || operation == "vendors-info") && argc == 2) ||
-          ((operation == "register" || hasBody) && argc == 3))) {
+          ((operation == "register" || hasBody) && argc == 3) || (operation == "errors" && argc == 4))) {
         usage();
         return argc == 1 ? 0 : 1;
     }
@@ -36,6 +38,18 @@ int main(int argc, char** argv)
         return 1;
     }
     Json::Int64 member = 0;
+    int page = 0, limit = 0;
+    if (operation == "errors") {
+        auto positive = [](std::string_view text, int& value) {
+            const char* end = text.data() + text.size();
+            auto parsed = std::from_chars(text.data(), end, value);
+            return parsed.ec == std::errc() && parsed.ptr == end && value > 0;
+        };
+        if (!positive(argv[2], page) || !positive(argv[3], limit)) {
+            std::cerr << "PAGE and LIMIT must be positive integers.\n";
+            return 1;
+        }
+    }
     if (operation == "register") {
         const std::string input(argv[2]);
         const auto parsed = std::from_chars(input.data(), input.data() + input.size(), member);
@@ -66,6 +80,8 @@ int main(int argc, char** argv)
             result = sdk.get_telematics_connections(token);
         else if (operation == "gateway-list")
             result = sdk.get_telematics_gateway_connections(token);
+        else if (operation == "errors")
+            result = sdk.get_telematics_errors(token, page, limit);
         else if (operation == "get")
             result = sdk.get_telematics_connection(token, connection);
         else if (operation == "create")
@@ -80,7 +96,9 @@ int main(int argc, char** argv)
             result = sdk.sync_pending_telematics_data(data);
 
         // Gateway responses can contain credentials, so do not print their contents.
-        if (result == 0)
+        if (result == 0 && operation == "errors")
+            std::cout << sdk.get_json_resp()["data"].size() << " error records on page " << page << '\n';
+        else if (result == 0)
             std::cout << "Telematics request completed.\n";
         else
             std::cerr << "Telematics request failed: " << result << '\n';

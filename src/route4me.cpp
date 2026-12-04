@@ -4724,6 +4724,30 @@ int CRoute4Me::get_telematics_connections(const char* api_token)
     return request_telematics_connection(REQ_GET, api_token, nullptr, Json::Value(), false);
 }
 
+int CRoute4Me::get_telematics_errors(const char* api_token, int page, int limit)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!api_token || !*api_token || page < 1 || limit < 1) {
+        m_err_msg = "expect a telematics token, positive page and positive limit";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_token"] = api_token;
+    query["page"] = page;
+    query["limit"] = limit;
+    Json::Value body;
+    if (!request_json(REQ_GET, "https://production-api-telematics.route4me.com/api/errors",
+                      query, body, JsonResponseMode::strict))
+        return m_err_code;
+    const auto& result = m_json_resp;
+    if (!result.isObject() || !result["data"].isArray()) {
+        m_err_msg = "expect a telematics errors page with a data array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_telematics_gateway_connections(const char* api_token)
 {
     Json::Value props(Json::objectValue);

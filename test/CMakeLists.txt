@@ -125,6 +125,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME LocationTypeRequestTest COMMAND LocationTypeRequestTest)
 
+            add_executable(TelematicsErrorsRequestTest TelematicsErrorsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(TelematicsErrorsRequestTest PRIVATE route4me)
+            target_link_options(TelematicsErrorsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME TelematicsErrorsRequestTest COMMAND TelematicsErrorsRequestTest)
+
             add_executable(FacilityRequestTest FacilityRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(FacilityRequestTest PRIVATE route4me)
             target_link_options(FacilityRequestTest PRIVATE "${curl_wrap_flags}"
