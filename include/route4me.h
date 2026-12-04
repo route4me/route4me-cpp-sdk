@@ -9,6 +9,7 @@
 
 #include <initializer_list>
 #include <string>
+#include <vector>
 #include <json/json.h>
 
 class CAddressArray;
@@ -245,6 +246,12 @@ public:
      * a separate endpoint from the API collection/list/pagination methods.
      */
     int get_routes_web_v5(const Json::Value& options = Json::Value(Json::objectValue));
+
+    /** Retrieve a synchronous export from the v5 route-export service. Each column
+     * becomes one form field in the supplied order. get_raw_resp() contains the file bytes.
+     */
+    int export_route_v5(const std::string& route_id, const std::string& format = "csv",
+                        bool all_custom_fields = true, const std::vector<std::string>& columns = {});
 
     /** Read the distinct v5 pagination and fallback endpoints. Query options
      * are non-null scalars; page/per_page and other numeric values retain their

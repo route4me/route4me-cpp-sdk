@@ -2355,6 +2355,12 @@ without creating routes at the provider.
 
 ### More examples
 
+`export_route_v5(route_id, format, all_custom_fields, columns)` returns a
+synchronous route export in `get_raw_resp()`. The defaults request CSV with
+all custom fields. Columns are optional and retain their supplied order. To
+write the returned bytes to a file, set `ROUTE4ME_API_KEY` and run
+`RouteExport ROUTE_ID route.csv csv false address city`.
+
 To list the account's v5 custom note types, use `get_custom_note_types_v5()`
 or run `CustomNoteTypes list`. To create one, pass an object such as
 `{"type":"Delivery outcome","values":["Received","Left at desk"]}` to
