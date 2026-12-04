@@ -1466,6 +1466,64 @@ and [search](https://github.com/route4me/route4me-curl/blob/643121fcc1fec1912962
 examples. No facility-array query encoding is inferred from the .NET model;
 that optional variant lacks a working serialization contract in the cited source.
 
+## Facilities
+
+The facility methods use `https://wh.route4me.com/modules/api/v5.0/facilities`
+with constructor API-key query authentication and JSON headers:
+
+| Method | Request |
+| --- | --- |
+| `get_facilities_v5([options])` | GET collection, one page |
+| `get_facility_v5(id)` | GET `/{id}` |
+| `create_facility_v5(data)` | POST collection with JSON object |
+| `update_facility_v5(id, data)` | PUT `/{id}` with JSON object |
+| `delete_facility_v5(id)` | DELETE `/{id}`, expecting JSON |
+| `get_facility_types_v5()` | GET `/types` |
+| `get_facility_type_v5(type_id)` | GET `/types/{type_id}` |
+
+Facility IDs are nonempty strings encoded as one path component; facility-type
+IDs are positive 64-bit integers. Create/update preserve the caller's object,
+including nested coordinates, facility-type assignments and nullable custom data.
+The service validates field requirements. Responses retain their original JSON:
+list pagination metadata, individual resources, the type collection's `data`, and
+the remaining-facility array returned by deletion. No links are followed and no
+job envelope is added. HTTP failures, empty responses, malformed or ambiguous
+JSON and API `errors` return SDK errors.
+
+List options support integer `page`, `per_page`, `status` and `facility_type_id`,
+and string `search_query` and `filters`. Other non-null scalar extensions are
+forwarded; numbers retain their width and are URL-encoded, booleans use 1/0,
+and empty strings are omitted. The constructor key overrides an `api_key` option.
+The documented object-valued `order_by` variant is deferred because its nested
+query serialization is not established by the cited SDK/cURL examples. Objects
+and arrays are rejected, and no pagination defaults are inserted.
+
+Set `ROUTE4ME_API_KEY` and choose an explicit action:
+
+```text
+Facilities list [OPTIONS.json]
+Facilities get FACILITY_ID
+Facilities create DATA.json
+Facilities update FACILITY_ID DATA.json
+Facilities delete FACILITY_ID
+Facilities types
+Facilities type TYPE_ID
+```
+
+An options file can contain `{"page":1,"per_page":10,"search_query":"Depot"}`.
+A create/update body can contain
+`{"facility_alias":"Depot","address":"Example address","coordinates":{"lat":40.777213,"lng":-73.9669},"facility_types":[{"facility_type_id":1,"is_default":true}]}`.
+Create, update and delete modify records. Without arguments the example only
+prints usage. Hosted offline tests capture requests and provide synthetic
+responses without contacting the service.
+
+Contracts follow the official [create](https://integrate.route4me.com/reference/create-facility),
+[list](https://integrate.route4me.com/reference/list-facilities),
+[read](https://integrate.route4me.com/reference/get-facility), and
+[delete](https://integrate.route4me.com/reference/delete-facility) documentation,
+the pinned [.NET facility manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/FacilityManagerV5.cs),
+and production [cURL examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Facilities).
+
 ## Location types
 
 The v5 location-type methods use
@@ -1682,6 +1740,50 @@ The file contains a JSON array of the desired user objects. This example prints
 only request success or an SDK error code. Hosted CI builds it and runs its
 no-argument usage check and simulated-transport regressions without live user
 creation.
+
+### Reading and replacing recurring schedules
+
+Four additional methods use `https://wh.route4me.com/modules/api/v5.0/recurring-routes`
+with the constructor API key in the query:
+
+| Method | Request |
+| --- | --- |
+| `get_schedule(schedule_uid)` | GET `/schedules/{schedule_uid}` |
+| `get_route_schedule(route_id)` | GET `/route-schedules/{route_id}` |
+| `get_route_schedule_preview(route_id, start, end)` | GET `/route-schedules/{route_id}/preview` with date query strings |
+| `replace_route_schedule(route_id, data)` | PUT `/route-schedules/replace/{route_id}` with an unchanged JSON object |
+
+The pinned [.NET schedule manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs#L128)
+and [PHP schedule requests](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/RecurringRoutes/Schedules.php#L62)
+identify these distinct operations. IDs must be nonempty and are encoded as one
+path component. Preview `start` and `end` are nonempty date strings, normally
+`YYYY-MM-DD`; the service validates their format and range.
+
+Replacement data can contain `member_id`, `vehicle_id`, `schedule_uid`, `name`,
+`schedule_blacklist`, `advance_interval`, `advance_schedule_interval_days`,
+`schedule` and `timezone`. The full object is preserved, including unknown fields,
+wide integers, duplicate array entries and nulls. The PHP documentation represents
+`schedule` as a JSON string, while the .NET model uses an array; this wrapper does
+not convert either representation or choose a schedule for the caller.
+
+These new methods retain the complete parsed/raw JSON response and reject
+non-2xx, empty, malformed and API-error replies. The existing schedule list,
+update and delete methods keep their behavior. Replacement is one explicit PUT;
+the example does not create or delete other schedules.
+
+With `ROUTE4ME_API_KEY` set, select one operation:
+
+```text
+./build/test/RecurringScheduleOperations schedule SCHEDULE_UID
+./build/test/RecurringScheduleOperations route ROUTE_ID
+./build/test/RecurringScheduleOperations preview ROUTE_ID 2026-12-01 2026-12-31
+./build/test/RecurringScheduleOperations replace ROUTE_ID BODY.json
+```
+
+For example, a replacement object can contain `{"schedule_uid":"SCHEDULE_UID","member_id":12345}`;
+the service determines required fields for the selected route. No arguments print
+usage without a request. Hosted CI builds the example and checks the request/error
+contracts with simulated transport and dummy credentials, without live API calls.
 
 ### V5 route status
 
