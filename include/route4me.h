@@ -884,6 +884,21 @@ public:
     /** \brief List recurring route schedules without pagination. */
     int get_route_schedules();
 
+    /** Read one recurring schedule or the schedule attached to a route. */
+    int get_schedule(const char* schedule_uid);
+    int get_route_schedule(const char* route_id);
+
+    /** Preview a route schedule between nonempty start/end date strings
+     * (YYYY-MM-DD). The service validates the date range.
+     */
+    int get_route_schedule_preview(const char* route_id, const char* start, const char* end);
+
+    /** Replace a route's schedule through /route-schedules/replace/{route_id}.
+     * The JSON object is sent unchanged, including its schedule representation.
+     * These four new operations use strict HTTP/JSON error handling.
+     */
+    int replace_route_schedule(const char* route_id, const Json::Value& data);
+
     /** \brief Update a route's recurring schedule using an object body.
     * \param route_id Nonempty route identifier, encoded as one path segment.
     * \param data Fields such as schedule_uid, member_id and vehicle_id; unchanged.
@@ -1388,6 +1403,9 @@ private:
                                       const char* field, bool value);
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
+    int request_recurring_schedule(ReqType method, const char* endpoint, const char* id,
+                                    const Json::Value& data, const Json::Value& options,
+                                    const char* suffix = "");
     int request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };

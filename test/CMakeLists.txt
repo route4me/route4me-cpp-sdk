@@ -214,6 +214,12 @@ if(BUILD_TESTING)
             target_link_options(RouteStatusV5RequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteStatusV5RequestTest COMMAND RouteStatusV5RequestTest)
+
+            add_executable(RecurringScheduleRequestTest RecurringScheduleRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RecurringScheduleRequestTest PRIVATE route4me)
+            target_link_options(RecurringScheduleRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RecurringScheduleRequestTest COMMAND RecurringScheduleRequestTest)
         endif()
     endif()
 endif()
@@ -387,6 +393,13 @@ endif()
 
 ADD_EXECUTABLE(RouteSchedules RouteSchedules.cpp)
 TARGET_LINK_LIBRARIES(RouteSchedules route4me)
+
+add_executable(RecurringScheduleOperations RecurringScheduleOperations.cpp)
+target_link_libraries(RecurringScheduleOperations PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RecurringScheduleOperationsUsage COMMAND RecurringScheduleOperations)
+    set_tests_properties(RecurringScheduleOperationsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RecurringScheduleOperations ")
+endif()
 
 ADD_EXECUTABLE(Zones AvoidanceZones.cpp)
 TARGET_LINK_LIBRARIES(Zones route4me)
