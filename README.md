@@ -722,6 +722,12 @@ constructor API key in the query string:
 | --- | --- |
 | `get_address_book_contact_v5(id)` | GET `/show?address_id=...` |
 | `search_address_book_contacts_v5(filters)` | GET `/index/all` with explicit `offset` and `limit` |
+| `search_address_book_contacts_by_payload_v5(options)` | POST `/index/all` |
+| `get_address_book_page_v5(options)` | GET `/index/pagination` |
+| `get_address_book_page_by_payload_v5(options)` | POST `/index/pagination` |
+| `get_address_book_clusters_v5(options)` | GET `/index/clustering` |
+| `get_address_book_clusters_by_payload_v5(options)` | POST `/index/clustering` |
+| `get_address_book_custom_fields_v5()` | GET `/custom-fields` |
 | `get_address_book_contacts_by_ids_v5(ids)` | POST `/show` with `{"address_ids":[...]}` |
 | `create_address_book_contacts_v5(contacts)` | POST `/batch-create` with `{"data":[...]}` |
 | `update_address_book_contacts_by_ids_v5(ids, changes)` | PUT `/batch-update` with `address_ids` alongside the fields to update |
@@ -745,6 +751,12 @@ empty responses and malformed or ambiguous JSON (including duplicate keys),
 and returns the server JSON without a job
 envelope. The area filter can contain `query`, `bounding_box` and `selected_areas`;
 it is sent as supplied without filling in defaults or removing fields.
+
+Each index call reads one response. For GET pagination, an empty object uses
+the server defaults. Supply positive integers for `page` and `per_page`, and
+a comma-separated string for `fields`. Cluster queries accept `query` and
+`display`. The POST methods send the supplied JSON object as the request body,
+including field arrays, nested filters, sort options or clustering settings.
 
 Batch creation takes a nonempty array of contact objects. For updates by ID,
 the first argument supplies the IDs even if the changes object also contains
@@ -783,6 +795,12 @@ AddressBookV5 update-areas FILTER_JSON_FILE CHANGES_JSON_FILE
 AddressBookV5 delete-many IDS_JSON_FILE
 AddressBookV5 delete-areas FILTER_JSON_FILE
 AddressBookV5 search FILTERS_JSON_FILE
+AddressBookV5 search-body OPTIONS_JSON_FILE
+AddressBookV5 page OPTIONS_JSON_FILE
+AddressBookV5 page-body OPTIONS_JSON_FILE
+AddressBookV5 clusters OPTIONS_JSON_FILE
+AddressBookV5 clusters-body OPTIONS_JSON_FILE
+AddressBookV5 custom-fields
 AddressBookV5 delete-searched FILTERS_JSON_FILE
 ```
 
