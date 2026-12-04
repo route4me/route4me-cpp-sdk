@@ -3070,25 +3070,71 @@ int CRoute4Me::request_recurring_schedule(ReqType method, const char* endpoint, 
     Json::Value query(options);
     query["api_key"] = m_key;
     if (!validate(query)) return m_err_code;
-    if (!id || !*id) {
+    if (method != REQ_POST && (!id || !*id)) {
         m_err_code = ERR_PARAM;
         m_err_msg = "expect a nonempty schedule or route identifier";
         return m_err_code;
     }
-    if (method == REQ_PUT && !data.isObject()) {
+    if ((method == REQ_PUT || method == REQ_POST) && !data.isObject()) {
         m_err_code = ERR_PARAM_TP;
-        m_err_msg = "expect route schedule replacement as a JSON object";
+        m_err_msg = method == REQ_PUT ? "expect route schedule replacement as a JSON object" :
+                                       "expect recurring schedule data as a JSON object";
         return m_err_code;
     }
-    std::string encoded;
-    if (!encode_path_segment(m_curl, id, encoded)) {
-        m_err_code = ERR_CURL;
-        m_err_msg = "cannot encode recurring schedule URL";
-        return m_err_code;
+    std::string url(endpoint);
+    if (method != REQ_POST) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, id, encoded)) {
+            m_err_code = ERR_CURL;
+            m_err_msg = "cannot encode recurring schedule URL";
+            return m_err_code;
+        }
+        url += "/" + encoded + suffix;
     }
-    const std::string url = std::string(endpoint) + "/" + encoded + suffix;
     Json::Value body(data);
     request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::create_master_route(const Json::Value& data)
+{
+    if (request_recurring_schedule(REQ_POST,
+            "https://wh.route4me.com/modules/api/v5.0/recurring-routes/master-routes", nullptr,
+            data, Json::Value(Json::objectValue)) != 0)
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
+        m_err_msg = "expect a boolean master route creation status";
+        return m_err_code = ERR_JSON;
+    }
+    if (!m_json_resp["status"].asBool()) {
+        m_err_msg = "master route creation failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::create_route_schedule(const Json::Value& data)
+{
+    if (request_recurring_schedule(REQ_POST, R5_ROUTE_SCHEDULES_HOST, nullptr,
+            data, Json::Value(Json::objectValue)) != 0)
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("data") || !m_json_resp["data"].isArray()) {
+        m_err_msg = "expect a route schedule data array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::check_scheduled_route_copy(const char* route_id)
+{
+    if (request_recurring_schedule(REQ_GET,
+            "https://wh.route4me.com/modules/api/v5.0/recurring-routes/scheduled-routes/is-copy",
+            route_id, Json::Value(), Json::Value(Json::objectValue)) != 0)
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
+        m_err_msg = "expect a boolean scheduled route copy result";
+        return m_err_code = ERR_JSON;
+    }
     return m_err_code;
 }
 

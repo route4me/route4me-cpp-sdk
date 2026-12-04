@@ -251,6 +251,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RecurringScheduleRequestTest COMMAND RecurringScheduleRequestTest)
 
+            add_executable(MasterRouteScheduleRequestTest MasterRouteScheduleRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(MasterRouteScheduleRequestTest PRIVATE route4me)
+            target_link_options(MasterRouteScheduleRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME MasterRouteScheduleRequestTest COMMAND MasterRouteScheduleRequestTest)
+
             add_executable(RouteListV5RequestTest RouteListV5RequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteListV5RequestTest PRIVATE route4me)
             target_link_options(RouteListV5RequestTest PRIVATE "${curl_wrap_flags}"
@@ -443,6 +449,13 @@ endif()
 
 ADD_EXECUTABLE(RouteSchedules RouteSchedules.cpp)
 TARGET_LINK_LIBRARIES(RouteSchedules route4me)
+
+add_executable(MasterRouteSchedules MasterRouteSchedules.cpp)
+target_link_libraries(MasterRouteSchedules PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME MasterRouteSchedulesUsage COMMAND MasterRouteSchedules)
+    set_tests_properties(MasterRouteSchedulesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: MasterRouteSchedules ")
+endif()
 
 add_executable(RecurringScheduleOperations RecurringScheduleOperations.cpp)
 target_link_libraries(RecurringScheduleOperations PRIVATE route4me)

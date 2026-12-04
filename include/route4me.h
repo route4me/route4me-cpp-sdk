@@ -954,6 +954,19 @@ public:
     /** \brief List recurring route schedules without pagination. */
     int get_route_schedules();
 
+    /** Create a recurring master route or attach a schedule to a route.
+     * Sends an unchanged JSON object; the service validates the supplied fields.
+     * Master creation requires status=true. Route schedule creation retains its
+     * data array envelope. No schedule defaults, retries or polling are added.
+     */
+    int create_master_route(const Json::Value& data);
+    int create_route_schedule(const Json::Value& data);
+    /** Check whether a route is a scheduled copy. Returns zero for either
+     * boolean answer; read get_json_resp()["status"] for true/false. IDs are
+     * nonempty and encoded as one path component. Malformed replies are errors.
+     */
+    int check_scheduled_route_copy(const char* route_id);
+
     /** Read one recurring schedule or the schedule attached to a route. */
     int get_schedule(const char* schedule_uid);
     int get_route_schedule(const char* route_id);
