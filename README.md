@@ -897,6 +897,39 @@ Existing v4 lookup, search, update and deletion methods are unchanged. CI
 builds the example, checks its no-argument usage path and runs offline
 request/response fixtures without provider calls.
 
+## Location and customer lists (v5)
+
+`get_locations_list_v5(options)` sends POST to
+`https://wh.route4me.com/modules/api/v5.0/address-book/locations/list`.
+`get_customers_list_v5(options)` sends POST to
+`https://wh.route4me.com/modules/api/v5.0/customers/list`. These separate resources
+use the constructor's API key in the query and JSON request headers, matching
+the official cURL examples. Existing v4 address-book methods retain their behavior.
+
+Both methods require a JSON object and send it unchanged, including nested
+filters and extension fields. No pagination defaults are inserted and no further
+pages are fetched. Field validation is left to the service. Locations can specify
+`filters`, `selected_areas`, `page`, `per_page`, `group_by`, `selected_fields` and
+`order_by` pairs such as `[["address_alias","asc"]]`. The customer model uses
+`filters`, `page`, `per_page`, string-array `fields` and string-array `order_by`.
+
+The returned JSON is preserved in `get_json_resp()` and `get_raw_resp()`, including
+`items`, location `total_items_count` and any additional metadata. HTTP failures,
+empty responses, malformed or ambiguous JSON and API `errors` return SDK errors.
+These are list reads and do not use the asynchronous job-response envelope.
+
+Set `ROUTE4ME_API_KEY` and supply an object file, for example
+`{"filters":{"search_query":""},"page":1,"per_page":10}` for locations or
+`{"page":1,"per_page":10}` for customers:
+
+```text
+LocationCustomerLists locations REQUEST.json
+LocationCustomerLists customers REQUEST.json
+```
+
+Running without arguments only prints usage. Hosted CI builds the example and
+runs offline request/response regressions using synthetic credentials.
+
 ## Order custom field definitions (v4)
 
 `get_order_custom_user_fields()`, `create_order_custom_user_field(data)`,
