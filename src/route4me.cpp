@@ -1229,6 +1229,69 @@ int CRoute4Me::remove_address_book_contacts_by_areas_v5(const Json::Value& filte
     return m_err_code;
 }
 
+int CRoute4Me::submit_address_book_export_v5(const char* operation, const Json::Value& data)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body(data);
+    const std::string url = std::string(address_book_v5) + "/" + operation;
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::job);
+    return m_err_code;
+}
+
+int CRoute4Me::export_address_book_contacts_by_ids_v5(const Json::Value& address_ids, const char* filename)
+{
+    if (!validate_address_book_ids_v5(address_ids))
+        return m_err_code;
+    if (!filename || !*filename) {
+        m_err_msg = "expect a nonempty export filename";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value body(Json::objectValue);
+    body["ids"] = address_ids;
+    body["filename"] = filename;
+    return submit_address_book_export_v5("export", body);
+}
+
+int CRoute4Me::export_address_book_contacts_by_area_ids_v5(const Json::Value& territory_ids, const char* filename)
+{
+    if (!territory_ids.isArray()) {
+        m_err_msg = "expect an array of string territory identifiers";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (territory_ids.empty() || !filename || !*filename) {
+        m_err_msg = "expect territory identifiers and a nonempty export filename";
+        return m_err_code = ERR_PARAM;
+    }
+    for (const auto& id : territory_ids) {
+        if (!id.isString()) {
+            m_err_msg = "expect string territory identifiers";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (id.asString().empty()) {
+            m_err_msg = "expect nonempty territory identifiers";
+            return m_err_code = ERR_PARAM;
+        }
+    }
+    Json::Value body(Json::objectValue);
+    body["territory_ids"] = territory_ids;
+    body["filename"] = filename;
+    return submit_address_book_export_v5("export-by-area-ids", body);
+}
+
+int CRoute4Me::export_address_book_contacts_by_areas_v5(const Json::Value& filter)
+{
+    if (!filter.isObject()) {
+        m_err_msg = "expect an export area filter as a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value body(Json::objectValue);
+    body["filter"] = filter;
+    return submit_address_book_export_v5("export-by-areas", body);
+}
+
 int CRoute4Me::add_route_notes(const char* route_id, const char* address_id, const char* input_data)
 {
     if (!input_data) {

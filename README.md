@@ -807,6 +807,9 @@ constructor API key in the query string:
 | `update_address_book_contact_v5(id, data)` | PUT `/{id}` with the supplied JSON object |
 | `remove_address_book_contacts_by_ids_v5(ids)` | DELETE `/delete` with `{"address_ids":[...]}` |
 | `remove_address_book_contacts_by_areas_v5(filter)` | DELETE `/delete-by-areas` with `{"filter":{...}}` |
+| `export_address_book_contacts_by_ids_v5(ids, filename)` | POST `/export` with `{"ids":[...],"filename":"..."}` |
+| `export_address_book_contacts_by_area_ids_v5(territory_ids, filename)` | POST `/export-by-area-ids` with `{"territory_ids":[...],"filename":"..."}` |
+| `export_address_book_contacts_by_areas_v5(filter)` | POST `/export-by-areas` with `{"filter":{...}}` |
 
 Single IDs must be nonempty strings. Update IDs are encoded as one path
 component. ID arrays must be nonempty and contain integers, including full-width
@@ -832,13 +835,13 @@ the first argument supplies the IDs even if the changes object also contains
 `address_ids`. Both calls return the server JSON, including its `results`
 array. An update by areas requires a nonempty filter object.
 
-The area update, the two v5 deletion methods and both job reads expose a job response in `get_json_resp()`:
+The area update, the v5 deletion and export methods, and both job reads expose a job response in `get_json_resp()`:
 `{"status":202,"jobId":"...","location":"...","data":null}`. `status` is
 the HTTP status; `jobId` and `location` come from `X-Job-Id` and `Location`
 headers (empty strings if absent). `data` contains the server JSON, or null
 for an empty HTTP 202 response. A 202 response to a submission means the job was
 accepted. Pass the job ID to the status or result method to read the next state.
-Each call makes one GET request and encodes the ID as a single path segment.
+Each job read makes one GET request and encodes the ID as a single path segment.
 
 A status read can return HTTP 200 while the job runs. Its `runningTime` field
 contains the `X-R4M-Async-Job-Running-Time` header in seconds as a string, or
@@ -847,6 +850,36 @@ server's `data.status` (`processed` or `failed`) when a body is present.
 The caller chooses when to request the result. A result read reports HTTP
 errors through the SDK error code and preserves the raw response body.
 The depot list returns the server's JSON directly.
+
+Exports by address IDs require a nonempty integer array. Exports by territory
+IDs require a nonempty array of nonempty strings; values such as `"00123"`
+remain strings. Both take a nonempty filename. Area exports take a filter
+object, including its optional `filename`, geographic selection and other
+fields, without rewriting it. Arrays retain their order and duplicates.
+These methods implement the JSON-body variants in the pinned
+[Node resource](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/address-book-v5.js#L827),
+[PHP resource](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/AddressBook/AddressBook.php#L787)
+and [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBookContactsManagerV5.cs#L682).
+The separate optional filename/extension query parameters described by the
+OpenAPI schema are not exposed by these signatures.
+
+The `AddressBookExports` example submits one request and prints the job
+envelope. It does not poll, follow the response location or download a file.
+Set `ROUTE4ME_API_KEY` and choose one action; no arguments only print usage:
+
+```text
+AddressBookExports ids IDS.json contacts.csv
+AddressBookExports territories TERRITORY_IDS.json contacts.csv
+AddressBookExports areas FILTER.json
+```
+
+For these export actions, `IDS.json` can contain `[12345,67890]`,
+`TERRITORY_IDS.json` can contain `["area-one","area-two"]`, and `FILTER.json`
+can contain:
+
+```json
+{"filename":"contacts.csv","selected_areas":[{"type":"circle","value":{"center":{"lat":38.024654,"lng":-77.338814},"distance":10000}}]}
+```
 
 Set `ROUTE4ME_API_KEY` and select an operation in the `AddressBookV5`
 example. Running it without arguments prints usage:
