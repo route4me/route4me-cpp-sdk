@@ -3958,6 +3958,7 @@ int CRoute4Me::request_route_collection_v5(ReqType method, const char* path,
 
 int CRoute4Me::request_route_filter_lookup(bool lookup, const Json::Value& data)
 {
+    Json::Value body(data);
     m_raw_resp.clear();
     m_json_resp = Json::Value();
     m_err_msg.clear();
@@ -3966,11 +3967,11 @@ int CRoute4Me::request_route_filter_lookup(bool lookup, const Json::Value& data)
         m_err_msg = "expect an API key";
         return m_err_code = ERR_PARAM;
     }
-    if (!data.isObject()) {
+    if (!body.isObject()) {
         m_err_msg = "expect a route query object";
         return m_err_code = ERR_PARAM_TP;
     }
-    Json::Value query(Json::objectValue), body(data);
+    Json::Value query(Json::objectValue);
     query["api_key"] = m_key;
     const char* url = lookup
         ? "https://wh.route4me.com/modules/api/v5.0/routes/lookup-for-new-destination"

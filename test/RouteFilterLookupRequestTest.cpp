@@ -53,7 +53,16 @@ bool requests(CRoute4Me& sdk, const Json::Value (&bodies)[2])
     Json::Value ids(bodies[1]); ids.removeMember("scheduled_for");
     ids["route_ids"].append("r /&+"); ids["route_ids"].append("r /&+");
     response = "[]";
-    return sdk.lookup_routes_for_new_destination_v5(ids) == 0 && matches(true, ids);
+    CHECK(sdk.lookup_routes_for_new_destination_v5(ids) == 0 && matches(true, ids));
+    // A caller may pass the previous parsed reply (or a nested object) directly.
+    response = R"({"data":[],"next_request":{"filters":{"route_id":"next"}}})";
+    CHECK(sdk.get_routes_by_filter_v51(bodies[0]) == 0);
+    const Json::Value next(sdk.get_json_resp()["next_request"]);
+    response = R"({"data":[]})";
+    CHECK(sdk.get_routes_by_filter_v51(sdk.get_json_resp()["next_request"]) == 0 && matches(false, next));
+    const Json::Value previous(sdk.get_json_resp());
+    response = "[]";
+    return sdk.lookup_routes_for_new_destination_v5(sdk.get_json_resp()) == 0 && matches(true, previous);
 }
 
 bool validation(CRoute4Me& sdk, const Json::Value (&bodies)[2])
