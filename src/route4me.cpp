@@ -2314,6 +2314,23 @@ int CRoute4Me::get_account_profile_v5()
     return m_err_code;
 }
 
+int CRoute4Me::get_member_capabilities_v4()
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    Json::Value body;
+    if (!request_json(REQ_GET, "https://api.route4me.com/api/member/capabilities.php",
+                      query, body, JsonResponseMode::strict))
+        return m_err_code;
+    if (!m_json_resp.isObject()) {
+        m_err_msg = "expect a member capabilities object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_account_preferred_unit_v5(std::string& unit)
 {
     if (get_account_profile_v5() != 0)
@@ -3338,6 +3355,59 @@ int CRoute4Me::get_subusers()
     return m_err_code;
 }
 
+int CRoute4Me::write_user_v4(ReqType method, const Json::Value& member)
+{
+    if (!member.isObject()) {
+        m_err_msg = "expect a member object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (method != REQ_POST) {
+        const auto& id = member["member_id"];
+        if (!((id.isString() && !id.asString().empty()) ||
+              (id.type() == Json::intValue && id.asInt64() > 0) ||
+              (id.type() == Json::uintValue && id.asUInt64() > 0))) {
+            m_err_msg = "expect a member_id string or positive integer";
+            return m_err_code = ERR_PARAM;
+        }
+    }
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    Json::Value body(member);
+    if (!request_json(method, "https://api.route4me.com/api.v4/user.php", query, body, JsonResponseMode::strict))
+        return m_err_code;
+    if (method == REQ_DELETE) {
+        const Json::Value& result = m_json_resp;
+        if (!result.isObject() || !result["status"].isBool()) {
+            m_err_msg = "expect boolean status in member deletion response";
+            return m_err_code = ERR_JSON;
+        }
+        if (!result["status"].asBool()) {
+            m_err_msg = "member deletion failed";
+            return m_err_code = ERR_API;
+        }
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::create_user_v4(const Json::Value& member)
+{
+    return write_user_v4(REQ_POST, member);
+}
+
+int CRoute4Me::update_user_v4(const Json::Value& member)
+{
+    return write_user_v4(REQ_PUT, member);
+}
+
+int CRoute4Me::delete_user_v4(const Json::Value& member_id)
+{
+    Json::Value member(Json::objectValue);
+    member["member_id"] = member_id;
+    return write_user_v4(REQ_DELETE, member);
+}
+
 int CRoute4Me::validate_session(const char *session_id, const char *member_id, const char *format)
 {
     Json::Value props(Json::objectValue);
@@ -3533,6 +3603,56 @@ int CRoute4Me::get_vehicle_profile_by_license_plate(const char* license_plate)
     Json::Value body;
     const std::string url = std::string(vehicles_v5) + "/license";
     request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_vehicle_track_v5(const char* vehicle_id)
+{
+    return get_vehicle_track_v5(vehicle_id, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_vehicle_track_v5(const char* vehicle_id, const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    if (!vehicle_id || !*vehicle_id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty vehicle ID";
+        return m_err_code;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject() ||
+            ((it.name() == "start" || it.name() == "end") && !it->isString())) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect string track dates and non-null scalar query options";
+            return m_err_code;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    std::string encoded;
+    if (!encode_path_segment(m_curl, vehicle_id, encoded)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode vehicle ID";
+        return m_err_code;
+    }
+    const std::string url = std::string(vehicles_v5) + "/" + encoded + "/track";
+    Json::Value body;
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::search_vehicles_v5(const Json::Value& data)
+{
+    if (!validate(data))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    const std::string url = std::string(vehicles_v5) + "/search";
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::strict);
     return m_err_code;
 }
 

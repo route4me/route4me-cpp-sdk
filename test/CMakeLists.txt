@@ -155,6 +155,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehicleAssignmentRequestTest COMMAND VehicleAssignmentRequestTest)
 
+            add_executable(VehicleTrackingRequestTest VehicleTrackingRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(VehicleTrackingRequestTest PRIVATE route4me)
+            target_link_options(VehicleTrackingRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME VehicleTrackingRequestTest COMMAND VehicleTrackingRequestTest)
+
             add_executable(RouteOperationsRequestTest RouteOperationsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteOperationsRequestTest PRIVATE route4me)
             target_link_options(RouteOperationsRequestTest PRIVATE "${curl_wrap_flags}"
@@ -515,6 +521,13 @@ endif()
 ADD_EXECUTABLE(GetSubUsers GetSubUsers.cpp)
 TARGET_LINK_LIBRARIES(GetSubUsers route4me)
 
+add_executable(V4MemberWrite V4MemberWrite.cpp)
+target_link_libraries(V4MemberWrite PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME V4MemberWriteUsage COMMAND V4MemberWrite)
+    set_tests_properties(V4MemberWriteUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: V4MemberWrite")
+endif()
+
 ADD_EXECUTABLE(ValidateSession ValidateSession.cpp)
 TARGET_LINK_LIBRARIES(ValidateSession route4me)
 
@@ -526,6 +539,13 @@ TARGET_LINK_LIBRARIES(GetConfig route4me)
 
 ADD_EXECUTABLE(GetVehicles GetVehicles.cpp)
 TARGET_LINK_LIBRARIES(GetVehicles route4me)
+
+add_executable(VehicleTracking VehicleTracking.cpp)
+target_link_libraries(VehicleTracking PRIVATE route4me)
+if (BUILD_TESTING)
+    add_test(NAME VehicleTrackingUsage COMMAND VehicleTracking)
+    set_tests_properties(VehicleTrackingUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: VehicleTracking ")
+endif()
 
 add_executable(VehicleAssignment VehicleAssignment.cpp)
 target_link_libraries(VehicleAssignment PRIVATE route4me)

@@ -803,6 +803,8 @@ public:
 
     /** Read the authenticated account profile. The returned object can include credentials. */
     int get_account_profile_v5();
+    /** Read the capability object for the constructor's API key. */
+    int get_member_capabilities_v4();
     /** Read the account owner's preferred_units using the profile's root_member_id.
     * On success, unit contains the string from the owner record. On error, unit is unchanged.
     */
@@ -1061,6 +1063,13 @@ public:
      */
     int get_subusers();
 
+    /** Create a v4 member with a JSON object of member fields. */
+    int create_user_v4(const Json::Value& member);
+    /** Update a v4 member. The JSON object must include member_id. */
+    int update_user_v4(const Json::Value& member);
+    /** Delete one v4 member. Accepts a positive integer or a nonempty string ID. */
+    int delete_user_v4(const Json::Value& member_id);
+
     /**
      * \brief Validate session
      * \param session id
@@ -1114,6 +1123,19 @@ public:
 
     /** Read the v5 vehicle/profile information for a nonempty license plate. */
     int get_vehicle_profile_by_license_plate(const char* license_plate);
+
+    /** Read a v5 vehicle track. The nonempty ID is encoded as one path component.
+     * Options include string start/end dates; other non-null scalar options are
+     * forwarded without changing the caller. Empty strings are omitted and
+     * booleans use 1/0. The constructor API key wins.
+     */
+    int get_vehicle_track_v5(const char* vehicle_id);
+    int get_vehicle_track_v5(const char* vehicle_id, const Json::Value& options);
+
+    /** Search v5 vehicles with an unchanged JSON object containing vehicle_ids,
+     * lat and lng. The service validates fields; the response is a vehicle array.
+     */
+    int search_vehicles_v5(const Json::Value& data);
 
     /** Temporarily assign a v5 vehicle using an unchanged JSON object.
      * Fields normally include assigned_member_id, expires_at, a vehicle ID or
@@ -1310,6 +1332,7 @@ private:
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,
                              const Json::Value& data, const Json::Value& options);
+    int write_user_v4(ReqType method, const Json::Value& member);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
