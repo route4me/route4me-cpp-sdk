@@ -5,6 +5,7 @@
 
 namespace simulated_curl {
 CapturedRequest captured;
+void (*onRequest)(const CapturedRequest&) = nullptr;
 std::string response = "{\"status\":true,\"extension\":null}";
 std::string responseHeaders;
 long status = 200;
@@ -85,6 +86,8 @@ extern "C" CURLcode __wrap_curl_easy_perform(CURL*)
     usedHeaderCallback = headerReceiver != nullptr;
     if (!customMethod.empty())
         captured.method = customMethod;
+    if (onRequest)
+        onRequest(captured);
     if (transferResult != CURLE_OK)
         return transferResult;
     if (!receiver || !receiverData)

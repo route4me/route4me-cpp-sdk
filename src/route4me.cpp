@@ -2226,6 +2226,49 @@ int CRoute4Me::get_activity_feed()
     return get_activity_feed(Json::Value(Json::objectValue));
 }
 
+int CRoute4Me::get_account_profile_v5()
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    Json::Value body;
+    request_json(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/profile-api",
+                 query, body, JsonResponseMode::strict);
+    if (m_err_code == 0 && !m_json_resp.isObject()) {
+        m_err_msg = "expect an account profile object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_account_preferred_unit_v5(std::string& unit)
+{
+    if (get_account_profile_v5() != 0)
+        return m_err_code;
+    const Json::Value& profile = m_json_resp;
+    const auto& owner = profile["root_member_id"];
+    if (!((owner.type() == Json::intValue && owner.asInt64() > 0) ||
+          (owner.type() == Json::uintValue && owner.asUInt64() > 0))) {
+        m_err_msg = "expect a positive integer root_member_id in the account profile";
+        return m_err_code = ERR_JSON;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["member_id"] = owner.asString();
+    Json::Value body;
+    request_json(REQ_GET, "https://api.route4me.com/api.v4/user.php", query, body, JsonResponseMode::strict);
+    if (m_err_code != 0)
+        return m_err_code;
+    const Json::Value& member = m_json_resp;
+    if (!member.isObject() || !member["preferred_units"].isString()) {
+        m_err_msg = "expect preferred_units as a string in the owner record";
+        return m_err_code = ERR_JSON;
+    }
+    unit = member["preferred_units"].asString();
+    return 0;
+}
+
 int CRoute4Me::get_account_activities(int offset, int limit)
 {
     if (offset < 0 || limit < 0) {
