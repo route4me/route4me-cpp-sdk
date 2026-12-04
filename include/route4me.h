@@ -856,6 +856,21 @@ public:
     */
     int get_users();
 
+    /** List v5 team users. The service's JSON response is available through get_json_resp(). */
+    int get_team_users();
+
+    /** Create a v5 team user from an unchanged JSON object. Field validation belongs to the service. */
+    int create_team_user(const Json::Value& data);
+
+    /** Read one v5 team user. Supply the user ID as a nonempty string, encoded as one path segment. */
+    int get_team_user(const char* user_id);
+
+    /** Patch one v5 team user with an unchanged JSON object. */
+    int update_team_user(const char* user_id, const Json::Value& data);
+
+    /** Delete one v5 team user by its nonempty ID. */
+    int delete_team_user(const char* user_id);
+
     /** \brief authentification of user
      * \param - structure with user credentials
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -1213,6 +1228,7 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);

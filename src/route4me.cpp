@@ -2559,6 +2559,69 @@ int CRoute4Me::save_address_barcodes(const Json::Value& data)
     return m_err_code;
 }
 
+int CRoute4Me::get_team_users()
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/team/users",
+                 query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::request_team_user(ReqType method, const char* user_id, const Json::Value& data)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if ((method == REQ_POST || method == REQ_PATCH) && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect team user data as a JSON object";
+        return m_err_code;
+    }
+    std::string url("https://wh.route4me.com/modules/api/v5.0/team/users");
+    if (method != REQ_POST) {
+        if (!user_id || !*user_id) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect nonempty team user ID";
+            return m_err_code;
+        }
+        std::string encoded;
+        if (!encode_path_segment(m_curl, user_id, encoded)) {
+            m_err_code = ERR_CURL;
+            m_err_msg = "cannot encode team user URL";
+            return m_err_code;
+        }
+        url += "/" + encoded;
+    }
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::create_team_user(const Json::Value& data)
+{
+    return request_team_user(REQ_POST, nullptr, data);
+}
+
+int CRoute4Me::get_team_user(const char* user_id)
+{
+    return request_team_user(REQ_GET, user_id, Json::Value());
+}
+
+int CRoute4Me::update_team_user(const char* user_id, const Json::Value& data)
+{
+    return request_team_user(REQ_PATCH, user_id, data);
+}
+
+int CRoute4Me::delete_team_user(const char* user_id)
+{
+    return request_team_user(REQ_DELETE, user_id, Json::Value());
+}
+
 int CRoute4Me::get_users()
 {
     Json::Value props(Json::objectValue);

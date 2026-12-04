@@ -1347,6 +1347,52 @@ An ID file contains `["VEHICLE_ID_1","VEHICLE_ID_2"]`; an update file can contai
 modify only the explicitly listed vehicles. CI builds the example, checks its
 no-argument usage and runs offline transport fixtures with dummy credentials.
 
+### V5 team users
+
+Five additive methods use `https://wh.route4me.com/modules/api/v5.0/team/users`
+with the constructor API key in the query:
+
+- `get_team_users()` sends GET to the collection, once, without pagination options.
+- `create_team_user(data)` sends POST with an unchanged JSON object.
+- `get_team_user(user_id)` sends GET to `/{user_id}`.
+- `update_team_user(user_id, data)` sends PATCH to `/{user_id}` with an unchanged JSON object.
+- `delete_team_user(user_id)` sends DELETE to `/{user_id}` without a body.
+
+Supply the numeric user ID as a nonempty string. It is encoded as one path
+component without narrowing; the service validates its value. Create and update
+preserve fields such as `member_first_name`, `member_email`, `OWNER_MEMBER_ID`,
+`READONLY_USER`, and nested extensions. The service validates field requirements
+and permissions. Existing `get_users()`, `get_subusers()` and `modify_member()`
+keep their original interfaces and request behavior.
+
+Read the full JSON response with `get_json_resp()` and the unmodified body with
+`get_raw_resp()`. The official schema describes an array of team users; response
+objects are also preserved rather than flattened. HTTP errors, empty replies,
+malformed or ambiguous JSON, and API `errors` use the SDK's existing error codes.
+
+The [official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/team-management.json),
+[Node SDK](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/team-management.js)
+and [cURL examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/TeamManagement)
+confirm these paths, verbs, JSON bodies and query authentication. Update and
+delete require an ID path segment; they are not collection operations.
+
+Set `ROUTE4ME_API_KEY`, then choose one explicit action:
+
+```text
+./build/test/TeamUsers list
+./build/test/TeamUsers get USER_ID
+./build/test/TeamUsers create BODY.json
+./build/test/TeamUsers update USER_ID BODY.json
+./build/test/TeamUsers delete USER_ID
+```
+
+Create, update and delete modify team users. Put the desired fields in a JSON
+object file; for example, an update can contain `{"member_first_name":"Example"}`.
+The example performs only the selected request and prints its success or error
+code without echoing user records. Hosted CI builds it, checks no-argument usage
+and runs deterministic request regressions with simulated transport and dummy
+credentials. It makes no live account or permission changes during testing.
+
 ### More examples
 
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run
