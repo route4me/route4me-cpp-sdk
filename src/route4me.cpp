@@ -4119,6 +4119,25 @@ int CRoute4Me::get_device_location_history_raw(const Json::Value& filters)
     return request_device_history(filters, true);
 }
 
+int CRoute4Me::get_device_tracking_history_v5(const std::string& vehicle_id)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty() || vehicle_id.empty()) {
+        m_err_msg = "an API key and vehicle ID are required for device GPS history";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["format"] = "json";
+    query["vehicle_id"] = vehicle_id;
+    if (!validate(query)) return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/gps",
+                 query, body, JsonResponseMode::json_value);
+    return m_err_code;
+}
+
 int CRoute4Me::export_tracking_history_v5(const Json::Value& filters)
 {
     if (!validate(filters))
@@ -5744,7 +5763,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
                                 JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header)
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
-    const bool strict_json_response = mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count;
+    const bool strict_json_response = mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count ||
+                                      mode == JsonResponseMode::json_value;
     const bool raw_response = mode == JsonResponseMode::raw;
     if (!m_curl) {
         m_err_code = ERR_CURL;
@@ -5908,7 +5928,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             reader["failIfExtra"] = true;
             if (strict_json_response || (job_response && method == REQ_GET))
                 Json::CharReaderBuilder::strictMode(&reader.settings_);
-            if (mode == JsonResponseMode::destination_count)
+            if (mode == JsonResponseMode::destination_count || mode == JsonResponseMode::json_value)
                 reader["strictRoot"] = false;
             std::istringstream input(m_raw_resp);
             std::string errors;
