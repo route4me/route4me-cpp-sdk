@@ -371,6 +371,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteCustomDataRequestTest COMMAND RouteCustomDataRequestTest)
 
+            add_executable(RouteDestinationQueryRequestTest RouteDestinationQueryRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteDestinationQueryRequestTest PRIVATE route4me)
+            target_link_options(RouteDestinationQueryRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteDestinationQueryRequestTest COMMAND RouteDestinationQueryRequestTest)
+
             add_executable(RouteBreakRequestTest RouteBreakRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteBreakRequestTest PRIVATE route4me)
             target_link_options(RouteBreakRequestTest PRIVATE "${curl_wrap_flags}"
@@ -647,6 +653,13 @@ target_link_libraries(RouteCustomData PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME RouteCustomDataUsage COMMAND RouteCustomData)
     set_tests_properties(RouteCustomDataUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteCustomData ")
+endif()
+
+add_executable(RouteDestinationQueries RouteDestinationQueries.cpp)
+target_link_libraries(RouteDestinationQueries PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteDestinationQueriesUsage COMMAND RouteDestinationQueries)
+    set_tests_properties(RouteDestinationQueriesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteDestinationQueries ")
 endif()
 
 add_executable(RouteBreaks RouteBreaks.cpp)
