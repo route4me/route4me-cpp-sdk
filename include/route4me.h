@@ -780,6 +780,8 @@ public:
 
     /** Read the authenticated account profile. The returned object can include credentials. */
     int get_account_profile_v5();
+    /** Read the capability object for the constructor's API key. */
+    int get_member_capabilities_v4();
     /** Read the account owner's preferred_units using the profile's root_member_id.
     * On success, unit contains the string from the owner record. On error, unit is unchanged.
     */
@@ -863,6 +865,12 @@ public:
     */
     int get_users();
 
+    /** Read one page from the v4 member directory. Both parameters must be nonnegative. */
+    int get_users_page_v4(int limit, int offset);
+
+    /** Read the v4 member record identified by the supplied nonempty member_id. */
+    int get_user_v4(const std::string& member_id);
+
     /** List v5 team users. The service's JSON response is available through get_json_resp(). */
     int get_team_users();
 
@@ -877,6 +885,13 @@ public:
 
     /** Delete one v5 team user by its nonempty ID. */
     int delete_team_user(const char* user_id);
+
+    /** Insert a nonempty array of team-user JSON objects in one request.
+     * Preserves each object and array order. Optional conflicts is fail, overwrite
+     * or skip; nullptr omits it. Read the service JSON with get_json_resp().
+     * Uses /team/bulk-insert with constructor API-key query authentication.
+     */
+    int bulk_create_team_users(const Json::Value& users, const char* conflicts = nullptr);
 
     /** \brief authentification of user
      * \param - structure with user credentials
@@ -1003,18 +1018,18 @@ public:
     int get_street_address(int seqno);
 
     /**
-     * \brief Get one street data
-     * \param address data - zip code and house number
-     * \param limit - not used if set to -1
-     * \param offset - not used if set to -1
+     * \brief Get rapid street data for a postal code, optionally filtered by house number.
+     * \param data Postal code and optional house number.
+     * \param offset First result. A negative offset omits pagination.
+     * \param limit Number of results to request when supplying an offset.
      * \return \c 0 if the response was successfully received, \c error code if an error occurred.
      */
-    int get_street_address(const AddressData& data, int limit = -1, int offset = -1);
+    int get_street_address(const AddressData& data, int offset = -1, int limit = -1);
 
     /**
-     * \brief Get one street data
-     * \param offset - not applied if equals -1
-     * \param limit - not applied if set to -1
+     * \brief Get rapid street data with optional pagination.
+     * \param limit Number of results to request when supplying an offset.
+     * \param offset First result. A negative offset omits pagination.
      * \return \c 0 if the response was successfully received, \c error code if an error occurred.
      */
     int get_all_streets(int limit = -1, int offset = -1);
@@ -1085,6 +1100,19 @@ public:
 
     /** Read the v5 vehicle/profile information for a nonempty license plate. */
     int get_vehicle_profile_by_license_plate(const char* license_plate);
+
+    /** Read a v5 vehicle track. The nonempty ID is encoded as one path component.
+     * Options include string start/end dates; other non-null scalar options are
+     * forwarded without changing the caller. Empty strings are omitted and
+     * booleans use 1/0. The constructor API key wins.
+     */
+    int get_vehicle_track_v5(const char* vehicle_id);
+    int get_vehicle_track_v5(const char* vehicle_id, const Json::Value& options);
+
+    /** Search v5 vehicles with an unchanged JSON object containing vehicle_ids,
+     * lat and lng. The service validates fields; the response is a vehicle array.
+     */
+    int search_vehicles_v5(const Json::Value& data);
 
     /** Temporarily assign a v5 vehicle using an unchanged JSON object.
      * Fields normally include assigned_member_id, expires_at, a vehicle ID or
@@ -1245,6 +1273,29 @@ public:
     /** Mark or clear a member's departure from a route address. */
     int mark_address_departed(const char* route_id, const char* address_id, bool departed, int member_id);
 
+    /** PUT /actions/address/update_address_visited.php with a member ID.
+     * Success requires a JSON object with boolean status=true. A false status
+     * returns ERR_API; missing or invalid status returns ERR_JSON. The server
+     * response remains available. Existing destination status methods are unchanged.
+     */
+    int mark_address_visited_action(const char* route_id, const char* address_id, bool visited,
+                                    Json::Int64 member_id);
+    /** GET /api/route/mark_address_departed.php. The three-argument overload
+     * omits member_id; the other sends the explicit full-width member ID.
+     * Uses the same response rules as mark_address_visited_action.
+     */
+    int mark_address_departed_get(const char* route_id, const char* address_id, bool departed);
+    int mark_address_departed_get(const char* route_id, const char* address_id, bool departed,
+                                  Json::Int64 member_id);
+    /** GET /actions/address/update_address_visited.php. Returns the integer
+     * affected-address count in get_json_resp(). A nonnegative count, including
+     * zero, succeeds; an invalid or negative count returns ERR_JSON.
+     * The three-argument overload omits member_id.
+     */
+    int mark_address_visited_get(const char* route_id, const char* address_id, bool visited);
+    int mark_address_visited_get(const char* route_id, const char* address_id, bool visited,
+                                 Json::Int64 member_id);
+
     /** Update the detected visit flag on a v4 route destination. */
     int mark_address_detected_visited(const char* route_id, const char* destination_id, bool visited);
     /** Update the detected departure flag on a v4 route destination. */
@@ -1279,7 +1330,10 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count };
+    int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
+                               const char* address_id, const char* field, bool value,
+                               const Json::Value& member_id, JsonResponseMode mode);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
                   JsonResponseMode mode);

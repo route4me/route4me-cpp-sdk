@@ -119,6 +119,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME TeamUserRequestTest COMMAND TeamUserRequestTest)
 
+            add_executable(BulkTeamUserRequestTest BulkTeamUserRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(BulkTeamUserRequestTest PRIVATE route4me)
+            target_link_options(BulkTeamUserRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME BulkTeamUserRequestTest COMMAND BulkTeamUserRequestTest)
+
             add_executable(OrdersV5RequestTest OrdersV5RequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrdersV5RequestTest PRIVATE route4me)
             target_link_options(OrdersV5RequestTest PRIVATE "${curl_wrap_flags}"
@@ -149,6 +155,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehicleAssignmentRequestTest COMMAND VehicleAssignmentRequestTest)
 
+            add_executable(VehicleTrackingRequestTest VehicleTrackingRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(VehicleTrackingRequestTest PRIVATE route4me)
+            target_link_options(VehicleTrackingRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME VehicleTrackingRequestTest COMMAND VehicleTrackingRequestTest)
+
             add_executable(RouteOperationsRequestTest RouteOperationsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteOperationsRequestTest PRIVATE route4me)
             target_link_options(RouteOperationsRequestTest PRIVATE "${curl_wrap_flags}"
@@ -172,6 +184,12 @@ if(BUILD_TESTING)
             target_link_options(SaveGeocodedRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME SaveGeocodedRequestTest COMMAND SaveGeocodedRequestTest)
+
+            add_executable(DestinationStatusVariantsRequestTest DestinationStatusVariantsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DestinationStatusVariantsRequestTest PRIVATE route4me)
+            target_link_options(DestinationStatusVariantsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DestinationStatusVariantsRequestTest COMMAND DestinationStatusVariantsRequestTest)
         endif()
     endif()
 endif()
@@ -235,6 +253,13 @@ endif()
 ADD_EXECUTABLE(AddressBook AddressBook.cpp)
 TARGET_LINK_LIBRARIES(AddressBook route4me)
 
+add_executable(DestinationStatusVariants DestinationStatusVariants.cpp)
+target_link_libraries(DestinationStatusVariants PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DestinationStatusVariantsUsage COMMAND DestinationStatusVariants)
+    set_tests_properties(DestinationStatusVariantsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DestinationStatusVariants ")
+endif()
+
 ADD_EXECUTABLE(AddressBookOperations AddressBookOperations.cpp)
 TARGET_LINK_LIBRARIES(AddressBookOperations route4me)
 
@@ -247,9 +272,13 @@ endif()
 
 add_executable(AccountProfile AccountProfile.cpp)
 target_link_libraries(AccountProfile PRIVATE route4me)
+add_executable(MemberReads MemberReads.cpp)
+target_link_libraries(MemberReads PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME AccountProfileUsage COMMAND AccountProfile)
     set_tests_properties(AccountProfileUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AccountProfile")
+    add_test(NAME MemberReadsUsage COMMAND MemberReads)
+    set_tests_properties(MemberReadsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: MemberReads")
 endif()
 
 add_executable(LocationCustomerLists LocationCustomerLists.cpp)
@@ -498,6 +527,13 @@ TARGET_LINK_LIBRARIES(GetConfig route4me)
 ADD_EXECUTABLE(GetVehicles GetVehicles.cpp)
 TARGET_LINK_LIBRARIES(GetVehicles route4me)
 
+add_executable(VehicleTracking VehicleTracking.cpp)
+target_link_libraries(VehicleTracking PRIVATE route4me)
+if (BUILD_TESTING)
+    add_test(NAME VehicleTrackingUsage COMMAND VehicleTracking)
+    set_tests_properties(VehicleTrackingUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: VehicleTracking ")
+endif()
+
 add_executable(VehicleAssignment VehicleAssignment.cpp)
 target_link_libraries(VehicleAssignment PRIVATE route4me)
 if(BUILD_TESTING)
@@ -524,6 +560,13 @@ TARGET_LINK_LIBRARIES(Vendors route4me)
 
 ADD_EXECUTABLE(VehicleProfiles VehicleProfiles.cpp)
 TARGET_LINK_LIBRARIES(VehicleProfiles route4me)
+
+add_executable(BulkTeamUsers BulkTeamUsers.cpp)
+target_link_libraries(BulkTeamUsers PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME BulkTeamUsersUsage COMMAND BulkTeamUsers)
+    set_tests_properties(BulkTeamUsersUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: BulkTeamUsers ")
+endif()
 
 add_executable(TeamUsers TeamUsers.cpp)
 target_link_libraries(TeamUsers PRIVATE route4me)
