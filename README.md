@@ -931,6 +931,7 @@ constructor API key in the query string:
 | `get_address_book_custom_fields_v5()` | GET `/custom-fields` |
 | `get_address_book_contacts_by_ids_v5(ids)` | POST `/show` with `{"address_ids":[...]}` |
 | `create_address_book_contacts_v5(contacts)` | POST `/batch-create` with `{"data":[...]}` |
+| `create_address_book_contact_v5(contact)` | POST directly to the addresses collection with a single contact object |
 | `update_address_book_contacts_by_ids_v5(ids, changes)` | PUT `/batch-update` with `address_ids` alongside the fields to update |
 | `update_address_book_contacts_by_areas_v5(filter, changes)` | PUT `/update-by-areas` with `{"filter":{...},"data":{...}}` |
 | `get_address_book_depots_v5()` | GET `/depots` |
@@ -1024,6 +1025,7 @@ AddressBookV5 job-result JOB_ID
 AddressBookV5 get-many IDS_JSON_FILE
 AddressBookV5 update CONTACT_ID CONTACT_JSON_FILE
 AddressBookV5 create-many CONTACTS_JSON_FILE
+AddressBookV5 create CONTACT_JSON_FILE
 AddressBookV5 update-many IDS_JSON_FILE CHANGES_JSON_FILE
 AddressBookV5 update-areas FILTER_JSON_FILE CHANGES_JSON_FILE
 AddressBookV5 delete-many IDS_JSON_FILE

@@ -1280,6 +1280,17 @@ int CRoute4Me::get_address_book_job_result_v5(const char* job_id)
     return get_address_book_job_v5(job_id, JsonResponseMode::job);
 }
 
+int CRoute4Me::create_address_book_contact_v5(const Json::Value& contact)
+{
+    if (!validate(contact))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(contact);
+    request_json(REQ_POST, address_book_v5, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::create_address_book_contacts_v5(const Json::Value& contacts)
 {
     Json::Value query(Json::objectValue);

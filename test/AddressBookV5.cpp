@@ -25,6 +25,7 @@ struct JsonAction {
 
 static const JsonAction actions[] = {
     {"get-many", Json::arrayValue, &CRoute4Me::get_address_book_contacts_by_ids_v5},
+    {"create", Json::objectValue, &CRoute4Me::create_address_book_contact_v5},
     {"create-many", Json::arrayValue, &CRoute4Me::create_address_book_contacts_v5},
     {"delete-many", Json::arrayValue, &CRoute4Me::remove_address_book_contacts_by_ids_v5},
     {"delete-areas", Json::objectValue, &CRoute4Me::remove_address_book_contacts_by_areas_v5},
@@ -53,7 +54,7 @@ int main(int argc, char** argv)
                        ((action == "depots" || action == "custom-fields") && argc == 2);
     if (!valid) {
         std::cout << "Usage: AddressBookV5 get ID | get-many IDS.json | update ID CONTACT.json |\n"
-                  << "  create-many CONTACTS.json | update-many IDS.json CHANGES.json |\n"
+                  << "  create CONTACT.json | create-many CONTACTS.json | update-many IDS.json CHANGES.json |\n"
                   << "  update-areas FILTER.json CHANGES.json |\n"
                   << "  search-body OPTIONS.json | page OPTIONS.json | page-body OPTIONS.json |\n"
                   << "  clusters OPTIONS.json | clusters-body OPTIONS.json | custom-fields |\n"

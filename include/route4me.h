@@ -526,6 +526,8 @@ public:
     int get_address_book_custom_fields_v5();
     /** Get v5 contacts by a nonempty JSON array of integer identifiers. */
     int get_address_book_contacts_by_ids_v5(const Json::Value& address_ids);
+    /** Create one v5 contact using a contact object and return the service JSON. */
+    int create_address_book_contact_v5(const Json::Value& contact);
     /** Create a nonempty array of contact objects and return the server JSON. */
     int create_address_book_contacts_v5(const Json::Value& contacts);
     /** Apply the same fields to every supplied ID. The explicit IDs take
