@@ -1220,6 +1220,64 @@ int CRoute4Me::get_customers_list_v5(const Json::Value& options)
     return m_err_code;
 }
 
+int CRoute4Me::create_customer_v5(const Json::Value& data)
+{
+    return request_customer_v5(REQ_POST, nullptr, data);
+}
+
+int CRoute4Me::get_customer_v5(const char* customer_id)
+{
+    return request_customer_v5(REQ_GET, customer_id, Json::Value());
+}
+
+int CRoute4Me::update_customer_v5(const char* customer_id, const Json::Value& data)
+{
+    return request_customer_v5(REQ_PUT, customer_id, data);
+}
+
+int CRoute4Me::delete_customer_v5(const char* customer_id)
+{
+    return request_customer_v5(REQ_DELETE, customer_id, Json::Value());
+}
+
+int CRoute4Me::request_customer_v5(ReqType method, const char* customer_id, const Json::Value& data)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for customers";
+        return m_err_code = ERR_PARAM;
+    }
+    if ((method == REQ_POST || method == REQ_PUT) && !data.isObject()) {
+        m_err_msg = "expect customer data as a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://wh.route4me.com/modules/api/v5.0/customers");
+    if (method != REQ_POST) {
+        if (!customer_id || !*customer_id) {
+            m_err_msg = "a customer ID is required";
+            return m_err_code = ERR_PARAM;
+        }
+        std::string encoded;
+        if (!encode_path_segment(m_curl, customer_id, encoded)) {
+            m_err_msg = "cannot encode customer ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    }
+    Json::Value body(data);
+    const auto mode = method == REQ_DELETE ? JsonResponseMode::empty_204 : JsonResponseMode::strict;
+    if (!request_json(method, url.c_str(), query, body, mode)) return m_err_code;
+    if (method != REQ_DELETE && !m_json_resp.isObject()) {
+        m_err_msg = "expect a customer response object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_address_book_query_v5(const char* path, const Json::Value& filters)
 {
     for (const char* field : {"query", "fields", "display"}) {
@@ -1621,6 +1679,11 @@ int CRoute4Me::add_route_notes(const char* route_id, const char* address_id, con
 
 int CRoute4Me::request_custom_note_types_v5(ReqType method, const Json::Value& definition)
 {
+    return request_custom_note_types(method, "https://wh.route4me.com/modules/api/v5.0/custom-note-type", definition);
+}
+
+int CRoute4Me::request_custom_note_types(ReqType method, const char* url, const Json::Value& definition)
+{
     Json::Value query(Json::objectValue);
     query["api_key"] = m_key;
     if (!validate(query))
@@ -1630,14 +1693,55 @@ int CRoute4Me::request_custom_note_types_v5(ReqType method, const Json::Value& d
         return m_err_code = ERR_PARAM_TP;
     }
     Json::Value body(definition);
-    if (!request_json(method, "https://wh.route4me.com/modules/api/v5.0/custom-note-type",
-                      query, body, JsonResponseMode::strict))
+    if (!request_json(method, url, query, body, JsonResponseMode::strict))
         return m_err_code;
     if (method == REQ_GET ? !m_json_resp.isArray() : !m_json_resp.isObject()) {
         m_err_msg = "unexpected custom note type response shape";
         return m_err_code = ERR_JSON;
     }
     return m_err_code;
+}
+
+int CRoute4Me::request_custom_note_types_v4(ReqType method, const Json::Value& definition)
+{
+    const int result = request_custom_note_types(method, "https://api.route4me.com/api.v4/note_custom_types.php", definition);
+    if (result != 0 || method == REQ_GET)
+        return result;
+    const auto& reply = m_json_resp;
+    if (!reply["result"].isString()) {
+        m_err_msg = "expect a custom note type result";
+        return m_err_code = ERR_JSON;
+    }
+    if (reply["result"].asString() != "OK") {
+        m_err_msg = "custom note type operation was rejected";
+        return m_err_code = ERR_API;
+    }
+    if (reply["affected"].type() != Json::intValue && reply["affected"].type() != Json::uintValue) {
+        m_err_msg = "expect an integer affected count";
+        return m_err_code = ERR_JSON;
+    }
+    return 0;
+}
+
+int CRoute4Me::get_custom_note_types_v4()
+{
+    return request_custom_note_types_v4(REQ_GET, Json::Value());
+}
+
+int CRoute4Me::create_custom_note_type_v4(const Json::Value& definition)
+{
+    return request_custom_note_types_v4(REQ_POST, definition);
+}
+
+int CRoute4Me::delete_custom_note_type_v4(Json::Int64 id)
+{
+    if (id <= 0) {
+        m_err_msg = "expect a positive custom note type ID";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value body(Json::objectValue);
+    body["id"] = id;
+    return request_custom_note_types_v4(REQ_DELETE, body);
 }
 
 int CRoute4Me::get_custom_note_types_v5()
@@ -3585,6 +3689,39 @@ int CRoute4Me::get_routes_list_v5(const Json::Value& data, const Json::Value& op
     return request_route_collection_v5(REQ_POST, "/list", data, options);
 }
 
+int CRoute4Me::export_route_v5(const std::string& route_id, const std::string& format,
+                              bool all_custom_fields, const std::vector<std::string>& columns)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if (route_id.empty() || format.empty()) {
+        m_err_msg = "expect a route ID and export format";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string id, value;
+    if (!encode_path_segment(m_curl, route_id, id) || !encode_url_component(m_curl, format, value)) {
+        m_err_msg = "cannot encode route export parameters";
+        return m_err_code = ERR_CURL;
+    }
+    const std::string url = "https://wh.route4me.com/modules/api/v5.0/route-export/" + id + "/export";
+    std::string form = "format=" + value;
+    form += all_custom_fields ? "&all_custom_fields=True" : "&all_custom_fields=False";
+    for (const auto& column : columns) {
+        if (!encode_url_component(m_curl, column, value)) {
+            m_err_msg = "cannot encode export column";
+            return m_err_code = ERR_CURL;
+        }
+        form += "&columns=";
+        form += value;
+    }
+    Json::Value body;
+    // POSTFIELDS supplies the default URL-encoded form content type.
+    perform_request(REQ_POST, url.c_str(), query, body, nullptr, nullptr, false, JsonResponseMode::raw, &form);
+    return m_err_code;
+}
+
 int CRoute4Me::get_routes_web_v5(const Json::Value& options)
 {
     if (!options.isObject()) {
@@ -3698,6 +3835,49 @@ int CRoute4Me::set_routes_planned(const Json::Value& route_ids)
     Json::Value body(Json::objectValue);
     body["route_ids"] = route_ids;
     return request_route_status(REQ_POST, nullptr, "/planned", body, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::update_route_stop_status(const Json::Value& destination_ids, const char* status)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for route stop status";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!destination_ids.isArray() || destination_ids.empty()) {
+        m_err_msg = "expect a nonempty destination ID array";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    for (const auto& id : destination_ids) {
+        if (id.type() != Json::intValue && id.type() != Json::uintValue) {
+            m_err_msg = "expect integer destination IDs";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    if (!status || (std::string_view(status) != "Skipped" && std::string_view(status) != "Completed" &&
+                    std::string_view(status) != "Failed" && std::string_view(status) != "Empty")) {
+        m_err_msg = "expect stop status Skipped, Completed, Failed or Empty";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    Json::Value body(Json::objectValue);
+    body["destination_ids"] = destination_ids;
+    body["status"] = status;
+    if (!request_json(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/route-stop-status",
+                      query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["status"].isBool()) {
+        m_err_msg = "expect a boolean route stop status result";
+        return m_err_code = ERR_JSON;
+    }
+    if (!reply["status"].asBool()) {
+        m_err_msg = "route stop status update failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
 }
 
 int CRoute4Me::request_team_user(ReqType method, const char* user_id, const Json::Value& data)
@@ -5827,6 +6007,19 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         }
         if (raw_response)
             return true;
+        if (mode == JsonResponseMode::empty_204) {
+            if (status != 204) {
+                m_err_code = ERR_HTTP;
+                m_err_msg = "expected HTTP 204, received " + std::to_string(status);
+                return false;
+            }
+            if (!m_raw_resp.empty()) {
+                m_err_code = ERR_JSON;
+                m_err_msg = "expected an empty HTTP 204 response";
+                return false;
+            }
+            return true;
+        }
         Json::Value data;
         if (m_raw_resp.empty()) {
             if (!(job_response && status == 202) && !(job_result_available && !job_headers->location.empty())) {

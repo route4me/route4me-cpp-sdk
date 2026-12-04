@@ -1229,6 +1229,39 @@ These commands change real account membership when run with a live key.
 
 ## Location and customer lists (v5)
 
+Four customer methods use `https://wh.route4me.com/modules/api/v5.0/customers`
+with constructor API-key query authentication:
+
+- `create_customer_v5(data)` sends POST to the collection.
+- `get_customer_v5(customer_id)` sends GET to the encoded item path.
+- `update_customer_v5(customer_id, data)` sends PUT to the encoded item path.
+- `delete_customer_v5(customer_id)` sends DELETE to the encoded item path.
+
+Create and update accept JSON objects and preserve them unchanged, including
+contacts, addresses, contracts, facility IDs, nulls and extension fields. The
+service validates field requirements. Supply nonempty IDs and a nonempty
+constructor key. The [official cURL examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Customers)
+and [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/CustomerManagerV5.cs)
+establish these paths and verbs. Update and deletion are item operations; no
+collection PUT or DELETE is inferred from older labels.
+
+Create/read/update retain the complete customer JSON object and raw body. A
+customer's numeric `status` field is preserved as record data. The
+[DELETE contract](https://integrate.route4me.com/reference/delete-customer)
+specifies HTTP 204 No Content: deletion succeeds only on 204 with an empty body,
+leaving `get_raw_resp()` empty and `get_json_resp()` null. Other statuses fail,
+and a nonempty 204 body is rejected. This behavior is scoped to the new deletion
+method; existing JSON requests still reject empty responses. HTTP/JSON/API
+errors and unexpected customer response shapes use existing SDK error codes.
+
+Set `ROUTE4ME_API_KEY`, then run `CustomersV5 create BODY.json`,
+`CustomersV5 get CUSTOMER_ID`, `CustomersV5 update CUSTOMER_ID BODY.json`, or
+`CustomersV5 delete CUSTOMER_ID`. A synthetic create/update body is
+`{"name":"Example customer","external_id":"customer-001","status":0}`.
+The example reports only success or an error code. No arguments print usage;
+hosted CI exercises that usage plus offline synthetic request/error/reuse tests.
+The existing list operations below retain their request and response behavior.
+
 `get_locations_list_v5(options)` sends POST to
 `https://wh.route4me.com/modules/api/v5.0/address-book/locations/list`.
 `get_customers_list_v5(options)` sends POST to
@@ -2125,6 +2158,41 @@ and `ROUTE_IDS.json` is an array such as `["ROUTE_A","ROUTE_B"]`. Running the ex
 without arguments prints usage only. Hosted tests simulate all transfers with
 dummy credentials and exercise requests, error handling and repeated use offline.
 
+### V5 route stop status
+
+`update_route_stop_status(destination_ids, status)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.0/route-stop-status`, using the constructor
+API key in the query. Supply a nonempty array of JSON integer destination IDs
+and exactly one of `Skipped`, `Completed`, `Failed` or `Empty`. The request is
+`{"destination_ids":[785757406],"status":"Completed"}`. Integer width, order and
+duplicate IDs are preserved; string, floating-point and boolean IDs are rejected.
+The service validates the selected IDs and status transition. This operation
+changes destination statuses and leaves the whole-route status methods above
+unchanged.
+
+Success requires a JSON object with boolean `status:true`. Boolean false returns
+`ERR_API`; a missing or incorrectly typed status returns `ERR_JSON`. All response
+fields remain available through `get_json_resp()`, with the original body in
+`get_raw_resp()`. HTTP failures, empty replies and malformed or ambiguous JSON
+are errors. The SDK makes no automatic retry or follow-up request.
+
+The request follows the [Node method](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/routes.js#L758),
+[official input schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteAddressStatus.json)
+and [cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/update_route_stop_status.sh).
+The [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteStatusManagerV5.cs)
+returns the [boolean status model](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/StatusResponse.cs).
+
+Set `ROUTE4ME_API_KEY`, put the selected destination IDs in a JSON file such as
+`[785757406,785757407]`, and explicitly request the write:
+
+```text
+./build/test/RouteStopStatus set Completed DESTINATION_IDS.json
+```
+
+No arguments print usage without a request. Hosted CI checks that usage path
+and the deterministic request/error/reuse regressions with simulated transport
+and dummy credentials, without contacting a provider.
+
 ### Account and webinar registration
 
 `register_account(fields)` and its `(fields, options)` overload send one POST to
@@ -2441,12 +2509,24 @@ reuse with legacy notes and the separate custom-type endpoint.
 
 ### More examples
 
+`export_route_v5(route_id, format, all_custom_fields, columns)` returns a
+synchronous route export in `get_raw_resp()`. The defaults request CSV with
+all custom fields. Columns are optional and retain their supplied order. To
+write the returned bytes to a file, set `ROUTE4ME_API_KEY` and run
+`RouteExport ROUTE_ID route.csv csv false address city`.
+
 To list the account's v5 custom note types, use `get_custom_note_types_v5()`
 or run `CustomNoteTypes list`. To create one, pass an object such as
 `{"type":"Delivery outcome","values":["Received","Left at desk"]}` to
 `create_custom_note_type_v5(definition)` or run `CustomNoteTypes create DEFINITION.json`.
 Both use `/modules/api/v5.0/custom-note-type` and return the server JSON through
 `get_json_resp()`. The example reads the account key from `ROUTE4ME_API_KEY`.
+
+For the v4 collection at `/api.v4/note_custom_types.php`, use
+`get_custom_note_types_v4()`, `create_custom_note_type_v4(definition)` and
+`delete_custom_note_type_v4(id)`. The example actions are `list-v4`,
+`create-v4 DEFINITION.json` and `delete-v4 ID`. On a successful create or
+delete, the reply includes the service's `result` and `affected` count.
 
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run
 `./build/test/VerifyDeviceLicense DEVICE_ID DEVICE_TYPE` with the device's

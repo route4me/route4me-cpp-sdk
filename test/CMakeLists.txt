@@ -125,6 +125,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME LocationCustomerListRequestTest COMMAND LocationCustomerListRequestTest)
 
+            add_executable(CustomerRequestTest CustomerRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(CustomerRequestTest PRIVATE route4me)
+            target_link_options(CustomerRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME CustomerRequestTest COMMAND CustomerRequestTest)
+
             add_executable(LocationTypeRequestTest LocationTypeRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(LocationTypeRequestTest PRIVATE route4me)
             target_link_options(LocationTypeRequestTest PRIVATE "${curl_wrap_flags}"
@@ -281,6 +287,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteStatusV5RequestTest COMMAND RouteStatusV5RequestTest)
 
+            add_executable(RouteStopStatusRequestTest RouteStopStatusRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteStopStatusRequestTest PRIVATE route4me)
+            target_link_options(RouteStopStatusRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteStopStatusRequestTest COMMAND RouteStopStatusRequestTest)
+
             add_executable(RecurringScheduleRequestTest RecurringScheduleRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RecurringScheduleRequestTest PRIVATE route4me)
             target_link_options(RecurringScheduleRequestTest PRIVATE "${curl_wrap_flags}"
@@ -292,6 +304,12 @@ if(BUILD_TESTING)
             target_link_options(MasterRouteScheduleRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME MasterRouteScheduleRequestTest COMMAND MasterRouteScheduleRequestTest)
+
+            add_executable(RouteExportRequestTest RouteExportRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteExportRequestTest PRIVATE route4me)
+            target_link_options(RouteExportRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteExportRequestTest COMMAND RouteExportRequestTest)
 
             add_executable(RouteListV5RequestTest RouteListV5RequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteListV5RequestTest PRIVATE route4me)
@@ -429,6 +447,13 @@ if(BUILD_TESTING)
     set_tests_properties(LocationCustomerListsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: LocationCustomerLists ")
 endif()
 
+add_executable(CustomersV5 CustomersV5.cpp)
+target_link_libraries(CustomersV5 PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME CustomersV5Usage COMMAND CustomersV5)
+    set_tests_properties(CustomersV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: CustomersV5 ")
+endif()
+
 add_executable(AddressBookExports AddressBookExports.cpp)
 target_link_libraries(AddressBookExports PRIVATE route4me)
 if(BUILD_TESTING)
@@ -527,6 +552,13 @@ TARGET_LINK_LIBRARIES(TerritoryOperations route4me)
 ADD_EXECUTABLE(GetAllRoutes GetMultipleRoutes.cpp)
 TARGET_LINK_LIBRARIES(GetAllRoutes route4me)
 
+add_executable(RouteExport RouteExport.cpp)
+target_link_libraries(RouteExport PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteExportUsage COMMAND RouteExport)
+    set_tests_properties(RouteExportUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteExport")
+endif()
+
 add_executable(RouteListsV5 RouteListsV5.cpp)
 target_link_libraries(RouteListsV5 PRIVATE route4me)
 if(BUILD_TESTING)
@@ -556,6 +588,13 @@ target_link_libraries(RouteStatusV5 PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME RouteStatusV5Usage COMMAND RouteStatusV5)
     set_tests_properties(RouteStatusV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteStatusV5 ")
+endif()
+
+add_executable(RouteStopStatus RouteStopStatus.cpp)
+target_link_libraries(RouteStopStatus PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteStopStatusUsage COMMAND RouteStopStatus)
+    set_tests_properties(RouteStopStatusUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteStopStatus")
 endif()
 
 ADD_EXECUTABLE(DeleteRoute DeleteRoute.cpp)

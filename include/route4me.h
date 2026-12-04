@@ -9,6 +9,7 @@
 
 #include <initializer_list>
 #include <string>
+#include <vector>
 #include <json/json.h>
 
 class CAddressArray;
@@ -246,6 +247,12 @@ public:
      */
     int get_routes_web_v5(const Json::Value& options = Json::Value(Json::objectValue));
 
+    /** Retrieve a synchronous export from the v5 route-export service. Each column
+     * becomes one form field in the supplied order. get_raw_resp() contains the file bytes.
+     */
+    int export_route_v5(const std::string& route_id, const std::string& format = "csv",
+                        bool all_custom_fields = true, const std::vector<std::string>& columns = {});
+
     /** Read the distinct v5 pagination and fallback endpoints. Query options
      * are non-null scalars; page/per_page and other numeric values retain their
      * full width. No additional pages or fallback requests are made implicitly.
@@ -285,6 +292,14 @@ public:
      * duplicates are preserved in the route_ids JSON body.
      */
     int set_routes_planned(const Json::Value& route_ids);
+
+    /** Update one or more destination statuses on /route-stop-status, separately
+     * from the whole-route status methods. IDs must be a nonempty JSON integer
+     * array; order, duplicates and integer width are preserved. status is exactly
+     * Skipped, Completed, Failed or Empty. Success requires boolean status=true
+     * in the response; false returns ERR_API. The complete reply remains available.
+     */
+    int update_route_stop_status(const Json::Value& destination_ids, const char* status);
 
     /** \brief Clone the route
     * \param route id
@@ -363,6 +378,10 @@ public:
     int get_custom_note_types_v5();
     /** Submit a custom note type definition with its type and values as JSON. */
     int create_custom_note_type_v5(const Json::Value& definition);
+    /** Use the v4 custom note type collection. Mutations return result and affected. */
+    int get_custom_note_types_v4();
+    int create_custom_note_type_v4(const Json::Value& definition);
+    int delete_custom_note_type_v4(Json::Int64 id);
 
     /** JSON operations on /modules/api/v5.0/notes. Bodies and complete replies
      * are preserved. Create requires route_id and strNoteContents strings;
@@ -569,6 +588,17 @@ public:
     * Both list methods use the constructor key and strict JSON error handling.
     */
     int get_customers_list_v5(const Json::Value& options);
+
+    /** Create a v5 customer from an unchanged JSON object. */
+    int create_customer_v5(const Json::Value& data);
+    /** Read a customer by a nonempty ID encoded as one path component. */
+    int get_customer_v5(const char* customer_id);
+    /** Update a customer with PUT and an unchanged JSON object. */
+    int update_customer_v5(const char* customer_id, const Json::Value& data);
+    /** Delete one customer. Success is HTTP 204 with no response body;
+     * get_raw_resp() is empty and get_json_resp() is null after success.
+     */
+    int delete_customer_v5(const char* customer_id);
 
     /** Manage location types on the v5 address-book API.
      * List sends no filters or pagination body and retains data/meta/links.
@@ -1574,6 +1604,7 @@ private:
                                  const Json::Value& data, bool collection = false);
     int request_facility_v5(ReqType method, const char* facility_id,
                             const Json::Value& data, bool collection = false);
+    int request_customer_v5(ReqType method, const char* customer_id, const Json::Value& data);
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,
@@ -1602,6 +1633,8 @@ private:
                                       const char* field, bool value);
     int request_account_object(const char* endpoint, const char* shape_error);
     int request_custom_note_types_v5(ReqType method, const Json::Value& definition);
+    int request_custom_note_types(ReqType method, const char* url, const Json::Value& definition);
+    int request_custom_note_types_v4(ReqType method, const Json::Value& definition);
     enum class NoteOperation { create, bulk_create, get, update, erase, by_route, by_destination, types, create_type };
     int request_note_v5(NoteOperation operation, const char* id, const Json::Value& data,
                         const Json::Value& options = Json::Value(Json::objectValue));
@@ -1617,7 +1650,7 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204 };
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
                                const char* address_id, const char* field, bool value,
                                const Json::Value& member_id, JsonResponseMode mode);

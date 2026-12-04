@@ -4,6 +4,48 @@
 #include <route4me.h>
 
 namespace {
+bool legacy(CRoute4Me& sdk)
+{
+    using namespace simulated_curl;
+    const std::string endpoint = "https://api.route4me.com/api.v4/note_custom_types.php?api_key=key%26value";
+    response = R"([{"note_custom_type_id":5000000000,"values":["first","second"]}])";
+    if (sdk.get_custom_note_types_v4() != 0 || captured.url != endpoint ||
+        captured.method != "GET" || !captured.payload.empty() || sdk.get_json_resp().size() != 1 || !detached())
+        return false;
+    Json::Value definition(Json::objectValue);
+    definition["type"] = "Delivery";
+    definition["values"].append("Signed");
+    response = R"({"result":"OK","affected":1,"extra":false})";
+    if (sdk.create_custom_note_type_v4(definition) != 0 || captured.method != "POST" || captured.url != endpoint ||
+        sdk.get_json_resp()["affected"] != 1 || sdk.get_json_resp()["extra"] != false)
+        return false;
+    std::istringstream input(captured.payload);
+    Json::Value body;
+    std::string errors;
+    if (!Json::parseFromStream(Json::CharReaderBuilder(), input, &body, &errors) || body != definition)
+        return false;
+    response = R"({"result":"OK","affected":0})";
+    if (sdk.delete_custom_note_type_v4(5000000000LL) != 0 || captured.method != "DELETE" || captured.url != endpoint)
+        return false;
+    std::istringstream deleted(captured.payload);
+    if (!Json::parseFromStream(Json::CharReaderBuilder(), deleted, &body, &errors) ||
+        body.size() != 1 || body["id"].asInt64() != 5000000000LL)
+        return false;
+    const auto before = transfers;
+    if (sdk.delete_custom_note_type_v4(0) != CRoute4Me::ERR_PARAM ||
+        sdk.create_custom_note_type_v4(Json::Value()) != CRoute4Me::ERR_PARAM_TP || transfers != before)
+        return false;
+    response = R"({"result":"rejected"})";
+    if (sdk.delete_custom_note_type_v4(1) != CRoute4Me::ERR_API || sdk.get_raw_resp() != response) return false;
+    response = R"({"result":"OK"})";
+    if (sdk.create_custom_note_type_v4(definition) != CRoute4Me::ERR_JSON) return false;
+    status = 403;
+    if (sdk.get_custom_note_types_v4() != CRoute4Me::ERR_HTTP || !detached()) return false;
+    status = 200;
+    response = "[]";
+    return sdk.get_custom_note_types_v4() == 0 && sdk.get_json_resp().empty() && detached();
+}
+
 bool check(CRoute4Me& sdk)
 {
     using namespace simulated_curl;
@@ -50,7 +92,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = check(sdk);
+        passed = check(sdk) && legacy(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)
