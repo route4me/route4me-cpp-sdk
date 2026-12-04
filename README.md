@@ -1875,6 +1875,65 @@ only request success or an SDK error code. Hosted CI builds it and runs its
 no-argument usage check and simulated-transport regressions without live user
 creation.
 
+### Route breaks
+
+`insert_route_breaks(data)` sends one POST to
+`https://wh.route4me.com/modules/api/v5.0/route-breaks`. The six route-break
+catalog entries share this operation: the four insertion variants select a
+different `breaks[].type` in the same body. Supply a JSON object containing
+`route_id` (string array), `breaks` (array of objects with string `type`, integer
+`duration`, and integer-array `params`), and an explicit boolean
+`replace_existing_breaks`. The SDK checks these field types and preserves the
+entire body, including additional fields, array order, duplicates and full-width
+integers. The service validates types of breaks, ranges and route eligibility;
+the SDK does not infer parameter counts or add a replacement default.
+
+The [official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-breaks.json),
+[Node request](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/routes.js#L628),
+[Java variants](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/breaks/RouteBreaksManager.java#L26)
+and [.NET insertion method](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs#L521)
+confirm this single production endpoint. The constructor API key is sent in the
+query. HTTP/JSON/API errors use strict handling; `status` must be boolean, with
+false reported as `ERR_API` and a missing/wrong-type status as `ERR_JSON`.
+The full parsed response and raw reply remain available. No retries, polling
+or additional requests are made; an empty 202 response is an error.
+
+With `ROUTE4ME_API_KEY` set, select one explicit write:
+
+```text
+./build/test/RouteBreaks elapsed ELAPSED.json
+./build/test/RouteBreaks locations LOCATIONS.json
+./build/test/RouteBreaks service SERVICE.json
+./build/test/RouteBreaks travel TRAVEL.json
+./build/test/RouteBreaks time-of-day TIME.json
+./build/test/RouteBreaks insert BODY.json
+```
+
+Each named example checks that the body contains its matching break type and
+sends it unchanged. The generic `insert` action also accepts mixed break types.
+For example, `ELAPSED.json` contains:
+
+```json
+{"route_id":["ROUTE_ID"],"breaks":[{"type":"certain_number_of_total_elapsed_time","duration":900,"params":[3600]}],"replace_existing_breaks":false}
+```
+
+For the other examples, use the same object shape with the following fields:
+
+| File | `breaks[0].type` | Example `params` |
+| --- | --- | --- |
+| `LOCATIONS.json` | `certain_number_of_locations` | `[7]` |
+| `SERVICE.json` | `certain_number_of_service_time` | `[3600]` |
+| `TRAVEL.json` | `certain_number_of_travel_time` | `[1800]` |
+| `TIME.json` | `approximate_time_of_day` | The intended integer time parameters |
+
+The first four body examples follow the [official cURL fixtures](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteBreaks).
+The schema also lists `approximate_time_of_day`, but does not define the integer
+time parameter units; supply the service contract's values rather than assuming
+a conversion. Choose `replace_existing_breaks` deliberately: true requests
+replacement of existing breaks. The example prints only status, and without
+arguments only usage. Hosted offline fixtures cover every listed type, response
+errors and request reuse with dummy credentials and simulated transport.
+
 ### V5 route lists and datatables
 
 Two further listing contracts are exposed explicitly:

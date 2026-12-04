@@ -3327,6 +3327,47 @@ int CRoute4Me::request_route_collection_v5(ReqType method, const char* path,
     return m_err_code;
 }
 
+int CRoute4Me::insert_route_breaks(const Json::Value& data)
+{
+    const auto integer = [](const Json::Value& value) {
+        return value.type() == Json::intValue || value.type() == Json::uintValue;
+    };
+    bool valid = data.isObject() && data.isMember("route_id") && data["route_id"].isArray() &&
+                 data.isMember("breaks") && data["breaks"].isArray() &&
+                 data.isMember("replace_existing_breaks") && data["replace_existing_breaks"].isBool();
+    if (valid) {
+        for (const auto& id : data["route_id"]) valid = valid && id.isString();
+        for (const auto& entry : data["breaks"]) {
+            if (!entry.isObject() || !entry.isMember("type") || !entry["type"].isString() ||
+                    !entry.isMember("duration") || !integer(entry["duration"]) ||
+                    !entry.isMember("params") || !entry["params"].isArray()) {
+                valid = false;
+                break;
+            }
+            for (const auto& param : entry["params"]) valid = valid && integer(param);
+        }
+    }
+    if (!valid) {
+        m_err_msg = "expect route_id string array, breaks with type/duration/params, and boolean replace_existing_breaks";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    Json::Value body(data);
+    if (!request_json(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/route-breaks",
+                      query, body, JsonResponseMode::strict)) return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
+        m_err_msg = "expect a boolean route break insertion status";
+        return m_err_code = ERR_JSON;
+    }
+    if (!m_json_resp["status"].asBool()) {
+        m_err_msg = "route break insertion failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_routes_v5(const Json::Value& data, const Json::Value& options)
 {
     return request_route_collection_v5(REQ_POST, "", data, options);

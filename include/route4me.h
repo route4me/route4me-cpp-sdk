@@ -221,6 +221,13 @@ public:
      */
     int resequence_route(const char* route_id, const char* optimize, bool disable_optimization = false);
 
+    /** Insert v5 route breaks. Supply route_id (string array), breaks (objects
+     * with string type, integer duration and integer-array params), and explicit
+     * boolean replace_existing_breaks. The body is copied unchanged. A boolean
+     * status=true response is required; no replacement default or retry is added.
+     */
+    int insert_route_breaks(const Json::Value& data);
+
     /** Read v5 routes through the collection POST, preserving an object body
      * and scalar query options such as limit/offset. The constructor key wins.
      */

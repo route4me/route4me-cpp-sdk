@@ -292,6 +292,12 @@ if(BUILD_TESTING)
             target_link_options(RouteListingEndpointsRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteListingEndpointsRequestTest COMMAND RouteListingEndpointsRequestTest)
+
+            add_executable(RouteBreakRequestTest RouteBreakRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteBreakRequestTest PRIVATE route4me)
+            target_link_options(RouteBreakRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteBreakRequestTest COMMAND RouteBreakRequestTest)
         endif()
     endif()
 endif()
@@ -521,6 +527,13 @@ target_link_libraries(RouteListingEndpoints PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME RouteListingEndpointsUsage COMMAND RouteListingEndpoints)
     set_tests_properties(RouteListingEndpointsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteListingEndpoints ")
+endif()
+
+add_executable(RouteBreaks RouteBreaks.cpp)
+target_link_libraries(RouteBreaks PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteBreaksUsage COMMAND RouteBreaks)
+    set_tests_properties(RouteBreaksUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteBreaks ")
 endif()
 
 ADD_EXECUTABLE(RouteStatus RouteStatus.cpp)
