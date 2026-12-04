@@ -12,11 +12,15 @@ static bool checkOwnedContact(CRoute4Me& sdk)
     contact["member_id"] = Json::Int64(5000000000LL);
     const auto original = contact;
     sdk.add_address_book_contacts(contact);
-    Json::Value body;
-    return capturedRequest.method == "POST" &&
-           capturedRequest.url == std::string(CRoute4Me::R4_ADDRESS_BOOK) + "?api_key=test" &&
-           Json::Reader().parse(capturedRequest.payload, body) &&
-           body == original && contact == original;
+    if (capturedRequest.method != "POST" ||
+        capturedRequest.url != std::string(CRoute4Me::R4_ADDRESS_BOOK) + "?api_key=test") {
+        std::cerr << "Unexpected contact creation method or URL\n";
+        return false;
+    }
+    // Compare the wire bytes directly so a JSON reader's signed/unsigned
+    // choice for large positive integers cannot change the comparison.
+    const std::string expected = R"({"address_1":"10 Main St","cached_lat":38.25,"cached_lng":-77.125,"member_id":5000000000})";
+    return capturedRequest.payload == expected + "\n" && contact == original;
 }
 
 int main()
