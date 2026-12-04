@@ -4123,6 +4123,67 @@ int CRoute4Me::get_routes_list_v5(const Json::Value& data, const Json::Value& op
     return request_route_collection_v5(REQ_POST, "/list", data, options);
 }
 
+int CRoute4Me::rename_route(const std::string& route_id, const std::string& route_name)
+{
+    Json::Value fields(Json::objectValue);
+    fields["route_id"] = route_id;
+    fields["route_name"] = route_name;
+    return request_legacy_route_form(false, fields);
+}
+
+int CRoute4Me::export_route_legacy(const std::string& route_id, const std::string& format)
+{
+    Json::Value fields(Json::objectValue);
+    fields["route_id"] = route_id;
+    fields["strExportFormat"] = format;
+    return request_legacy_route_form(true, fields);
+}
+
+int CRoute4Me::request_legacy_route_form(bool raw_export, const Json::Value& fields)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (m_key.empty()) {
+        m_err_msg = "expect an API key";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string form;
+    for (auto it = fields.begin(); it != fields.end(); ++it) {
+        const auto value = it->asString();
+        if (value.empty()) {
+            m_err_msg = "expect a nonempty route ID and name or export format";
+            return m_err_code = ERR_PARAM;
+        }
+        std::string encoded;
+        if (!encode_url_component(m_curl, value, encoded)) {
+            m_err_msg = "cannot encode route form value";
+            return m_err_code = ERR_CURL;
+        }
+        if (!form.empty()) form += '&';
+        // Both callers provide fixed ASCII field names.
+        form += it.name() + "=" + encoded;
+    }
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    if (!raw_export) query["format"] = "json";
+    const char* url = raw_export ? "https://api.route4me.com/actions/route/export_current_route.php"
+                                : "https://api.route4me.com/actions/route/rename_route.php";
+    if (!perform_request(REQ_POST, url, query, body, nullptr, nullptr, !raw_export,
+                          raw_export ? JsonResponseMode::raw : JsonResponseMode::strict, &form)) return m_err_code;
+    if (!raw_export) {
+        const Json::Value& reply = m_json_resp;
+        if (!reply.isObject() || !reply["success"].isBool()) {
+            m_err_msg = "expect a boolean route rename success";
+            return m_err_code = ERR_JSON;
+        }
+        if (!reply["success"].asBool()) {
+            m_err_msg = "route rename failed";
+            return m_err_code = ERR_API;
+        }
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::export_route_v5(const std::string& route_id, const std::string& format,
                               bool all_custom_fields, const std::vector<std::string>& columns)
 {

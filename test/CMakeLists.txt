@@ -353,6 +353,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME MasterRouteScheduleRequestTest COMMAND MasterRouteScheduleRequestTest)
 
+            add_executable(LegacyRouteFormRequestTest LegacyRouteFormRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(LegacyRouteFormRequestTest PRIVATE route4me)
+            target_link_options(LegacyRouteFormRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME LegacyRouteFormRequestTest COMMAND LegacyRouteFormRequestTest)
+
             add_executable(RouteExportRequestTest RouteExportRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteExportRequestTest PRIVATE route4me)
             target_link_options(RouteExportRequestTest PRIVATE "${curl_wrap_flags}"
@@ -631,6 +637,13 @@ TARGET_LINK_LIBRARIES(TerritoryOperations route4me)
 
 ADD_EXECUTABLE(GetAllRoutes GetMultipleRoutes.cpp)
 TARGET_LINK_LIBRARIES(GetAllRoutes route4me)
+
+add_executable(LegacyRouteForms LegacyRouteForms.cpp)
+target_link_libraries(LegacyRouteForms PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME LegacyRouteFormsUsage COMMAND LegacyRouteForms)
+    set_tests_properties(LegacyRouteFormsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: LegacyRouteForms ")
+endif()
 
 add_executable(RouteExport RouteExport.cpp)
 target_link_libraries(RouteExport PRIVATE route4me)

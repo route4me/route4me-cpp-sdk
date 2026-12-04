@@ -267,6 +267,16 @@ public:
     int get_bulk_route_custom_data_v5(const Json::Value& route_ids);
     int get_route_custom_data_keys_v5();
 
+    /** Rename a route through the legacy action using URL-encoded form fields.
+     * A boolean success response is required; the complete reply is retained.
+     */
+    int rename_route(const std::string& route_id, const std::string& route_name);
+    /** Legacy Python-compatible form export. Returns bytes in get_raw_resp(),
+     * including an empty successful file; parsed JSON is null. The Python SDK
+     * deprecates this endpoint in favor of the separate export_route_v5 method.
+     */
+    int export_route_legacy(const std::string& route_id, const std::string& format = "csv");
+
     /** Retrieve a synchronous export from the v5 route-export service. Each column
      * becomes one form field in the supplied order. get_raw_resp() contains the file bytes.
      */
@@ -1751,6 +1761,7 @@ private:
     int request_driver_review_v5(DriverReviewOperation operation, const char* id,
                                   const Json::Value& data, const Json::Value& options = Json::Value(Json::objectValue));
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
+    int request_legacy_route_form(bool raw_export, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,
                              const Json::Value& data, const Json::Value& options);

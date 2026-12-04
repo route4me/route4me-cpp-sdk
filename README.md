@@ -2960,6 +2960,42 @@ the response. Other actions print JSON. No arguments print usage without a
 request. Hosted offline fixtures exercise all eight operations and their error
 and reuse paths with simulated transfers and dummy credentials.
 
+### Legacy route form actions
+
+`rename_route(route_id, route_name)` sends one URL-encoded POST to
+`https://api.route4me.com/actions/route/rename_route.php`. The body contains
+`route_id` and `route_name`; the query contains the constructor API key and
+`format=json`. The [Java request](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/RoutingManager.java#L265)
+and [response model](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/RouteRenamedStatus.java)
+define this contract; the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/rename_route.sh)
+confirms the same production URL and form fields. A boolean `success` is
+required: false returns `ERR_API`; a missing/nonboolean value returns `ERR_JSON`.
+The complete response remains available through the response accessors.
+
+`export_route_legacy(route_id, format)` follows the
+[Python export request](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route.py#L388):
+POST `https://api.route4me.com/actions/route/export_current_route.php` with
+URL-encoded `route_id` and `strExportFormat` in the body and constructor key in
+the query. It returns the response bytes in `get_raw_resp()` and leaves parsed
+JSON null, including for an empty successful export. Python marks this legacy
+operation deprecated and recommends its v5 export; the existing C++
+`export_route_v5` remains a separate method with its own path and fields.
+No endpoint alias or live-service availability is inferred from these sources.
+
+Both methods reject empty required strings, encode reserved/UTF-8/NUL bytes,
+and check HTTP failures. Neither retries a request. Set `ROUTE4ME_API_KEY` and
+choose an explicit action:
+
+```sh
+./build/test/LegacyRouteForms rename ROUTE_ID "New route name"
+./build/test/LegacyRouteForms export ROUTE_ID csv route.csv
+```
+
+Rename changes the selected route's name. Export writes the returned bytes to
+the supplied file. No arguments print usage without a request. The offline
+fixture checks the exact forms, response handling, error recovery and reuse
+with existing JSON, raw and job requests; no provider calls are needed.
+
 ### More examples
 
 `export_route_v5(route_id, format, all_custom_fields, columns)` returns a
