@@ -514,6 +514,47 @@ a route destination ID. Pass `true` to set a flag or `false` to clear it.
 ./build/test/DestinationStatus detected-departed ROUTE_ID DESTINATION_ID false
 ```
 
+Three additive methods expose the separately documented request variants:
+
+| Method | Request |
+| --- | --- |
+| `mark_address_visited_action(route_id, address_id, visited, member_id)` | PUT `https://api.route4me.com/actions/address/update_address_visited.php` |
+| `mark_address_departed_get(route_id, address_id, departed[, member_id])` | GET `https://api.route4me.com/api/route/mark_address_departed.php` |
+| `mark_address_visited_get(route_id, address_id, visited[, member_id])` | GET `https://api.route4me.com/actions/address/update_address_visited.php` |
+
+All send the constructor API key, route ID, address ID and a `1`/`0` flag in
+the query, with no request body. Member IDs retain their signed 64-bit width;
+the three-argument GET overloads omit `member_id`. Route and address IDs
+must be nonempty and are URL encoded. Each method makes one request without
+following redirects or retrying.
+
+The [Node visited request and response validator](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/addresses.js#L5)
+and [.NET departed request](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs#L3371)
+use an object with boolean `status`. A zero SDK return code requires
+`status:true`; `status:false` returns `ERR_API`, and a missing or non-boolean
+status returns `ERR_JSON`. Parsed error details and the raw response remain
+available. HTTP errors, empty replies and malformed or ambiguous JSON are
+rejected. The existing member and detected status methods keep their original
+request paths and response behavior.
+
+The `DestinationStatusVariants` example requires an explicit operation and
+changes the destination once. Without arguments it only prints usage:
+
+```text
+DestinationStatusVariants visited-action ROUTE_ID ADDRESS_ID true MEMBER_ID
+DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID false
+DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID true MEMBER_ID
+DestinationStatusVariants visited-get ROUTE_ID ADDRESS_ID true MEMBER_ID
+```
+
+GET visited returns an integer affected-address count, as shown in the
+[official cURL response fixture](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/UseCase/DynamicArrivalAndDepartureTimes/mark_address_as_visited_RESPONSE.json).
+The count is retained in `get_json_resp()` without coercion. A nonnegative count,
+including zero, succeeds; a negative, fractional or non-integer response returns
+`ERR_JSON`. Inspect the count to see how many addresses changed. Scalar parsing is enabled only for this request;
+the other methods keep their object-response requirements. The v5 route-status
+and route-stop-status APIs are separate operations.
+
 ## Route schedules
 
 `get_schedule_calendar()` reads the schedule calendar. The filtered overload
@@ -988,6 +1029,18 @@ Existing v4 lookup, search, update and deletion methods are unchanged. CI
 builds the example, checks its no-argument usage path and runs offline
 request/response fixtures without provider calls.
 
+## V4 member lookups
+
+Use `get_user_v4(member_id)` for a single member record or
+`get_users_page_v4(limit, offset)` to page through the member directory.
+The existing `get_users()` reads the directory without pagination and
+`get_subusers()` lists sub-users associated with the constructor key.
+Read the service response with `get_json_resp()` after a successful call.
+
+Set `ROUTE4ME_API_KEY` and run `MemberReads get MEMBER_ID`,
+`MemberReads page 10 5` or `MemberReads subusers`. The example prints
+the response size or member ID.
+
 ## Account profile and preferred unit
 
 `get_account_profile_v5()` reads `GET /modules/api/v5.0/profile-api` and returns
@@ -1309,6 +1362,43 @@ An options file can contain
 Create, update and delete modify records. Running the example without arguments
 only prints usage. Hosted CI builds it and runs offline request/response tests
 without provider calls.
+
+## Temporary vehicle assignment and execution
+
+`assign_vehicle_v5(data)` sends POST to
+`https://wh.route4me.com/modules/api/v5.0/vehicles/assign`.
+`execute_vehicle_order_v5(data)` sends POST to `/vehicles/execute` on the same
+production host. Both use the constructor's API key in the query, send JSON
+headers and preserve the supplied JSON object without inserting defaults.
+These calls change assignments or execute a vehicle order.
+
+For assignment, the documented fields include `assigned_member_id`, `expires_at`
+(Unix timestamp), a `vehicle_id` or `vehicle_license_plate`, and optional boolean
+`force-assignment`. The schema uses integers for member and expiry values;
+official cURL examples also send strings. The wrapper leaves values unchanged
+and lets the service validate fields. Execution uses `vehicle_id`, `lat` and
+`lng`, including signed coordinates.
+
+Read the unmodified server response through `get_json_resp()` or `get_raw_resp()`.
+Assignment returns its JSON array, while execution returns vehicle/order data.
+These synchronous responses use no job envelope or automatic polling. HTTP
+failures, empty responses, malformed/ambiguous JSON and API `errors` return SDK
+errors. Existing vehicle and asynchronous lifecycle methods retain their behavior.
+
+Set `ROUTE4ME_API_KEY` and explicitly select an action:
+
+```text
+VehicleAssignment assign DATA.json
+VehicleAssignment execute DATA.json
+```
+
+For assignment, an object can contain
+`{"vehicle_id":"VEHICLE_ID","assigned_member_id":1,"expires_at":1893456000,"force-assignment":false}`.
+For execution, use the intended vehicle and location, for example
+`{"vehicle_id":"VEHICLE_ID","lat":40.777213,"lng":-73.9669}`.
+The example reads one JSON object from the supplied file; running without
+arguments only prints usage. Hosted CI builds it and runs offline regression
+fixtures with synthetic credentials and no provider calls.
 
 ## Vehicle lifecycle
 

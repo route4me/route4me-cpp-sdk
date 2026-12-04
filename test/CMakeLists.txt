@@ -149,6 +149,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehiclesV5RequestTest COMMAND VehiclesV5RequestTest)
 
+            add_executable(VehicleAssignmentRequestTest VehicleAssignmentRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(VehicleAssignmentRequestTest PRIVATE route4me)
+            target_link_options(VehicleAssignmentRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME VehicleAssignmentRequestTest COMMAND VehicleAssignmentRequestTest)
+
             add_executable(RouteOperationsRequestTest RouteOperationsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteOperationsRequestTest PRIVATE route4me)
             target_link_options(RouteOperationsRequestTest PRIVATE "${curl_wrap_flags}"
@@ -172,6 +178,12 @@ if(BUILD_TESTING)
             target_link_options(SaveGeocodedRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME SaveGeocodedRequestTest COMMAND SaveGeocodedRequestTest)
+
+            add_executable(DestinationStatusVariantsRequestTest DestinationStatusVariantsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DestinationStatusVariantsRequestTest PRIVATE route4me)
+            target_link_options(DestinationStatusVariantsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DestinationStatusVariantsRequestTest COMMAND DestinationStatusVariantsRequestTest)
         endif()
     endif()
 endif()
@@ -235,6 +247,13 @@ endif()
 ADD_EXECUTABLE(AddressBook AddressBook.cpp)
 TARGET_LINK_LIBRARIES(AddressBook route4me)
 
+add_executable(DestinationStatusVariants DestinationStatusVariants.cpp)
+target_link_libraries(DestinationStatusVariants PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DestinationStatusVariantsUsage COMMAND DestinationStatusVariants)
+    set_tests_properties(DestinationStatusVariantsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DestinationStatusVariants ")
+endif()
+
 ADD_EXECUTABLE(AddressBookOperations AddressBookOperations.cpp)
 TARGET_LINK_LIBRARIES(AddressBookOperations route4me)
 
@@ -247,9 +266,13 @@ endif()
 
 add_executable(AccountProfile AccountProfile.cpp)
 target_link_libraries(AccountProfile PRIVATE route4me)
+add_executable(MemberReads MemberReads.cpp)
+target_link_libraries(MemberReads PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME AccountProfileUsage COMMAND AccountProfile)
     set_tests_properties(AccountProfileUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AccountProfile")
+    add_test(NAME MemberReadsUsage COMMAND MemberReads)
+    set_tests_properties(MemberReadsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: MemberReads")
 endif()
 
 add_executable(LocationCustomerLists LocationCustomerLists.cpp)
@@ -490,6 +513,13 @@ TARGET_LINK_LIBRARIES(GetConfig route4me)
 
 ADD_EXECUTABLE(GetVehicles GetVehicles.cpp)
 TARGET_LINK_LIBRARIES(GetVehicles route4me)
+
+add_executable(VehicleAssignment VehicleAssignment.cpp)
+target_link_libraries(VehicleAssignment PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME VehicleAssignmentUsage COMMAND VehicleAssignment)
+    set_tests_properties(VehicleAssignmentUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: VehicleAssignment ")
+endif()
 
 add_executable(VehiclesV5 VehiclesV5.cpp)
 target_link_libraries(VehiclesV5 PRIVATE route4me)

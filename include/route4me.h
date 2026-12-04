@@ -863,6 +863,12 @@ public:
     */
     int get_users();
 
+    /** Read one page from the v4 member directory. Both parameters must be nonnegative. */
+    int get_users_page_v4(int limit, int offset);
+
+    /** Read the v4 member record identified by the supplied nonempty member_id. */
+    int get_user_v4(const std::string& member_id);
+
     /** List v5 team users. The service's JSON response is available through get_json_resp(). */
     int get_team_users();
 
@@ -1086,6 +1092,19 @@ public:
     /** Read the v5 vehicle/profile information for a nonempty license plate. */
     int get_vehicle_profile_by_license_plate(const char* license_plate);
 
+    /** Temporarily assign a v5 vehicle using an unchanged JSON object.
+     * Fields normally include assigned_member_id, expires_at, a vehicle ID or
+     * license plate, and optional force-assignment. The service validates fields.
+     * The response is the server's assignment array, without a job envelope.
+     */
+    int assign_vehicle_v5(const Json::Value& data);
+    /** Execute a vehicle order using an unchanged JSON object containing
+     * vehicle_id, lat and lng. Returns the server JSON, including order_id.
+     * Both operations use constructor API-key query authentication and report
+     * HTTP, empty-body, JSON and API errors without polling or retrying.
+     */
+    int execute_vehicle_order_v5(const Json::Value& data);
+
     /** Submit an asynchronous v5 lifecycle action for explicit vehicle IDs.
      * IDs must be a nonempty JSON array of nonempty strings, left unchanged.
      * Read the job envelope {status, jobId, location, data} with get_json_resp().
@@ -1232,6 +1251,29 @@ public:
     /** Mark or clear a member's departure from a route address. */
     int mark_address_departed(const char* route_id, const char* address_id, bool departed, int member_id);
 
+    /** PUT /actions/address/update_address_visited.php with a member ID.
+     * Success requires a JSON object with boolean status=true. A false status
+     * returns ERR_API; missing or invalid status returns ERR_JSON. The server
+     * response remains available. Existing destination status methods are unchanged.
+     */
+    int mark_address_visited_action(const char* route_id, const char* address_id, bool visited,
+                                    Json::Int64 member_id);
+    /** GET /api/route/mark_address_departed.php. The three-argument overload
+     * omits member_id; the other sends the explicit full-width member ID.
+     * Uses the same response rules as mark_address_visited_action.
+     */
+    int mark_address_departed_get(const char* route_id, const char* address_id, bool departed);
+    int mark_address_departed_get(const char* route_id, const char* address_id, bool departed,
+                                  Json::Int64 member_id);
+    /** GET /actions/address/update_address_visited.php. Returns the integer
+     * affected-address count in get_json_resp(). A nonnegative count, including
+     * zero, succeeds; an invalid or negative count returns ERR_JSON.
+     * The three-argument overload omits member_id.
+     */
+    int mark_address_visited_get(const char* route_id, const char* address_id, bool visited);
+    int mark_address_visited_get(const char* route_id, const char* address_id, bool visited,
+                                 Json::Int64 member_id);
+
     /** Update the detected visit flag on a v4 route destination. */
     int mark_address_detected_visited(const char* route_id, const char* destination_id, bool visited);
     /** Update the detected departure flag on a v4 route destination. */
@@ -1265,7 +1307,10 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count };
+    int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
+                               const char* address_id, const char* field, bool value,
+                               const Json::Value& member_id, JsonResponseMode mode);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
                   JsonResponseMode mode);
