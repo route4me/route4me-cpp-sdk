@@ -769,7 +769,30 @@ replaces it. If the group was created solely for this lookup, delete it
 with `delete_address_book_group_v4` after consuming the results, including
 when the lookup fails. Keep the ID if deletion fails so the caller can retry.
 
-## Operational Assessment API keys
+## Operational Assessment algorithms and API keys
+
+`get_oa_system_algos()` lists system algorithms using GET
+`https://oa.route4me.com/api/v1/algos/` with the constructor API key in the query.
+This is the literal host and trailing-slash path from the pinned
+[cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/System%20Algos/System_algos_get.sh#L5).
+The [request schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/System_algos_get.json)
+also documents query API-key authentication, although its description names the
+`api.route4me.com` host. This wrapper follows the explicit OA example and does
+not switch between hosts or authentication forms.
+
+The [response example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/System%20Algos/System_algos_get_RESPONSE.json)
+and [response schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/System_algos_get_response.json)
+describe an object with a `data` array of algorithms, including `algo_id`,
+`algo_name`, nested `algo_params`, `created_at` and `detection_type`. The method
+retains the full JSON and raw response, including unknown fields. An empty data
+array is valid. HTTP errors, empty bodies, malformed/ambiguous JSON, API errors
+and an object without a data array return existing SDK error codes. It makes one
+request and does not follow links. A nonempty constructor key is required.
+
+Set `ROUTE4ME_API_KEY` and run `OASystemAlgos list`. No arguments print usage
+without a request. Hosted CI checks the example's usage and offline synthetic
+requests, including reuse after an OA administrator-token call. The existing
+OA API-key management methods below retain their separate authentication.
 
 OA administrators can call `get_oa_api_keys(oa_token, offset, limit)` and
 `create_oa_api_key(oa_token, user_id)` on the OA service. Omit both pagination

@@ -4032,6 +4032,27 @@ int CRoute4Me::get_oa_vendors()
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_system_algos()
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for system algorithms";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    if (!request_json(REQ_GET, "https://oa.route4me.com/api/v1/algos/", query, body, JsonResponseMode::strict))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isArray()) {
+        m_err_msg = "expect an OA algorithms object with a data array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 template <class T> void CRoute4Me::append_url(std::string& url, T arg) const
 {
     std::stringstream ss;

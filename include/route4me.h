@@ -919,6 +919,12 @@ public:
     /** Create an OA API key for user_id using an OA administrator's session token. */
     int create_oa_api_key(const std::string& auth_token, const std::string& user_id);
 
+    /** List system algorithms at the OA /api/v1/algos/ endpoint.
+     * Uses the nonempty constructor API key in the query. Preserves the full
+     * JSON object with its data array and applies strict HTTP/JSON errors.
+     */
+    int get_oa_system_algos();
+
     /** Read the OA activity feed with an unchanged filter object.
     * Supported filters: integer from_ts and trim_ts (Unix seconds), nonnegative
     * integer offset and limit, string type, and boolean hidden. Unknown filters
