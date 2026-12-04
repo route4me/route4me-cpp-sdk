@@ -1619,6 +1619,37 @@ int CRoute4Me::add_route_notes(const char* route_id, const char* address_id, con
     return m_err_code;
 }
 
+int CRoute4Me::request_custom_note_types_v5(ReqType method, const Json::Value& definition)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if (method == REQ_POST && !definition.isObject()) {
+        m_err_msg = "expect a custom note type definition as a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value body(definition);
+    if (!request_json(method, "https://wh.route4me.com/modules/api/v5.0/custom-note-type",
+                      query, body, JsonResponseMode::strict))
+        return m_err_code;
+    if (method == REQ_GET ? !m_json_resp.isArray() : !m_json_resp.isObject()) {
+        m_err_msg = "unexpected custom note type response shape";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_custom_note_types_v5()
+{
+    return request_custom_note_types_v5(REQ_GET, Json::Value());
+}
+
+int CRoute4Me::create_custom_note_type_v5(const Json::Value& definition)
+{
+    return request_custom_note_types_v5(REQ_POST, definition);
+}
+
 int CRoute4Me::get_route_notes(const char* route_id, const char* route_destination_id)
 {
     Json::Value props(Json::objectValue);

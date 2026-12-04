@@ -359,6 +359,11 @@ public:
     */
     int get_route_notes(const char* route_id, const char* destination_id);
 
+    /** List the v5 custom note types. The server returns an array. */
+    int get_custom_note_types_v5();
+    /** Submit a custom note type definition with its type and values as JSON. */
+    int create_custom_note_type_v5(const Json::Value& definition);
+
     /** \brief Set GPS point.
     * \param props api call parameters
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -1574,6 +1579,7 @@ private:
     int set_detected_destination_flag(const char* route_id, const char* destination_id,
                                       const char* field, bool value);
     int request_account_object(const char* endpoint, const char* shape_error);
+    int request_custom_note_types_v5(ReqType method, const Json::Value& definition);
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
     int request_recurring_schedule(ReqType method, const char* endpoint, const char* id,
