@@ -5145,7 +5145,10 @@ int CRoute4Me::request_oa_directory(const char* path, const std::string* id, Jso
         url += '/';
         url += encoded;
     }
-    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    // The directory key is in the query. Suppress verbose output for this transfer.
+    if (!perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr, true,
+                         JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
     const Json::Value& reply = m_json_resp;
     if (!reply.isObject() || (id ? !reply["data"].isObject() : !reply["data"].isArray())) {
         m_err_msg = "unexpected OA directory response envelope";

@@ -34,7 +34,7 @@ bool matches(unsigned operation, const std::string& encoded = "vendor")
     CHECK(captured.method == "GET" && captured.payload.empty());
     CHECK(captured.url == base + suffix + "?api_key=key%26value");
     CHECK(captured.headers == (std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}));
-    return !usedMime && !usedHeaderCallback && detached();
+    return !usedVerbose && !usedMime && !usedHeaderCallback && detached();
 }
 
 bool requests(TestRoute4Me& sdk)
@@ -137,7 +137,7 @@ bool errorsAndReuse(CRoute4Me& sdk)
     CHECK(sdk.get_oa_user_vendor("") == CRoute4Me::ERR_PARAM && sdk.get_json_resp().isNull() && sdk.get_raw_resp().empty());
     response = R"({"data":[]})";
     CHECK(sdk.get_oa_api_keys("synthetic-session") == 0 && captured.headers.back() == "x-auth-token: synthetic-session" && !usedVerbose);
-    CHECK(sdk.get_oa_user_vendors() == 0 && matches(0) && usedVerbose);
+    CHECK(sdk.get_oa_user_vendors() == 0 && matches(0));
     Json::Value ids(Json::arrayValue); ids.append("vehicle");
     status = 202; response.clear(); responseHeaders = "HTTP/1.1 202 Accepted\r\nX-Job-Id: prior\r\nLocation: prior\r\n\r\n";
     CHECK(sdk.bulk_activate_vehicles(ids) == 0 && usedHeaderCallback);
@@ -149,7 +149,7 @@ bool errorsAndReuse(CRoute4Me& sdk)
     CHECK(captured.url == "https://oa.route4me.com/api/v1/vendors?api_key=key%26value");
     CHECK(captured.method == "GET" && captured.payload.empty() && detached());
     CHECK(captured.headers == (std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}));
-    CHECK(sdk.get_subusers() == 0 && captured.headers.empty() && detached());
+    CHECK(sdk.get_subusers() == 0 && captured.headers.empty() && usedVerbose && detached());
     CHECK(captured.url == "https://www.route4me.com/api.v4/user.php?api_key=key%26value");
     status = 200; response = replies[2]; responseHeaders.clear();
     return sdk.get_oa_user_vendor("vendor") == 0 && matches(2);

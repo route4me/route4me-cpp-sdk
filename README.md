@@ -1113,7 +1113,8 @@ For example, a search file can contain:
 These methods send GET requests to `https://oa.route4me.com/api/v1/user/`
 with the constructor's API key in the query. Administrators can read the admin
 and affiliate directories and list inactive participants. Administrators and
-affiliates can read the vendor directory and list plain participants.
+affiliates can read the vendor directory and list plain participants. Directory
+reads suppress libcurl's verbose output for the duration of the request.
 
 | Method | Path after `/api/v1/user/` | Example command |
 | --- | --- | --- |
