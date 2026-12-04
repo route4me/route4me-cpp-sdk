@@ -1009,18 +1009,18 @@ public:
     int get_street_address(int seqno);
 
     /**
-     * \brief Get one street data
-     * \param address data - zip code and house number
-     * \param limit - not used if set to -1
-     * \param offset - not used if set to -1
+     * \brief Get rapid street data for a postal code, optionally filtered by house number.
+     * \param data Postal code and optional house number.
+     * \param offset First result. A negative offset omits pagination.
+     * \param limit Number of results to request when supplying an offset.
      * \return \c 0 if the response was successfully received, \c error code if an error occurred.
      */
-    int get_street_address(const AddressData& data, int limit = -1, int offset = -1);
+    int get_street_address(const AddressData& data, int offset = -1, int limit = -1);
 
     /**
-     * \brief Get one street data
-     * \param offset - not applied if equals -1
-     * \param limit - not applied if set to -1
+     * \brief Get rapid street data with optional pagination.
+     * \param limit Number of results to request when supplying an offset.
+     * \param offset First result. A negative offset omits pagination.
      * \return \c 0 if the response was successfully received, \c error code if an error occurred.
      */
     int get_all_streets(int limit = -1, int offset = -1);

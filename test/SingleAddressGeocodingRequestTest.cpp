@@ -38,6 +38,24 @@ bool validation(CRoute4Me& sdk)
     return true;
 }
 
+bool rapidStreetPagination(CRoute4Me& sdk)
+{
+    response = "[{\"id\":123}]";
+    const auto before = transfers;
+    const std::string base = "https://rapid.route4me.com/street_data/";
+    const std::string query = "?api_key=key%26value";
+
+    CHECK(sdk.get_all_streets() == 0 && captured.url == base + query);
+    CHECK(sdk.get_all_streets(10, 5) == 0 && captured.url == base + "5/10/" + query);
+    CHECK(sdk.get_street_address(AddressData{"00601", ""}, 5, 10) == 0);
+    CHECK(captured.url == base + "zipcode/00601/5/10/" + query);
+    CHECK(sdk.get_street_address(AddressData{"00601", "17"}, 5, 10) == 0);
+    CHECK(captured.url == base + "service/00601/17/5/10/" + query);
+    CHECK(captured.method == "GET" && captured.payload.empty() && detached());
+    CHECK(transfers == before + 4 && sdk.get_json_resp()[0]["id"].asInt() == 123);
+    return true;
+}
+
 bool errorsAndReuse(CRoute4Me& sdk)
 {
     struct Failure { long http; const char* body; int error; };
@@ -84,7 +102,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = request(sdk) && validation(sdk) && errorsAndReuse(sdk);
+        passed = request(sdk) && validation(sdk) && rapidStreetPagination(sdk) && errorsAndReuse(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
