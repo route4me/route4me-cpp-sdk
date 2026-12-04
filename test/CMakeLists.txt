@@ -118,6 +118,12 @@ if(BUILD_TESTING)
             target_link_options(DestinationFormRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_mime_init,--wrap=curl_mime_name,--wrap=curl_mime_data,--wrap=curl_mime_free")
             add_test(NAME DestinationFormRequestTest COMMAND DestinationFormRequestTest)
+
+            add_executable(SingleAddressGeocodingRequestTest SingleAddressGeocodingRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(SingleAddressGeocodingRequestTest PRIVATE route4me)
+            target_link_options(SingleAddressGeocodingRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME SingleAddressGeocodingRequestTest COMMAND SingleAddressGeocodingRequestTest)
         endif()
     endif()
 endif()
@@ -364,6 +370,13 @@ TARGET_LINK_LIBRARIES(ShareRoutes route4me)
 
 ADD_EXECUTABLE(BatchGeocoding BatchGeocoding.cpp)
 TARGET_LINK_LIBRARIES(BatchGeocoding route4me)
+
+add_executable(SingleAddressGeocoding SingleAddressGeocoding.cpp)
+target_link_libraries(SingleAddressGeocoding PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME SingleAddressGeocodingUsage COMMAND SingleAddressGeocoding)
+    set_tests_properties(SingleAddressGeocodingUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: SingleAddressGeocoding ")
+endif()
 
 ADD_EXECUTABLE(ReverseGeocoding ReverseGeocoding.cpp)
 TARGET_LINK_LIBRARIES(ReverseGeocoding route4me)

@@ -899,6 +899,13 @@ public:
      */
     int batch_geocoding(const char* addresses, const char* format);
 
+    /** Geocode one nonempty address through GET /api/address.php, requesting
+     * detailed JSON. The constructor key is sent in the query; no retries or
+     * result-shape conversions are performed. This is separate from rapid
+     * street-data lookups and batch geocoding.
+     */
+    int geocode_address(const char* address);
+
     /**
      * \brief Reverse geocoding
      * \param addresses

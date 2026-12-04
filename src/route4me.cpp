@@ -2480,6 +2480,25 @@ int CRoute4Me::search_user_locations(const char* search)
     return m_err_code;
 }
 
+int CRoute4Me::geocode_address(const char* address)
+{
+    if (!address || !*address) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a nonempty address";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["address"] = address;
+    query["format"] = "json";
+    query["detailed"] = "true";
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://api.route4me.com/api/address.php", query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::batch_geocoding(const char *addresses, const char *format)
 {
     Json::Value props(Json::objectValue);

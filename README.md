@@ -371,6 +371,31 @@ The SDK call is `remove_address_from_optimization(destination_id, optimization_i
     CRoute4Me::cleanup();
 ```
 
+## Single-address geocoding
+
+`geocode_address(address)` sends one nonempty address to
+`GET https://api.route4me.com/api/address.php`, with `format=json`,
+`detailed=true` and the constructor API key in the query. Address text is
+URL encoded without normalization. This follows the
+[Java request definition](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/geocoding/GeocodingManager.java#L105).
+
+The method returns received JSON unchanged through `get_json_resp()` and the
+raw response through `get_raw_resp()`. It accepts JSON arrays and objects,
+reports HTTP errors, empty responses, invalid/ambiguous JSON and API `errors`,
+and makes one request with no automatic retry. Inspect the returned matches
+or operation-specific status fields. Existing batch/reverse geocoding and
+rapid street-data methods keep their separate endpoints and behavior.
+
+Build the examples, set `ROUTE4ME_API_KEY`, and run:
+
+```text
+SingleAddressGeocoding "123 Example Street"
+```
+
+Without arguments the example prints usage. Hosted CI uses the shared
+simulated transport and synthetic responses to check encoding, response
+handling and isolation from existing calls, without contacting the service.
+
 ## File uploads and geocoding
 
 Set `ROUTE4ME_API_KEY` before running the `UploadFile` example. Run
