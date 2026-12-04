@@ -4991,6 +4991,90 @@ int CRoute4Me::get_oa_system_algos()
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_analysis_monitoring(Json::Int64 start, Json::Int64 length, Json::Int64 ts_from, Json::Int64 ts_to)
+{
+    Json::Value query(Json::objectValue);
+    query["start"] = std::to_string(start);
+    query["length"] = std::to_string(length);
+    query["ts_from"] = std::to_string(ts_from);
+    query["ts_to"] = std::to_string(ts_to);
+    return request_oa_analysis_read("monitoring", nullptr, query, Json::Value(Json::objectValue), false);
+}
+
+int CRoute4Me::get_oa_analysis_report(const std::string& report_id, const Json::Value& options)
+{
+    Json::Value query(Json::objectValue);
+    return request_oa_analysis_read("report", &report_id, query, options, false);
+}
+
+int CRoute4Me::get_oa_member_analysis_summary(Json::Int64 member_id, const Json::Value& options)
+{
+    Json::Value query(Json::objectValue);
+    query["member_id"] = std::to_string(member_id);
+    return request_oa_analysis_read("summary", nullptr, query, options, true);
+}
+
+int CRoute4Me::get_oa_original_route_analysis_summary(const std::string& original_route_id, const Json::Value& options)
+{
+    Json::Value query(Json::objectValue);
+    return request_oa_analysis_read("summary", &original_route_id, query, options, true);
+}
+
+int CRoute4Me::get_oa_analyzed_route_summary(const std::string& analyzed_route_id, const Json::Value& options)
+{
+    Json::Value query(Json::objectValue);
+    return request_oa_analysis_read("route", &analyzed_route_id, query, options, false);
+}
+
+int CRoute4Me::request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
+                                        const Json::Value& options, bool allow_time_range)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (!validate(options)) return m_err_code;
+    if (m_key.empty() || (id && id->empty())) {
+        m_err_msg = "supply an API key and a nonempty ID for item reads";
+        return m_err_code = ERR_PARAM;
+    }
+    for (auto it = options.begin(); it != options.end(); ++it) {
+        const auto name = it.name();
+        const bool flag = name == "show_savings" || name == "show_business_summary" ||
+                          name == "show_location_analysis_summary" || name == "show_location_analysis" ||
+                          name == "show_detailed_routes_analysis";
+        if (!flag && !(allow_time_range && (name == "from_ts" || name == "trim_ts"))) {
+            m_err_msg = "unknown analysis option";
+            return m_err_code = ERR_PARAM;
+        }
+        if (it->type() != Json::intValue && it->type() != Json::uintValue) {
+            m_err_msg = "analysis options must be integers";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        query[name] = it->asString();
+    }
+    std::string url = std::string("https://oa.route4me.com/api/v1/analysis/") + path;
+    if (id) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, *id, encoded)) {
+            m_err_msg = "cannot encode analysis item ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    }
+    query["api_key"] = m_key;
+    Json::Value body;
+    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const auto& reply = m_json_resp;
+    if (!reply.isObject()) {
+        m_err_msg = "expected an OA analysis response object";
+        return m_err_code = ERR_JSON;
+    }
+    if (reply["error"].isString() && reply["code"].isString()) {
+        m_err_msg = "OA analysis request returned an error";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_depots(const std::string& member_id, const std::string& algo_id)
 {
     m_json_resp = Json::Value();
