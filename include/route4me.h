@@ -286,6 +286,14 @@ public:
      */
     int set_routes_planned(const Json::Value& route_ids);
 
+    /** Update one or more destination statuses on /route-stop-status, separately
+     * from the whole-route status methods. IDs must be a nonempty JSON integer
+     * array; order, duplicates and integer width are preserved. status is exactly
+     * Skipped, Completed, Failed or Empty. Success requires boolean status=true
+     * in the response; false returns ERR_API. The complete reply remains available.
+     */
+    int update_route_stop_status(const Json::Value& destination_ids, const char* status);
+
     /** \brief Clone the route
     * \param route id
     * \param to - redirect to page or return JSON for "none"

@@ -3556,6 +3556,49 @@ int CRoute4Me::set_routes_planned(const Json::Value& route_ids)
     return request_route_status(REQ_POST, nullptr, "/planned", body, Json::Value(Json::objectValue));
 }
 
+int CRoute4Me::update_route_stop_status(const Json::Value& destination_ids, const char* status)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for route stop status";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!destination_ids.isArray() || destination_ids.empty()) {
+        m_err_msg = "expect a nonempty destination ID array";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    for (const auto& id : destination_ids) {
+        if (id.type() != Json::intValue && id.type() != Json::uintValue) {
+            m_err_msg = "expect integer destination IDs";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    if (!status || (std::string_view(status) != "Skipped" && std::string_view(status) != "Completed" &&
+                    std::string_view(status) != "Failed" && std::string_view(status) != "Empty")) {
+        m_err_msg = "expect stop status Skipped, Completed, Failed or Empty";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    Json::Value body(Json::objectValue);
+    body["destination_ids"] = destination_ids;
+    body["status"] = status;
+    if (!request_json(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/route-stop-status",
+                      query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["status"].isBool()) {
+        m_err_msg = "expect a boolean route stop status result";
+        return m_err_code = ERR_JSON;
+    }
+    if (!reply["status"].asBool()) {
+        m_err_msg = "route stop status update failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::request_team_user(ReqType method, const char* user_id, const Json::Value& data)
 {
     Json::Value query(Json::objectValue);
