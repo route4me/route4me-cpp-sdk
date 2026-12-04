@@ -1085,6 +1085,17 @@ object from `GET /api/member/capabilities.php`. Read its fields with
 `get_json_resp()`, or run `AccountProfile capabilities` to list the names of
 the capability groups returned for the constructor key.
 
+## V4 member changes
+
+`create_user_v4(member)` sends a JSON object to create a member.
+`update_user_v4(member)` sends the caller's object with its `member_id`
+in the body. `delete_user_v4(member_id)` sends that ID in a DELETE body
+and checks the service's boolean `status`. Each operation sends one request.
+
+Set `ROUTE4ME_API_KEY` and use `V4MemberWrite create member.json`,
+`V4MemberWrite update changes.json` or `V4MemberWrite delete MEMBER_ID`.
+These commands change real account membership when run with a live key.
+
 ## Location and customer lists (v5)
 
 `get_locations_list_v5(options)` sends POST to

@@ -3253,6 +3253,59 @@ int CRoute4Me::get_subusers()
     return m_err_code;
 }
 
+int CRoute4Me::write_user_v4(ReqType method, const Json::Value& member)
+{
+    if (!member.isObject()) {
+        m_err_msg = "expect a member object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (method != REQ_POST) {
+        const auto& id = member["member_id"];
+        if (!((id.isString() && !id.asString().empty()) ||
+              (id.type() == Json::intValue && id.asInt64() > 0) ||
+              (id.type() == Json::uintValue && id.asUInt64() > 0))) {
+            m_err_msg = "expect a member_id string or positive integer";
+            return m_err_code = ERR_PARAM;
+        }
+    }
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    Json::Value body(member);
+    if (!request_json(method, "https://api.route4me.com/api.v4/user.php", query, body, JsonResponseMode::strict))
+        return m_err_code;
+    if (method == REQ_DELETE) {
+        const Json::Value& result = m_json_resp;
+        if (!result.isObject() || !result["status"].isBool()) {
+            m_err_msg = "expect boolean status in member deletion response";
+            return m_err_code = ERR_JSON;
+        }
+        if (!result["status"].asBool()) {
+            m_err_msg = "member deletion failed";
+            return m_err_code = ERR_API;
+        }
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::create_user_v4(const Json::Value& member)
+{
+    return write_user_v4(REQ_POST, member);
+}
+
+int CRoute4Me::update_user_v4(const Json::Value& member)
+{
+    return write_user_v4(REQ_PUT, member);
+}
+
+int CRoute4Me::delete_user_v4(const Json::Value& member_id)
+{
+    Json::Value member(Json::objectValue);
+    member["member_id"] = member_id;
+    return write_user_v4(REQ_DELETE, member);
+}
+
 int CRoute4Me::validate_session(const char *session_id, const char *member_id, const char *format)
 {
     Json::Value props(Json::objectValue);

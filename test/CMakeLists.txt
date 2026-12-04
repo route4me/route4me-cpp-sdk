@@ -508,6 +508,13 @@ endif()
 ADD_EXECUTABLE(GetSubUsers GetSubUsers.cpp)
 TARGET_LINK_LIBRARIES(GetSubUsers route4me)
 
+add_executable(V4MemberWrite V4MemberWrite.cpp)
+target_link_libraries(V4MemberWrite PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME V4MemberWriteUsage COMMAND V4MemberWrite)
+    set_tests_properties(V4MemberWriteUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: V4MemberWrite")
+endif()
+
 ADD_EXECUTABLE(ValidateSession ValidateSession.cpp)
 TARGET_LINK_LIBRARIES(ValidateSession route4me)
 

@@ -1040,6 +1040,13 @@ public:
      */
     int get_subusers();
 
+    /** Create a v4 member with a JSON object of member fields. */
+    int create_user_v4(const Json::Value& member);
+    /** Update a v4 member. The JSON object must include member_id. */
+    int update_user_v4(const Json::Value& member);
+    /** Delete one v4 member. Accepts a positive integer or a nonempty string ID. */
+    int delete_user_v4(const Json::Value& member_id);
+
     /**
      * \brief Validate session
      * \param session id
@@ -1300,6 +1307,7 @@ protected:
 
 private:
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
+    int write_user_v4(ReqType method, const Json::Value& member);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
