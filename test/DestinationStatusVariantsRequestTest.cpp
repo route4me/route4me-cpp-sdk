@@ -49,14 +49,19 @@ bool validation(CRoute4Me& sdk)
         CHECK(sdk.mark_address_departed_get("route", bad, true) == CRoute4Me::ERR_PARAM);
         CHECK(sdk.mark_address_departed_get(bad, "address", true, 1) == CRoute4Me::ERR_PARAM);
         CHECK(sdk.mark_address_departed_get("route", bad, true, 1) == CRoute4Me::ERR_PARAM);
+        CHECK(sdk.mark_address_visited_get(bad, "address", true) == CRoute4Me::ERR_PARAM);
+        CHECK(sdk.mark_address_visited_get("route", bad, true, 1) == CRoute4Me::ERR_PARAM);
     }
     CHECK(sdk.mark_address_visited_action("escape-failure", "address", true, 1) == CRoute4Me::ERR_CURL);
     CHECK(sdk.mark_address_visited_action("route", "escape-failure", true, 1) == CRoute4Me::ERR_CURL);
     CHECK(sdk.mark_address_departed_get("escape-failure", "address", true) == CRoute4Me::ERR_CURL);
     CHECK(sdk.mark_address_departed_get("route", "escape-failure", true, 1) == CRoute4Me::ERR_CURL);
+    CHECK(sdk.mark_address_visited_get("escape-failure", "address", true) == CRoute4Me::ERR_CURL);
+    CHECK(sdk.mark_address_visited_get("route", "escape-failure", true, 1) == CRoute4Me::ERR_CURL);
     CRoute4Me badKey("escape-failure");
     CHECK(badKey.mark_address_visited_action("route", "address", true, 1) == CRoute4Me::ERR_CURL);
     CHECK(badKey.mark_address_departed_get("route", "address", true) == CRoute4Me::ERR_CURL);
+    CHECK(badKey.mark_address_visited_get("route", "address", true, 1) == CRoute4Me::ERR_CURL);
     CHECK(transfers == before && detached());
     return true;
 }
@@ -132,6 +137,70 @@ bool errorsAndReuse(CRoute4Me& sdk)
     CHECK(sdk.mark_address_departed_get("route", "address", false) == 0 && sdk.get_json_resp()["status"] == true);
     return true;
 }
+
+bool integerResponses(CRoute4Me& sdk)
+{
+    const char* route = "route /&+\xc3\xa9";
+    const char* address = "00042 /&+";
+    response = "1"; // The official cURL GET visited response fixture is bare integer 1.
+    auto before = transfers;
+    CHECK(sdk.mark_address_visited_get(route, address, true) == 0 && transfers == before + 1);
+    CHECK(matches("GET", "actions/address/update_address_visited.php", "is_visited=1"));
+    CHECK(sdk.get_json_resp().type() == Json::intValue && sdk.get_json_resp() == 1 && sdk.get_raw_resp() == "1");
+    response = "18446744073709551615";
+    CHECK(sdk.mark_address_visited_get(route, address, false, Json::Int64(9223372036854775807LL)) == 0);
+    CHECK(matches("GET", "actions/address/update_address_visited.php", "is_visited=0&member_id=9223372036854775807"));
+    CHECK(sdk.get_json_resp().asUInt64() == Json::UInt64(18446744073709551615ULL));
+    for (int operation = 0; operation < 2; ++operation) {
+        auto call = [&] { return operation == 0 ? sdk.mark_address_visited_get("route", "address", true) :
+                            sdk.mark_address_visited_get("route", "address", false, Json::Int64(5000000000LL)); };
+        for (const char* invalid : {"-1", "1.0", "true", "null", "\"1\"", "[]", "{}", "{\"status\":true}"}) {
+            response = invalid;
+            CHECK(call() == CRoute4Me::ERR_JSON && sdk.get_raw_resp() == response && detached());
+        }
+        response = "0";
+        CHECK(call() == 0 && sdk.get_json_resp() == 0 && sdk.get_raw_resp() == "0");
+        response = "{\"errors\":[\"denied\"]}";
+        CHECK(call() == CRoute4Me::ERR_API && sdk.get_json_resp()["errors"][0] == "denied");
+        for (const char* invalid : {"1 trailing", "1 2", "{\"status\":true,\"status\":false}", "not JSON"}) {
+            response = invalid;
+            CHECK(call() == CRoute4Me::ERR_JSON && sdk.get_json_resp().isNull() && detached());
+        }
+        response = "1";
+        for (long code : {302L, 303L, 403L, 503L}) {
+            status = code;
+            before = transfers;
+            CHECK(call() == CRoute4Me::ERR_HTTP && transfers == before + 1 && sdk.get_json_resp().isNull());
+        }
+        response.clear();
+        for (long code : {200L, 202L, 204L}) {
+            status = code;
+            CHECK(call() == CRoute4Me::ERR_CURL_EMPTY && sdk.get_json_resp().isNull());
+        }
+        status = 200;
+        response = "1";
+        transferResult = CURLE_RECV_ERROR;
+        CHECK(call() == CRoute4Me::ERR_CURL_RESP && sdk.get_json_resp().isNull() && detached());
+        transferResult = CURLE_OK;
+        failInfo = true;
+        CHECK(call() == CRoute4Me::ERR_CURL_RESP && sdk.get_json_resp().isNull() && detached());
+        failInfo = false;
+        failSetopt = true;
+        before = transfers;
+        CHECK(call() == CRoute4Me::ERR_CURL_RESP && transfers == before && detached());
+        failSetopt = false;
+        CHECK(call() == 0 && sdk.get_json_resp() == 1);
+    }
+    // Scalar acceptance is scoped to this one response contract.
+    CHECK(sdk.mark_address_visited_action("route", "address", true, 1) == CRoute4Me::ERR_JSON);
+    CHECK(sdk.mark_address_departed_get("route", "address", true) == CRoute4Me::ERR_JSON);
+    CHECK(sdk.get_address_book_depots_v5() == CRoute4Me::ERR_JSON && sdk.get_json_resp().isNull());
+    response = "{\"status\":true}";
+    CHECK(sdk.mark_address_departed_get("route", "address", true) == 0);
+    response = "1";
+    CHECK(sdk.mark_address_visited_get("route", "address", true) == 0 && detached());
+    return true;
+}
 }
 
 int main()
@@ -140,7 +209,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk);
+        passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk) && integerResponses(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;

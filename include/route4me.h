@@ -1217,6 +1217,14 @@ public:
     int mark_address_departed_get(const char* route_id, const char* address_id, bool departed);
     int mark_address_departed_get(const char* route_id, const char* address_id, bool departed,
                                   Json::Int64 member_id);
+    /** GET /actions/address/update_address_visited.php. Returns the integer
+     * affected-address count in get_json_resp(). A nonnegative count, including
+     * zero, succeeds; an invalid or negative count returns ERR_JSON.
+     * The three-argument overload omits member_id.
+     */
+    int mark_address_visited_get(const char* route_id, const char* address_id, bool visited);
+    int mark_address_visited_get(const char* route_id, const char* address_id, bool visited,
+                                 Json::Int64 member_id);
 
     /** Update the detected visit flag on a v4 route destination. */
     int mark_address_detected_visited(const char* route_id, const char* destination_id, bool visited);
@@ -1250,10 +1258,10 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count };
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
                                const char* address_id, const char* field, bool value,
-                               const Json::Value& member_id);
+                               const Json::Value& member_id, JsonResponseMode mode);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
                   JsonResponseMode mode);

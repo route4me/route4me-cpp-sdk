@@ -514,16 +514,17 @@ a route destination ID. Pass `true` to set a flag or `false` to clear it.
 ./build/test/DestinationStatus detected-departed ROUTE_ID DESTINATION_ID false
 ```
 
-Two additive methods expose the separately documented request variants:
+Three additive methods expose the separately documented request variants:
 
 | Method | Request |
 | --- | --- |
 | `mark_address_visited_action(route_id, address_id, visited, member_id)` | PUT `https://api.route4me.com/actions/address/update_address_visited.php` |
 | `mark_address_departed_get(route_id, address_id, departed[, member_id])` | GET `https://api.route4me.com/api/route/mark_address_departed.php` |
+| `mark_address_visited_get(route_id, address_id, visited[, member_id])` | GET `https://api.route4me.com/actions/address/update_address_visited.php` |
 
-Both send the constructor API key, route ID, address ID and a `1`/`0` flag in
+All send the constructor API key, route ID, address ID and a `1`/`0` flag in
 the query, with no request body. Member IDs retain their signed 64-bit width;
-the three-argument departed overload omits `member_id`. Route and address IDs
+the three-argument GET overloads omit `member_id`. Route and address IDs
 must be nonempty and are URL encoded. Each method makes one request without
 following redirects or retrying.
 
@@ -543,12 +544,16 @@ changes the destination once. Without arguments it only prints usage:
 DestinationStatusVariants visited-action ROUTE_ID ADDRESS_ID true MEMBER_ID
 DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID false
 DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID true MEMBER_ID
+DestinationStatusVariants visited-get ROUTE_ID ADDRESS_ID true MEMBER_ID
 ```
 
-The GET visited variant is not exposed here. Its cited .NET method deserializes
-a scalar string and then parses a count, unlike the confirmed object response
-above; its wire response still needs confirmation. The v5 route-status and
-route-stop-status APIs are also separate operations.
+GET visited returns an integer affected-address count, as shown in the
+[official cURL response fixture](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/UseCase/DynamicArrivalAndDepartureTimes/mark_address_as_visited_RESPONSE.json).
+The count is retained in `get_json_resp()` without coercion. A nonnegative count,
+including zero, succeeds; a negative, fractional or non-integer response returns
+`ERR_JSON`. Inspect the count to see how many addresses changed. Scalar parsing is enabled only for this request;
+the other methods keep their object-response requirements. The v5 route-status
+and route-stop-status APIs are separate operations.
 
 ## Route schedules
 
