@@ -980,6 +980,8 @@ public:
      * JSON object with its data array and applies strict HTTP/JSON errors.
      */
     int get_oa_system_algos();
+    /** Submit an OA vehicle trace and read the returned stops array. */
+    int detect_oa_stops(const Json::Value& trace_data);
 
     /** List OA depots for a nonempty string member ID. Empty algo_id omits
      * the optional algorithm filter. Uses the constructor API key in the query.

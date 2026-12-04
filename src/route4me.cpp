@@ -4437,6 +4437,27 @@ int CRoute4Me::get_oa_vendors()
     return m_err_code;
 }
 
+int CRoute4Me::detect_oa_stops(const Json::Value& trace_data)
+{
+    if (!trace_data.isObject()) {
+        m_err_msg = "expect a vehicle trace object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    Json::Value body(trace_data);
+    if (!request_json(REQ_POST, "https://oa.route4me.com/api/v1/stops/detect",
+                      query, body, JsonResponseMode::strict))
+        return m_err_code;
+    const auto& reply = m_json_resp;
+    if (!reply.isObject() || !reply["stops"].isArray()) {
+        m_err_msg = "expect a stop detection response with a stops array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_system_algos()
 {
     m_json_resp = Json::Value();
