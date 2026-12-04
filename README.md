@@ -1122,6 +1122,10 @@ Set `ROUTE4ME_API_KEY` and run `MemberReads get MEMBER_ID`,
 `MemberReads page 10 5` or `MemberReads subusers`. The example prints
 the response size or member ID.
 
+`get_drivers_v4()` reads the driver directory from `GET /api/drivers/view_drivers.php`
+with the account key. The JSON array retains service order, identifiers and additional
+fields. `MemberReads drivers` prints the number of returned drivers.
+
 `validate_session(session_guid, member_id)` uses the session-validation endpoint
 at `/datafeed/session/validate_session.php`. A successful request can return
 `"authenticated": false`. Check the boolean before treating the session as valid.

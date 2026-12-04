@@ -21,8 +21,8 @@ int main(int argc, char** argv)
     const bool session = action == "session" && argc == 3 && *argv[2];
     const bool page = action == "page" && argc == 4 &&
         readNonnegative(argv[2], limit) && readNonnegative(argv[3], offset);
-    if (!(single || page || session || (action == "subusers" && argc == 2))) {
-        std::cout << "Usage: MemberReads get MEMBER_ID | page LIMIT OFFSET | subusers | session MEMBER_ID\n";
+    if (!(single || page || session || ((action == "subusers" || action == "drivers") && argc == 2))) {
+        std::cout << "Usage: MemberReads get MEMBER_ID | page LIMIT OFFSET | subusers | drivers | session MEMBER_ID\n";
         return argc == 1 ? 0 : 1;
     }
     const char* key = std::getenv("ROUTE4ME_API_KEY");
@@ -41,6 +41,7 @@ int main(int argc, char** argv)
         CRoute4Me sdk(key);
         if (single) result = sdk.get_user_v4(argv[2]);
         else if (page) result = sdk.get_users_page_v4(limit, offset);
+        else if (action == "drivers") result = sdk.get_drivers_v4();
         else if (session) result = sdk.validate_session(guid, argv[2]);
         else result = sdk.get_subusers();
         if (result == 0) {

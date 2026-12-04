@@ -48,6 +48,18 @@ bool complete() { return matched && replies.empty() && detached(); }
 
 bool memberReads(CRoute4Me& sdk)
 {
+    const std::string drivers = "https://api.route4me.com/api/drivers/view_drivers.php?api_key=test%26key";
+    const std::string rows = R"([{"member_id":"0042","extension":null},{"member_id":5000000000}])";
+    plan({{drivers, rows}});
+    if (sdk.get_drivers_v4() != 0 || !complete() || sdk.get_raw_resp() != rows ||
+        sdk.get_json_resp()[0]["member_id"] != "0042" || sdk.get_json_resp()[1]["member_id"].asInt64() != 5000000000LL)
+        return false;
+    plan({{drivers, "{}"}});
+    if (sdk.get_drivers_v4() != CRoute4Me::ERR_JSON || !complete()) return false;
+    plan({{drivers, "{}", 403}});
+    if (sdk.get_drivers_v4() != CRoute4Me::ERR_HTTP || !complete()) return false;
+    plan({{drivers, "[]"}});
+    if (sdk.get_drivers_v4() != 0 || !complete() || !sdk.get_json_resp().empty()) return false;
     const std::string directory = "https://www.route4me.com/api/member/view_users.php?api_key=test%26key";
     const std::string single = "https://api.route4me.com/api.v4/user.php?api_key=test%26key&member_id=001%26x";
     plan({});
