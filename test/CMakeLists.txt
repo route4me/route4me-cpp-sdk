@@ -281,6 +281,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteStatusV5RequestTest COMMAND RouteStatusV5RequestTest)
 
+            add_executable(RouteStopStatusRequestTest RouteStopStatusRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteStopStatusRequestTest PRIVATE route4me)
+            target_link_options(RouteStopStatusRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteStopStatusRequestTest COMMAND RouteStopStatusRequestTest)
+
             add_executable(RecurringScheduleRequestTest RecurringScheduleRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RecurringScheduleRequestTest PRIVATE route4me)
             target_link_options(RecurringScheduleRequestTest PRIVATE "${curl_wrap_flags}"
@@ -576,6 +582,13 @@ target_link_libraries(RouteStatusV5 PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME RouteStatusV5Usage COMMAND RouteStatusV5)
     set_tests_properties(RouteStatusV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteStatusV5 ")
+endif()
+
+add_executable(RouteStopStatus RouteStopStatus.cpp)
+target_link_libraries(RouteStopStatus PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteStopStatusUsage COMMAND RouteStopStatus)
+    set_tests_properties(RouteStopStatusUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteStopStatus")
 endif()
 
 ADD_EXECUTABLE(DeleteRoute DeleteRoute.cpp)

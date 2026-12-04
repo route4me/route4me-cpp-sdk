@@ -2158,6 +2158,41 @@ and `ROUTE_IDS.json` is an array such as `["ROUTE_A","ROUTE_B"]`. Running the ex
 without arguments prints usage only. Hosted tests simulate all transfers with
 dummy credentials and exercise requests, error handling and repeated use offline.
 
+### V5 route stop status
+
+`update_route_stop_status(destination_ids, status)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.0/route-stop-status`, using the constructor
+API key in the query. Supply a nonempty array of JSON integer destination IDs
+and exactly one of `Skipped`, `Completed`, `Failed` or `Empty`. The request is
+`{"destination_ids":[785757406],"status":"Completed"}`. Integer width, order and
+duplicate IDs are preserved; string, floating-point and boolean IDs are rejected.
+The service validates the selected IDs and status transition. This operation
+changes destination statuses and leaves the whole-route status methods above
+unchanged.
+
+Success requires a JSON object with boolean `status:true`. Boolean false returns
+`ERR_API`; a missing or incorrectly typed status returns `ERR_JSON`. All response
+fields remain available through `get_json_resp()`, with the original body in
+`get_raw_resp()`. HTTP failures, empty replies and malformed or ambiguous JSON
+are errors. The SDK makes no automatic retry or follow-up request.
+
+The request follows the [Node method](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/routes.js#L758),
+[official input schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteAddressStatus.json)
+and [cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/update_route_stop_status.sh).
+The [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteStatusManagerV5.cs)
+returns the [boolean status model](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/StatusResponse.cs).
+
+Set `ROUTE4ME_API_KEY`, put the selected destination IDs in a JSON file such as
+`[785757406,785757407]`, and explicitly request the write:
+
+```text
+./build/test/RouteStopStatus set Completed DESTINATION_IDS.json
+```
+
+No arguments print usage without a request. Hosted CI checks that usage path
+and the deterministic request/error/reuse regressions with simulated transport
+and dummy credentials, without contacting a provider.
+
 ### Account and webinar registration
 
 `register_account(fields)` and its `(fields, options)` overload send one POST to
