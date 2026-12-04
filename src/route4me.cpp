@@ -4143,6 +4143,8 @@ int CRoute4Me::request_legacy_route_form(bool raw_export, const Json::Value& fie
 {
     m_raw_resp.clear();
     m_json_resp = Json::Value();
+    m_err_code = 0;
+    m_err_msg.clear();
     if (m_key.empty()) {
         m_err_msg = "expect an API key";
         return m_err_code = ERR_PARAM;
