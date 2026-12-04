@@ -238,6 +238,12 @@ if(BUILD_TESTING)
             target_link_options(RecurringScheduleRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RecurringScheduleRequestTest COMMAND RecurringScheduleRequestTest)
+
+            add_executable(RouteListV5RequestTest RouteListV5RequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteListV5RequestTest PRIVATE route4me)
+            target_link_options(RouteListV5RequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteListV5RequestTest COMMAND RouteListV5RequestTest)
         endif()
     endif()
 endif()
@@ -447,6 +453,13 @@ TARGET_LINK_LIBRARIES(TerritoryOperations route4me)
 
 ADD_EXECUTABLE(GetAllRoutes GetMultipleRoutes.cpp)
 TARGET_LINK_LIBRARIES(GetAllRoutes route4me)
+
+add_executable(RouteListsV5 RouteListsV5.cpp)
+target_link_libraries(RouteListsV5 PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteListsV5Usage COMMAND RouteListsV5)
+    set_tests_properties(RouteListsV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteListsV5 ")
+endif()
 
 ADD_EXECUTABLE(RouteStatus RouteStatus.cpp)
 TARGET_LINK_LIBRARIES(RouteStatus route4me)

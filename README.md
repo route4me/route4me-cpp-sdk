@@ -1741,6 +1741,64 @@ only request success or an SDK error code. Hosted CI builds it and runs its
 no-argument usage check and simulated-transport regressions without live user
 creation.
 
+### V5 route lists and datatables
+
+These methods use `https://wh.route4me.com/modules/api/v5.0/routes`:
+
+| Method | Request |
+| --- | --- |
+| `get_routes_v5(data, options)` | POST collection, object body and scalar query options |
+| `get_routes_paginated_v5(options)` | GET `/paginate` |
+| `get_routes_fallback_paginated_v5(options)` | GET `/fallback/paginate` |
+| `get_routes_fallback_v5(options)` | GET `/fallback` |
+| `get_route_datatable_v5(data)` | POST `/datatable` |
+| `get_route_fallback_datatable_v5(data)` | POST `/fallback/datatable` |
+| `get_route_datatable_config_v5()` | GET `/datatable/config` |
+| `get_route_fallback_datatable_config_v5()` | GET `/fallback/datatable/config` |
+
+The [official cURL route examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes),
+[PHP route requests](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/Routes/AddonRoutesApi/Route.php)
+and [.NET route manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs#L79)
+document these distinct paths. Some older .NET pagination/fallback wrappers are
+marked obsolete; the matching endpoint variants are also present in the pinned
+PHP and cURL examples. The C++ methods make only the selected request and do not
+switch endpoints or fetch additional pages automatically.
+
+Query options must be an object of non-null scalars. Common options are `limit`
+and `offset` for the collection POST, `page` and `per_page` for pagination, and
+comma-separated `route_id` or other route query fields for fallback reads.
+Numeric query values retain their full width, booleans use `1`/`0`, and the
+constructor API key overrides an `api_key` option. JSON object bodies are copied
+unchanged, including nested filters, array order and duplicates, nulls and wide
+integers. Datatable bodies can contain `query`, `filters`, `directions`, `notes`,
+`page`, `per_page`, `order_by` and `timezone`. The service validates filter fields.
+
+The complete JSON reply remains available through `get_json_resp()` and
+`get_raw_resp()`, preserving arrays, pagination metadata and configuration objects.
+New calls reject non-2xx, empty, malformed and API-error responses. Existing v4
+route reads retain their behavior. Query options selecting a non-JSON response
+are incompatible with these JSON methods.
+
+Set `ROUTE4ME_API_KEY`, then choose one read:
+
+```text
+./build/test/RouteListsV5 list BODY.json QUERY.json
+./build/test/RouteListsV5 page QUERY.json
+./build/test/RouteListsV5 fallback-page QUERY.json
+./build/test/RouteListsV5 fallback QUERY.json
+./build/test/RouteListsV5 datatable BODY.json
+./build/test/RouteListsV5 fallback-datatable BODY.json
+./build/test/RouteListsV5 config
+./build/test/RouteListsV5 fallback-config
+```
+
+For collection listing, `BODY.json` can be `{}` and `QUERY.json` can be
+`{"limit":10,"offset":0}`. For pagination use `{"page":1,"per_page":10}`.
+A datatable body can be `{"query":"","page":1,"per_page":10,"timezone":"America/New_York"}`.
+The list and pagination commands also accept omitted files to use empty objects.
+No arguments print usage without a request. Hosted CI builds the example and
+checks every endpoint using simulated transport and dummy credentials.
+
 ### Reading and replacing recurring schedules
 
 Four additional methods use `https://wh.route4me.com/modules/api/v5.0/recurring-routes`
