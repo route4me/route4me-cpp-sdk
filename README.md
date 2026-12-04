@@ -790,6 +790,40 @@ settings such as `max_distance` and `vehicle_median_int`. Retrieve the full
 response with `get_json_resp()`. `OAStopDetection TRACE.json` prints the
 number of detected stops and reads the account key from `ROUTE4ME_API_KEY`.
 
+`get_oa_detected_routes(member_id, timestamps)` sends one GET to
+`https://oa.route4me.com/api/v1/audit/members/{member_id}/detected-routes`.
+The member ID is a JSON integer; the options object must contain integer
+`timestamp_from` and `timestamp_to`. Signed and unsigned 64-bit values are
+preserved without floating-point conversion. No positivity or interval-order
+restriction is inferred from the published schema.
+
+`get_oa_detected_route(member_id, internal_route_id)` reads the item path below
+that collection. Its overload with a timestamp object permits either timestamp
+or both to be omitted. The internal route ID is a nonempty string encoded as
+one path component. The [published item example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Audit/Audit_members_detected_route_get.sh)
+uses a hexadecimal text ID, although the request schema labels it an integer;
+numeric text is also accepted. The response schema likewise describes that ID
+as a string. The literal OA host and query API key follow the executable
+examples, rather than inferring an alias from the schemas' api.route4me.com
+descriptions.
+
+Both methods use the nonempty constructor API key; an `api_key` option cannot
+override it. Other than the two timestamps, query options are rejected. Inputs
+are unchanged. Both the [list example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Audit/Audit_members_detected_routes_get.sh)
+and the saved item response return an object containing a `data` array, including
+an empty array when applicable. The full object, records, ordering, duplicates,
+metadata and unknown fields are preserved. Strict HTTP, JSON and API errors
+remain errors; a missing or non-array `data` returns `ERR_JSON` while retaining
+the parsed reply. These reads do not retry or fetch additional results.
+
+The pinned [list request schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/Audit_members_detected_routes_get.json)
+requires both timestamps; the [item request schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/Audit_members_detected_route_get.json)
+has no required timestamp list. Set `ROUTE4ME_API_KEY`, then run
+`OADetectedRoutes list MEMBER_ID FROM TO` or
+`OADetectedRoutes get MEMBER_ID INTERNAL_ROUTE_ID [FROM TO]`.
+No arguments print usage only. Hosted regressions use the shared offline
+transport and synthetic response records; no provider request is made.
+
 `get_oa_depots(member_id, algo_id)` lists OA depots with a required nonempty
 string member ID and an optional string algorithm ID. Omitting `algo_id`, or
 passing an empty string, omits that filter. `get_oa_depot(depot_id)` reads one
