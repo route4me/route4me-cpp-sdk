@@ -363,6 +363,10 @@ public:
     int get_custom_note_types_v5();
     /** Submit a custom note type definition with its type and values as JSON. */
     int create_custom_note_type_v5(const Json::Value& definition);
+    /** Use the v4 custom note type collection. Mutations return result and affected. */
+    int get_custom_note_types_v4();
+    int create_custom_note_type_v4(const Json::Value& definition);
+    int delete_custom_note_type_v4(Json::Int64 id);
 
     /** \brief Set GPS point.
     * \param props api call parameters
@@ -1580,6 +1584,8 @@ private:
                                       const char* field, bool value);
     int request_account_object(const char* endpoint, const char* shape_error);
     int request_custom_note_types_v5(ReqType method, const Json::Value& definition);
+    int request_custom_note_types(ReqType method, const char* url, const Json::Value& definition);
+    int request_custom_note_types_v4(ReqType method, const Json::Value& definition);
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
     int request_recurring_schedule(ReqType method, const char* endpoint, const char* id,

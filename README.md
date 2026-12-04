@@ -2362,6 +2362,12 @@ or run `CustomNoteTypes list`. To create one, pass an object such as
 Both use `/modules/api/v5.0/custom-note-type` and return the server JSON through
 `get_json_resp()`. The example reads the account key from `ROUTE4ME_API_KEY`.
 
+For the v4 collection at `/api.v4/note_custom_types.php`, use
+`get_custom_note_types_v4()`, `create_custom_note_type_v4(definition)` and
+`delete_custom_note_type_v4(id)`. The example actions are `list-v4`,
+`create-v4 DEFINITION.json` and `delete-v4 ID`. On a successful create or
+delete, the reply includes the service's `result` and `affected` count.
+
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run
 `./build/test/VerifyDeviceLicense DEVICE_ID DEVICE_TYPE` with the device's
 identifier and type (for example, `ipad`). The service can create a device

@@ -1621,6 +1621,11 @@ int CRoute4Me::add_route_notes(const char* route_id, const char* address_id, con
 
 int CRoute4Me::request_custom_note_types_v5(ReqType method, const Json::Value& definition)
 {
+    return request_custom_note_types(method, "https://wh.route4me.com/modules/api/v5.0/custom-note-type", definition);
+}
+
+int CRoute4Me::request_custom_note_types(ReqType method, const char* url, const Json::Value& definition)
+{
     Json::Value query(Json::objectValue);
     query["api_key"] = m_key;
     if (!validate(query))
@@ -1630,14 +1635,55 @@ int CRoute4Me::request_custom_note_types_v5(ReqType method, const Json::Value& d
         return m_err_code = ERR_PARAM_TP;
     }
     Json::Value body(definition);
-    if (!request_json(method, "https://wh.route4me.com/modules/api/v5.0/custom-note-type",
-                      query, body, JsonResponseMode::strict))
+    if (!request_json(method, url, query, body, JsonResponseMode::strict))
         return m_err_code;
     if (method == REQ_GET ? !m_json_resp.isArray() : !m_json_resp.isObject()) {
         m_err_msg = "unexpected custom note type response shape";
         return m_err_code = ERR_JSON;
     }
     return m_err_code;
+}
+
+int CRoute4Me::request_custom_note_types_v4(ReqType method, const Json::Value& definition)
+{
+    const int result = request_custom_note_types(method, "https://api.route4me.com/api.v4/note_custom_types.php", definition);
+    if (result != 0 || method == REQ_GET)
+        return result;
+    const auto& reply = m_json_resp;
+    if (!reply["result"].isString()) {
+        m_err_msg = "expect a custom note type result";
+        return m_err_code = ERR_JSON;
+    }
+    if (reply["result"].asString() != "OK") {
+        m_err_msg = "custom note type operation was rejected";
+        return m_err_code = ERR_API;
+    }
+    if (reply["affected"].type() != Json::intValue && reply["affected"].type() != Json::uintValue) {
+        m_err_msg = "expect an integer affected count";
+        return m_err_code = ERR_JSON;
+    }
+    return 0;
+}
+
+int CRoute4Me::get_custom_note_types_v4()
+{
+    return request_custom_note_types_v4(REQ_GET, Json::Value());
+}
+
+int CRoute4Me::create_custom_note_type_v4(const Json::Value& definition)
+{
+    return request_custom_note_types_v4(REQ_POST, definition);
+}
+
+int CRoute4Me::delete_custom_note_type_v4(Json::Int64 id)
+{
+    if (id <= 0) {
+        m_err_msg = "expect a positive custom note type ID";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value body(Json::objectValue);
+    body["id"] = id;
+    return request_custom_note_types_v4(REQ_DELETE, body);
 }
 
 int CRoute4Me::get_custom_note_types_v5()
