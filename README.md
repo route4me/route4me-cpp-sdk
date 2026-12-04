@@ -2651,6 +2651,51 @@ The example reports only the request outcome. Running without arguments prints
 usage without a request. Hosted offline tests use simulated transfers and dummy
 credentials to cover both writes, response preservation, errors and handle reuse.
 
+### Existing route query variants
+
+The existing `get_route_directions`, `get_route_path_points` and `get_route`
+methods cover the canonical v4 GET requests for directions, path points and
+compressed path points. For compression, pass `route_id`,
+`route_path_output:"Points"` and `compress_path_points:1` to `get_route`.
+The [Node route getter](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/routes.js)
+and [Python direction getter](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route.py)
+document those GET inputs. The existing SDK uses its v4 `www.route4me.com` host
+and returns the original JSON without decoding or normalizing path data.
+
+`get_street_address(int)` implements the integer-ID lookup at
+`https://rapid.route4me.com/street_data/{id}/`, as in
+[Node rapidGet](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/geocoding.js#L119).
+This is the rapid street-data lookup, separate from v4 destination lookup and
+single-address geocoding.
+
+With `ROUTE4ME_API_KEY` set, the read-only example selects one request:
+
+```text
+./build/test/RouteReadVariants directions ROUTE_ID
+./build/test/RouteReadVariants points ROUTE_ID
+./build/test/RouteReadVariants compressed ROUTE_ID
+./build/test/RouteReadVariants street 121
+```
+
+Two existing write interfaces also cover the documented variants:
+
+```text
+./build/test/RouteOperations update ROUTE_ID RECOMPUTE.json QUERY.json
+./build/test/RouteOperations update-address ROUTE_ID DESTINATION_ID ADDRESS.json
+```
+
+For recomputation, `QUERY.json` is `{"recompute_directions":1}` and
+`RECOMPUTE.json` contains the caller's parameters, for example
+`{"parameters":{"member_id":123}}`, matching the
+[official recompute request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/recompute_directions.sh).
+The three-argument `update_route` sends the flag in the query and keeps the body
+unchanged. `ADDRESS.json` may contain both `parameters` and an `addresses` array,
+as accepted by `update_address` and the
+[PHP reference](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Route.php#L659).
+These calls change account data. No defaults for member IDs or address values
+are supplied. Hosted offline checks verify these exact existing request variants;
+their public interfaces and response handling are unchanged.
+
 ### More examples
 
 `export_route_v5(route_id, format, all_custom_fields, columns)` returns a

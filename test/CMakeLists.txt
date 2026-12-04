@@ -611,6 +611,13 @@ if(BUILD_TESTING)
     set_tests_properties(RouteDestinationWritesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteDestinationWrites ")
 endif()
 
+add_executable(RouteReadVariants RouteReadVariants.cpp)
+target_link_libraries(RouteReadVariants PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteReadVariantsUsage COMMAND RouteReadVariants)
+    set_tests_properties(RouteReadVariantsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteReadVariants ")
+endif()
+
 add_executable(RouteBreaks RouteBreaks.cpp)
 target_link_libraries(RouteBreaks PRIVATE route4me)
 if(BUILD_TESTING)

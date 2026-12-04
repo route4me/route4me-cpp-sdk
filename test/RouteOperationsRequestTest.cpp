@@ -83,6 +83,38 @@ bool requests(CRoute4Me& sdk)
 
 bool existingOperations(CRoute4Me& sdk)
 {
+    // Canonical GET variants use the existing interfaces, not POST route creation.
+    response = R"({"route_id":"r","directions":[{"text":"Turn"}],"path":"opaque compressed path"})";
+    if (sdk.get_route_directions("r /&", 1) != 0 || !matches("GET", route +
+        "?api_key=key%26value&directions=1&route_id=r%20%2F%26", Json::Value(), false)) return false;
+    if (sdk.get_route_path_points("r /&", "Points") != 0 || !matches("GET", route +
+        "?api_key=key%26value&route_id=r%20%2F%26&route_path_output=Points", Json::Value(), false)) return false;
+    Json::Value compressed;
+    compressed["route_id"] = "r /&";
+    compressed["route_path_output"] = "Points";
+    compressed["compress_path_points"] = 1;
+    if (sdk.get_route(compressed) != 0 || !matches("GET", route +
+        "?api_key=key%26value&compress_path_points=1&route_id=r%20%2F%26&route_path_output=Points", Json::Value(), false) ||
+        sdk.get_raw_resp() != response || sdk.get_json_resp()["path"] != "opaque compressed path") return false;
+    response = R"({"street":"retained"})";
+    if (sdk.get_street_address(121) != 0 || !matches("GET",
+        "https://rapid.route4me.com/street_data/121/?api_key=key%26value", Json::Value(), false)) return false;
+    Json::Value recompute, recomputeQuery;
+    recompute["parameters"]["member_id"] = Json::UInt64(5000000000ULL);
+    recomputeQuery["recompute_directions"] = 1;
+    const auto originalRecompute = recompute, originalQuery = recomputeQuery;
+    response = R"({"route_id":"r","directions":[{"text":"Recomputed"}]})";
+    if (sdk.update_route("r /&", recompute, recomputeQuery) != 0 || recompute != originalRecompute ||
+        recomputeQuery != originalQuery || !matches("PUT", route +
+        "?api_key=key%26value&recompute_directions=1&route_id=r%20%2F%26", recompute)) return false;
+    Json::Value addressBody;
+    addressBody["parameters"]["route_name"] = "Kept";
+    addressBody["addresses"][0]["route_destination_id"] = Json::UInt64(5000000000ULL);
+    addressBody["addresses"][0]["sequence_no"] = 2;
+    const auto originalAddressBody = addressBody;
+    if (sdk.update_address("r /&", "5000000000", addressBody) != 0 || addressBody != originalAddressBody ||
+        !matches("PUT", address + "?api_key=key%26value&route_destination_id=5000000000&route_id=r%20%2F%26", addressBody)) return false;
+
     response = "{\"route_id\":\"r\",\"tracking_history\":[]}";
     Json::Value query(Json::objectValue);
     query["route_id"] = "r /&";
