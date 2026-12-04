@@ -2911,6 +2911,68 @@ int CRoute4Me::update_route_schedule(const char* route_id, const Json::Value& da
     return request_schedule_item(REQ_PUT, R5_ROUTE_SCHEDULES_HOST, route_id, data);
 }
 
+int CRoute4Me::request_recurring_schedule(ReqType method, const char* endpoint, const char* id,
+                                          const Json::Value& data, const Json::Value& options,
+                                          const char* suffix)
+{
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    if (!id || !*id) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a nonempty schedule or route identifier";
+        return m_err_code;
+    }
+    if (method == REQ_PUT && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect route schedule replacement as a JSON object";
+        return m_err_code;
+    }
+    std::string encoded;
+    if (!encode_path_segment(m_curl, id, encoded)) {
+        m_err_code = ERR_CURL;
+        m_err_msg = "cannot encode recurring schedule URL";
+        return m_err_code;
+    }
+    const std::string url = std::string(endpoint) + "/" + encoded + suffix;
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_schedule(const char* schedule_uid)
+{
+    return request_recurring_schedule(REQ_GET, R5_SCHEDULES_HOST, schedule_uid,
+                                      Json::Value(), Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_route_schedule(const char* route_id)
+{
+    return request_recurring_schedule(REQ_GET, R5_ROUTE_SCHEDULES_HOST, route_id,
+                                      Json::Value(), Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_route_schedule_preview(const char* route_id, const char* start, const char* end)
+{
+    if (!start || !*start || !end || !*end) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty preview start and end dates";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["start"] = start;
+    query["end"] = end;
+    return request_recurring_schedule(REQ_GET, R5_ROUTE_SCHEDULES_HOST, route_id,
+                                      Json::Value(), query, "/preview");
+}
+
+int CRoute4Me::replace_route_schedule(const char* route_id, const Json::Value& data)
+{
+    const std::string endpoint = std::string(R5_ROUTE_SCHEDULES_HOST) + "/replace";
+    return request_recurring_schedule(REQ_PUT, endpoint.c_str(), route_id,
+                                      data, Json::Value(Json::objectValue));
+}
+
 int CRoute4Me::delete_route_schedule(const char* route_id)
 {
     return request_schedule_item(REQ_DELETE, R5_ROUTE_SCHEDULES_HOST, route_id, Json::Value());

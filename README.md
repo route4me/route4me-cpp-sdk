@@ -1741,6 +1741,50 @@ only request success or an SDK error code. Hosted CI builds it and runs its
 no-argument usage check and simulated-transport regressions without live user
 creation.
 
+### Reading and replacing recurring schedules
+
+Four additional methods use `https://wh.route4me.com/modules/api/v5.0/recurring-routes`
+with the constructor API key in the query:
+
+| Method | Request |
+| --- | --- |
+| `get_schedule(schedule_uid)` | GET `/schedules/{schedule_uid}` |
+| `get_route_schedule(route_id)` | GET `/route-schedules/{route_id}` |
+| `get_route_schedule_preview(route_id, start, end)` | GET `/route-schedules/{route_id}/preview` with date query strings |
+| `replace_route_schedule(route_id, data)` | PUT `/route-schedules/replace/{route_id}` with an unchanged JSON object |
+
+The pinned [.NET schedule manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs#L128)
+and [PHP schedule requests](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/RecurringRoutes/Schedules.php#L62)
+identify these distinct operations. IDs must be nonempty and are encoded as one
+path component. Preview `start` and `end` are nonempty date strings, normally
+`YYYY-MM-DD`; the service validates their format and range.
+
+Replacement data can contain `member_id`, `vehicle_id`, `schedule_uid`, `name`,
+`schedule_blacklist`, `advance_interval`, `advance_schedule_interval_days`,
+`schedule` and `timezone`. The full object is preserved, including unknown fields,
+wide integers, duplicate array entries and nulls. The PHP documentation represents
+`schedule` as a JSON string, while the .NET model uses an array; this wrapper does
+not convert either representation or choose a schedule for the caller.
+
+These new methods retain the complete parsed/raw JSON response and reject
+non-2xx, empty, malformed and API-error replies. The existing schedule list,
+update and delete methods keep their behavior. Replacement is one explicit PUT;
+the example does not create or delete other schedules.
+
+With `ROUTE4ME_API_KEY` set, select one operation:
+
+```text
+./build/test/RecurringScheduleOperations schedule SCHEDULE_UID
+./build/test/RecurringScheduleOperations route ROUTE_ID
+./build/test/RecurringScheduleOperations preview ROUTE_ID 2026-12-01 2026-12-31
+./build/test/RecurringScheduleOperations replace ROUTE_ID BODY.json
+```
+
+For example, a replacement object can contain `{"schedule_uid":"SCHEDULE_UID","member_id":12345}`;
+the service determines required fields for the selected route. No arguments print
+usage without a request. Hosted CI builds the example and checks the request/error
+contracts with simulated transport and dummy credentials, without live API calls.
+
 ### V5 route status
 
 The following methods use `https://wh.route4me.com/modules/api/v5.0/route-status`
