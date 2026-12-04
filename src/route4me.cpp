@@ -1264,6 +1264,11 @@ int CRoute4Me::search_orders_platform(const Json::Value& data)
     return request_orders_v5(REQ_POST, "orders-platform", nullptr, data);
 }
 
+int CRoute4Me::get_order_groups_v5(const Json::Value& data)
+{
+    return request_orders_v5(REQ_POST, "orders/aggregation/combined", nullptr, data);
+}
+
 int CRoute4Me::get_order_history_v5()
 {
     return get_order_history_v5(Json::Value(Json::objectValue));

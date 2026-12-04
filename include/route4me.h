@@ -548,6 +548,10 @@ public:
      * This is distinct from the separately documented /orders/search resource. */
     int search_orders_platform(const Json::Value& data);
 
+    /** Retrieve order groups at /orders/aggregation/combined. Supply an object
+     * containing filters.scheduled_for_range and filters.statuses; it is preserved. */
+    int get_order_groups_v5(const Json::Value& data);
+
     /** Read /orders/history. Optional order_id is an integer and tracking_number
      * is a string; other non-null scalar query options are forwarded unchanged. */
     int get_order_history_v5();

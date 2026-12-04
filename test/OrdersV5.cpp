@@ -9,11 +9,11 @@ int main(int argc, char** argv)
     const std::string_view action = argc > 1 ? argv[1] : "";
     const bool list = (action == "platform-fields" || action == "fields") && argc == 2;
     const bool history = action == "history" && (argc == 2 || argc == 3);
-    const bool bodyAction = (action == "archive" || action == "search-platform" || action == "create-field") && argc == 3;
+    const bool bodyAction = (action == "archive" || action == "search-platform" || action == "groups" || action == "create-field") && argc == 3;
     const bool update = action == "update-field" && argc == 4;
     const bool remove = action == "delete-field" && argc == 3;
     if (!(list || history || bodyAction || update || remove)) {
-        std::cout << "Usage: OrdersV5 archive BODY.json | search-platform BODY.json | history [OPTIONS.json] | platform-fields | fields | create-field BODY.json | update-field UUID BODY.json | delete-field UUID\n"
+        std::cout << "Usage: OrdersV5 archive BODY.json | search-platform BODY.json | groups BODY.json | history [OPTIONS.json] | platform-fields | fields | create-field BODY.json | update-field UUID BODY.json | delete-field UUID\n"
                   << "Set ROUTE4ME_API_KEY. Archive retrieves a page; create-field, update-field and delete-field change platform field definitions.\n";
         return argc == 1 ? 0 : 2;
     }
@@ -43,6 +43,7 @@ int main(int argc, char** argv)
         CRoute4Me sdk(key);
         if (action == "archive") result = sdk.get_archived_orders_v5(data);
         else if (action == "search-platform") result = sdk.search_orders_platform(data);
+        else if (action == "groups") result = sdk.get_order_groups_v5(data);
         else if (history) result = sdk.get_order_history_v5(data);
         else if (action == "platform-fields") result = sdk.get_order_platform_custom_fields();
         else if (action == "fields") result = sdk.get_order_custom_fields_v5();

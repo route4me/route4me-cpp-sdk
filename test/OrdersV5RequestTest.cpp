@@ -65,6 +65,19 @@ bool requests(CRoute4Me& sdk)
     CHECK(search == originalSearch && matches("POST", "orders-platform", originalSearch));
     CHECK(sdk.get_json_resp()["total"] == 100); // No automatic page or archive traversal.
 
+    Json::Value groups(Json::objectValue);
+    groups["filters"]["scheduled_for_range"].append("2026-12-03");
+    groups["filters"]["scheduled_for_range"].append("2026-12-04");
+    groups["filters"]["statuses"].append("fixture-status");
+    groups["filters"]["statuses"].append("fixture-status");
+    groups["extension"]["wide"] = Json::UInt64(18446744073709551615ULL);
+    const auto originalGroups = groups;
+    response = "{\"data\":{\"items\":[{\"group_id\":\"fixture-group\"}]}}";
+    before = transfers;
+    CHECK(sdk.get_order_groups_v5(groups) == 0 && transfers == before + 1 && groups == originalGroups);
+    CHECK(matches("POST", "orders/aggregation/combined", originalGroups));
+    CHECK(sdk.get_json_resp()["data"]["items"][0]["group_id"] == "fixture-group");
+
     Json::Value field(Json::objectValue);
     field["order_custom_field_name"] = "field /&+";
     field["order_custom_field_label"] = "Caf\xc3\xa9";
@@ -108,6 +121,7 @@ bool validation(CRoute4Me& sdk)
     for (const auto& bad : {Json::Value(), Json::Value(1), Json::Value("text"), Json::Value(true), Json::Value(Json::arrayValue)}) {
         CHECK(sdk.get_archived_orders_v5(bad) == CRoute4Me::ERR_PARAM_TP);
         CHECK(sdk.search_orders_platform(bad) == CRoute4Me::ERR_PARAM_TP);
+        CHECK(sdk.get_order_groups_v5(bad) == CRoute4Me::ERR_PARAM_TP);
         CHECK(sdk.create_order_platform_custom_field(bad) == CRoute4Me::ERR_PARAM_TP);
         CHECK(sdk.update_order_platform_custom_field("id", bad) == CRoute4Me::ERR_PARAM_TP);
         CHECK(sdk.get_order_history_v5(bad) == CRoute4Me::ERR_SYNTAX);
@@ -141,7 +155,7 @@ bool errorsAndReuse(CRoute4Me& sdk)
 {
     Json::Value body(Json::objectValue);
     body["order_custom_field_label"] = "label";
-    for (int operation = 0; operation < 8; ++operation) {
+    for (int operation = 0; operation < 9; ++operation) {
         auto call = [&] {
             switch (operation) {
             case 0: return sdk.get_archived_orders_v5(body);
@@ -151,7 +165,8 @@ bool errorsAndReuse(CRoute4Me& sdk)
             case 4: return sdk.create_order_platform_custom_field(body);
             case 5: return sdk.update_order_platform_custom_field("id", body);
             case 6: return sdk.delete_order_platform_custom_field("id");
-            default: return sdk.get_order_custom_fields_v5();
+            case 7: return sdk.get_order_custom_fields_v5();
+            default: return sdk.get_order_groups_v5(body);
             }
         };
         status = 200;

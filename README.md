@@ -745,6 +745,7 @@ parsing failures through the existing error codes. Empty responses are errors.
 | --- | --- |
 | `get_archived_orders_v5(data)` | `POST /orders/archive` |
 | `search_orders_platform(data)` | `POST /orders-platform` |
+| `get_order_groups_v5(data)` | `POST /orders/aggregation/combined` |
 | `get_order_history_v5(options)` or `get_order_history_v5()` | `GET /orders/history` |
 | `get_order_platform_custom_fields()` | `GET /orders-platform/order-custom-user-fields` |
 | `create_order_platform_custom_field(data)` | `POST /orders-platform/order-custom-user-fields` |
@@ -761,6 +762,12 @@ duplicate array elements and full-width integers. Neither automatically follows
 pages, and no pagination defaults are inserted. Platform search follows the
 official PHP/.NET SDK contract; it does not implement or assume equivalence with
 the separately documented `/orders/search` resource.
+
+Order groups use the official Python SDK's aggregation resource. Pass a JSON
+object such as `{"filters":{"scheduled_for_range":["2026-12-03","2026-12-04"],"statuses":[]}}`.
+The body and response (including `data.items`) are preserved, and only one
+request is made. This method does not call the catalog's old `/api.v4/order_group.php`
+label or assign optimization profiles to groups.
 
 History accepts optional integer `order_id` and string `tracking_number`, for
 example `{"order_id":12345,"tracking_number":"tracking-reference"}`. Other
@@ -783,6 +790,7 @@ one action; the three field mutation actions change account definitions:
 ```text
 ./build/test/OrdersV5 archive archive.json
 ./build/test/OrdersV5 search-platform search.json
+./build/test/OrdersV5 groups groups.json
 ./build/test/OrdersV5 history history.json
 ./build/test/OrdersV5 platform-fields
 ./build/test/OrdersV5 fields
