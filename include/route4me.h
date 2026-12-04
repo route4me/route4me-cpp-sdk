@@ -1010,7 +1010,7 @@ public:
     /** Submit an OA vehicle trace and read the returned stops array. */
     int detect_oa_stops(const Json::Value& trace_data);
 
-    /** Create OA report settings from a JSON object containing user_id and settings. */
+    /** Create OA report settings with the caller's JSON object. */
     int create_oa_report_settings(const Json::Value& settings);
     /** Read or delete settings for one OA user using the constructor API key. */
     int get_oa_report_settings(const std::string& user_id);

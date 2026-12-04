@@ -17,7 +17,7 @@ int main(int argc, char** argv)
         reader["failIfExtra"] = true;
         std::string errors;
         if (!file || !Json::parseFromStream(reader, file, &body, &errors) || !body.isObject()) {
-            std::cerr << "Supply a JSON object with user_id and settings.\n";
+            std::cerr << "Supply a report settings JSON object.\n";
             return 1;
         }
     }

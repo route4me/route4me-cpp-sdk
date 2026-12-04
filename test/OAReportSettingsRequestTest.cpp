@@ -28,13 +28,16 @@ bool check(CRoute4Me& sdk)
     response = R"({"message":"removed","extra":null})";
     CHECK(sdk.delete_oa_report_settings("u/ &") == 0 && captured.method == "DELETE" && captured.url == byUser);
     CHECK(captured.payload.empty() && sdk.get_json_resp().isMember("extra") && detached());
+    response = "{}";
+    CHECK(sdk.create_oa_report_settings(Json::Value(Json::objectValue)) == 0);
+    CHECK(sdk.get_oa_report_settings("u") == 0 && sdk.delete_oa_report_settings("u") == 0);
     const auto before = transfers;
     CHECK(sdk.delete_oa_report_settings("") == CRoute4Me::ERR_PARAM && sdk.get_oa_report_settings("") == CRoute4Me::ERR_PARAM);
-    body.removeMember("settings");
+    body["settings"] = 1;
     CHECK(sdk.create_oa_report_settings(body) == CRoute4Me::ERR_PARAM && transfers == before);
     response = "[]";
     CHECK(sdk.create_oa_report_settings(original) == CRoute4Me::ERR_JSON);
-    response = "{}";
+    response = R"({"message":false})";
     CHECK(sdk.delete_oa_report_settings("u") == CRoute4Me::ERR_JSON);
     status = 403;
     CHECK(sdk.get_oa_report_settings("u") == CRoute4Me::ERR_HTTP && detached());

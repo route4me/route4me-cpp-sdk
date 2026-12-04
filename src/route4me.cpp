@@ -4693,9 +4693,9 @@ int CRoute4Me::request_oa_report_settings(ReqType method, const std::string& use
     query["api_key"] = m_key;
     if (method == REQ_POST) {
         const Json::Value& input = body;
-        if (!input.isObject() || !input["user_id"].isString() || input["user_id"].asString().empty() ||
-            !input["settings"].isObject()) {
-            m_err_msg = "supply an OA user ID and a settings object";
+        if (!input.isObject() || (input.isMember("user_id") && !input["user_id"].isString()) ||
+            (input.isMember("settings") && !input["settings"].isObject())) {
+            m_err_msg = "expect an object with a string user_id and object settings when supplied";
             return m_err_code = ERR_PARAM;
         }
     } else {
@@ -4708,7 +4708,9 @@ int CRoute4Me::request_oa_report_settings(ReqType method, const std::string& use
     if (!request_json(method, "https://oa.route4me.com/api/v1/report/settings/", query, body, JsonResponseMode::strict))
         return m_err_code;
     const Json::Value& reply = m_json_resp;
-    if (!reply.isObject() || (method == REQ_DELETE ? !reply["message"].isString() : !reply["settings"].isObject())) {
+    if (!reply.isObject() ||
+        (method == REQ_DELETE && reply.isMember("message") && !reply["message"].isString()) ||
+        (method != REQ_DELETE && reply.isMember("settings") && !reply["settings"].isObject())) {
         m_err_msg = "unexpected OA report settings response";
         return m_err_code = ERR_JSON;
     }

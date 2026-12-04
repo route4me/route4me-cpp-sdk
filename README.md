@@ -819,7 +819,7 @@ offline request/error/reuse fixtures and the example's no-argument usage.
 
 OA report settings use the constructor API key and the OA `/api/v1/report/settings/`
 endpoint. Run `OAReportSettings get USER_ID` to read settings, `create SETTINGS.json`
-to submit a JSON object containing `user_id` and `settings`, or `delete USER_ID`
+to submit a JSON object with optional `user_id` and `settings`, or `delete USER_ID`
 to remove that user's settings. The SDK exposes the full JSON reply with
 `get_json_resp()`.
 
