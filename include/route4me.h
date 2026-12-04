@@ -1092,6 +1092,19 @@ public:
     /** Read the v5 vehicle/profile information for a nonempty license plate. */
     int get_vehicle_profile_by_license_plate(const char* license_plate);
 
+    /** Read a v5 vehicle track. The nonempty ID is encoded as one path component.
+     * Options include string start/end dates; other non-null scalar options are
+     * forwarded without changing the caller. Empty strings are omitted and
+     * booleans use 1/0. The constructor API key wins.
+     */
+    int get_vehicle_track_v5(const char* vehicle_id);
+    int get_vehicle_track_v5(const char* vehicle_id, const Json::Value& options);
+
+    /** Search v5 vehicles with an unchanged JSON object containing vehicle_ids,
+     * lat and lng. The service validates fields; the response is a vehicle array.
+     */
+    int search_vehicles_v5(const Json::Value& data);
+
     /** Temporarily assign a v5 vehicle using an unchanged JSON object.
      * Fields normally include assigned_member_id, expires_at, a vehicle ID or
      * license plate, and optional force-assignment. The service validates fields.
