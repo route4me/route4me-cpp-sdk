@@ -1199,8 +1199,8 @@ int CRoute4Me::get_facility_type_v5(Json::Int64 facility_type_id)
 int CRoute4Me::request_location_read_v5(const char* suffix, const Json::Value& options,
                                        bool array_response)
 {
-    m_json_resp.clear();
-    m_resp.clear();
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
     if (!validate(options)) return m_err_code;
     if (m_key.empty()) return m_err_code = ERR_SYNTAX;
     Json::Value query(Json::objectValue);

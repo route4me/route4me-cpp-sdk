@@ -96,6 +96,19 @@ bool errorsAndReuse(CRoute4Me& sdk)
 {
     const Json::Value options(Json::objectValue);
     for (unsigned operation = 0; operation != 5; ++operation) {
+        for (const char* scalar : {"true", "7", "\"opaque\""}) {
+            status = 200; response = scalar;
+            CHECK(sdk.get_device_tracking_history_v5("vehicle") == 0);
+            response = replies[operation];
+            CHECK((sdk.*calls[operation])(options) == 0 && matches(operation, options));
+            response = scalar;
+            CHECK(sdk.get_device_tracking_history_v5("vehicle") == 0);
+            const auto before = transfers;
+            CHECK((sdk.*calls[operation])(Json::Value()) == CRoute4Me::ERR_SYNTAX && transfers == before);
+            CHECK(sdk.get_json_resp().isNull() && sdk.get_raw_resp().empty() && detached());
+        }
+    }
+    for (unsigned operation = 0; operation != 5; ++operation) {
         const auto call = calls[operation];
         struct Failure { long http; const char* body; int error; };
         for (const auto& failure : {Failure{302, "{}", CRoute4Me::ERR_HTTP}, Failure{401, "{}", CRoute4Me::ERR_HTTP},
