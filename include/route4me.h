@@ -1153,6 +1153,9 @@ public:
     /** Get suggestions for address text. Choose whether to include address-book entries and orders. */
     int autocomplete_address(const std::string& address, bool include_address_book, bool include_orders);
 
+    /** Read the distance between two addresses. Access the service's text reply with get_raw_resp(). */
+    int calculate_distance(const std::string& start, const std::string& end);
+
     /**
      * \brief Reverse geocoding
      * \param addresses

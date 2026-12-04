@@ -38,6 +38,25 @@ bool validation(CRoute4Me& sdk)
     return true;
 }
 
+bool distance(CRoute4Me& sdk)
+{
+    const auto before = transfers;
+    CHECK(sdk.calculate_distance("", "B") == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.calculate_distance("A", "") == CRoute4Me::ERR_PARAM && transfers == before);
+    for (const char* text : {"12.5", "Missing or invalid start and end address."}) {
+        response = text;
+        CHECK(sdk.calculate_distance("A & B", "C/D") == 0 && sdk.get_raw_resp() == text);
+        CHECK(captured.url == "https://api.route4me.com/api/distance.php?api_key=key%26value&end=C%2FD&start=A%20%26%20B");
+        CHECK(captured.method == "GET" && captured.payload.empty() && captured.headers.empty() && detached());
+        CHECK(sdk.get_json_resp().isNull());
+    }
+    status = 503;
+    response = "temporarily unavailable";
+    CHECK(sdk.calculate_distance("A", "B") == CRoute4Me::ERR_HTTP && sdk.get_raw_resp() == response && detached());
+    status = 200;
+    return true;
+}
+
 bool rapidStreetPagination(CRoute4Me& sdk)
 {
     response = "[{\"id\":123}]";
@@ -123,7 +142,8 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = request(sdk) && validation(sdk) && autocomplete(sdk) && rapidStreetPagination(sdk) && errorsAndReuse(sdk);
+        passed = request(sdk) && validation(sdk) && distance(sdk) && autocomplete(sdk) &&
+                 rapidStreetPagination(sdk) && errorsAndReuse(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;

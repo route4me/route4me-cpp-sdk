@@ -3820,6 +3820,24 @@ int CRoute4Me::search_user_locations(const char* search)
     return m_err_code;
 }
 
+int CRoute4Me::calculate_distance(const std::string& start, const std::string& end)
+{
+    if (start.empty() || end.empty()) {
+        m_err_msg = "expect nonempty start and end addresses";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["start"] = start;
+    query["end"] = end;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    perform_request(REQ_GET, "https://api.route4me.com/api/distance.php", query, body,
+                    nullptr, nullptr, false, JsonResponseMode::raw);
+    return m_err_code;
+}
+
 int CRoute4Me::autocomplete_address(const std::string& address, bool include_address_book, bool include_orders)
 {
     if (address.empty()) {

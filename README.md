@@ -397,6 +397,13 @@ Without arguments the example prints usage. Hosted CI uses the shared
 simulated transport and synthetic responses to check encoding, response
 handling and isolation from existing calls, without contacting the service.
 
+`calculate_distance(start, end)` sends the two address strings to
+`GET /api/distance.php` as the `start` and `end` query parameters. Read the
+original response text with `get_raw_resp()`. The service can reply with a
+distance or a text diagnostic for an invalid address. The SDK reports HTTP
+and transfer failures through its usual error code. Run
+`SingleAddressGeocoding distance "10 Main St" "20 Main St"` to print the text.
+
 `autocomplete_address(text, include_address_book, include_orders)` retrieves
 matching suggestions for partial address text. It sends the two flags as
 `include_ab` and `include_orders` to `GET /autocomplete.php`. The first flag
