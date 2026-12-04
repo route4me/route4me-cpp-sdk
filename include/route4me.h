@@ -497,6 +497,19 @@ public:
     int create_location_type_v5(const Json::Value& data);
     int update_location_type_v5(const char* location_type_id, const Json::Value& data);
     int delete_location_type_v5(const char* location_type_id);
+
+    /** Manage v5 facilities. Item IDs are nonempty encoded path components;
+     * create/update send the caller's JSON object unchanged. DELETE returns
+     * the server's remaining-facility array, without a job envelope.
+     */
+    int get_facilities_v5();
+    int get_facilities_v5(const Json::Value& options);
+    int get_facility_v5(const char* facility_id);
+    int create_facility_v5(const Json::Value& data);
+    int update_facility_v5(const char* facility_id, const Json::Value& data);
+    int delete_facility_v5(const char* facility_id);
+    int get_facility_types_v5();
+    int get_facility_type_v5(Json::Int64 facility_type_id);
     /** Read v5 contacts with JSON fields, filters, ordering and optional offset/limit. */
     int search_address_book_contacts_by_payload_v5(const Json::Value& options);
     /** Read one page with optional page and per_page. GET uses scalar query
@@ -1362,6 +1375,8 @@ protected:
 private:
     int request_location_type_v5(ReqType method, const char* location_type_id,
                                  const Json::Value& data, bool collection = false);
+    int request_facility_v5(ReqType method, const char* facility_id,
+                            const Json::Value& data, bool collection = false);
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,

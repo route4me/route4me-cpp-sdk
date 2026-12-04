@@ -23,6 +23,7 @@ const char* vehicles_v5 = "https://wh.route4me.com/modules/api/v5.0/vehicles";
 const char* address_barcodes_host = "https://wh.route4me.com/modules/api/v5.0/address-barcodes";
 const char* address_book_v5 = "https://wh.route4me.com/modules/api/v5.0/address-book/addresses";
 const char* location_types_v5 = "https://wh.route4me.com/modules/api/v5.0/address-book/locations/types";
+const char* facilities_v5 = "https://wh.route4me.com/modules/api/v5.0/facilities";
 const char* address_book_group_v4 = "https://api.route4me.com/api.v4/address_book_group.php";
 
 bool encode_url_component(CURL *curl, std::string_view input, std::string& output)
@@ -1093,6 +1094,105 @@ int CRoute4Me::delete_location_type_v5(const char* location_type_id)
         m_err_msg = "location type deletion failed";
         return m_err_code = ERR_API;
     }
+    return m_err_code;
+}
+
+int CRoute4Me::get_facilities_v5()
+{
+    return get_facilities_v5(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_facilities_v5(const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        const auto name = it.name();
+        const bool integer = name == "page" || name == "per_page" || name == "status" || name == "facility_type_id";
+        const bool string = name == "search_query" || name == "filters";
+        if (it->isNull() || it->isObject() || it->isArray() ||
+            (integer && it->type() != Json::intValue && it->type() != Json::uintValue) ||
+            (string && !it->isString())) {
+            m_err_msg = "expect typed facility filters and non-null scalar query values";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (it->isNumeric())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, facilities_v5, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::request_facility_v5(ReqType method, const char* facility_id,
+                                  const Json::Value& data, bool collection)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if ((method == REQ_POST || method == REQ_PUT) && !data.isObject()) {
+        m_err_msg = "expect facility data as a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    std::string url(facilities_v5);
+    if (!collection) {
+        if (!facility_id || !*facility_id) {
+            m_err_msg = "expect nonempty facility ID";
+            return m_err_code = ERR_PARAM;
+        }
+        std::string encoded;
+        if (!encode_path_segment(m_curl, facility_id, encoded)) {
+            m_err_msg = "cannot encode facility ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    }
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_facility_v5(const char* facility_id)
+{
+    return request_facility_v5(REQ_GET, facility_id, Json::Value());
+}
+
+int CRoute4Me::create_facility_v5(const Json::Value& data)
+{
+    return request_facility_v5(REQ_POST, nullptr, data, true);
+}
+
+int CRoute4Me::update_facility_v5(const char* facility_id, const Json::Value& data)
+{
+    return request_facility_v5(REQ_PUT, facility_id, data);
+}
+
+int CRoute4Me::delete_facility_v5(const char* facility_id)
+{
+    return request_facility_v5(REQ_DELETE, facility_id, Json::Value());
+}
+
+int CRoute4Me::get_facility_types_v5()
+{
+    return request_facility_v5(REQ_GET, "types", Json::Value());
+}
+
+int CRoute4Me::get_facility_type_v5(Json::Int64 facility_type_id)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (facility_type_id <= 0) {
+        m_err_msg = "expect a positive facility type ID";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    const std::string url = std::string(facilities_v5) + "/types/" + Json::Value(facility_type_id).asString();
+    Json::Value body;
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
     return m_err_code;
 }
 

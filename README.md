@@ -1446,6 +1446,64 @@ and [search](https://github.com/route4me/route4me-curl/blob/643121fcc1fec1912962
 examples. No facility-array query encoding is inferred from the .NET model;
 that optional variant lacks a working serialization contract in the cited source.
 
+## Facilities
+
+The facility methods use `https://wh.route4me.com/modules/api/v5.0/facilities`
+with constructor API-key query authentication and JSON headers:
+
+| Method | Request |
+| --- | --- |
+| `get_facilities_v5([options])` | GET collection, one page |
+| `get_facility_v5(id)` | GET `/{id}` |
+| `create_facility_v5(data)` | POST collection with JSON object |
+| `update_facility_v5(id, data)` | PUT `/{id}` with JSON object |
+| `delete_facility_v5(id)` | DELETE `/{id}`, expecting JSON |
+| `get_facility_types_v5()` | GET `/types` |
+| `get_facility_type_v5(type_id)` | GET `/types/{type_id}` |
+
+Facility IDs are nonempty strings encoded as one path component; facility-type
+IDs are positive 64-bit integers. Create/update preserve the caller's object,
+including nested coordinates, facility-type assignments and nullable custom data.
+The service validates field requirements. Responses retain their original JSON:
+list pagination metadata, individual resources, the type collection's `data`, and
+the remaining-facility array returned by deletion. No links are followed and no
+job envelope is added. HTTP failures, empty responses, malformed or ambiguous
+JSON and API `errors` return SDK errors.
+
+List options support integer `page`, `per_page`, `status` and `facility_type_id`,
+and string `search_query` and `filters`. Other non-null scalar extensions are
+forwarded; numbers retain their width and are URL-encoded, booleans use 1/0,
+and empty strings are omitted. The constructor key overrides an `api_key` option.
+The documented object-valued `order_by` variant is deferred because its nested
+query serialization is not established by the cited SDK/cURL examples. Objects
+and arrays are rejected, and no pagination defaults are inserted.
+
+Set `ROUTE4ME_API_KEY` and choose an explicit action:
+
+```text
+Facilities list [OPTIONS.json]
+Facilities get FACILITY_ID
+Facilities create DATA.json
+Facilities update FACILITY_ID DATA.json
+Facilities delete FACILITY_ID
+Facilities types
+Facilities type TYPE_ID
+```
+
+An options file can contain `{"page":1,"per_page":10,"search_query":"Depot"}`.
+A create/update body can contain
+`{"facility_alias":"Depot","address":"Example address","coordinates":{"lat":40.777213,"lng":-73.9669},"facility_types":[{"facility_type_id":1,"is_default":true}]}`.
+Create, update and delete modify records. Without arguments the example only
+prints usage. Hosted offline tests capture requests and provide synthetic
+responses without contacting the service.
+
+Contracts follow the official [create](https://integrate.route4me.com/reference/create-facility),
+[list](https://integrate.route4me.com/reference/list-facilities),
+[read](https://integrate.route4me.com/reference/get-facility), and
+[delete](https://integrate.route4me.com/reference/delete-facility) documentation,
+the pinned [.NET facility manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/FacilityManagerV5.cs),
+and production [cURL examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Facilities).
+
 ## Location types
 
 The v5 location-type methods use
