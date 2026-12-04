@@ -25,12 +25,15 @@ int main(int argc, char** argv)
     const bool update = action == "update" && (argc == 4 || argc == 5);
     const bool add = action == "add-addresses" && (argc == 4 || argc == 5);
     const bool hybrid = action == "hybrid" && argc == 4;
+    const bool depots = action == "hybrid-depots" && argc == 5 && *argv[2] &&
+        (std::string_view(argv[4]) == "keep" || std::string_view(argv[4]) == "replace");
     const bool single = (action == "predict" || action == "remove" || action == "route-id" ||
                          action == "reoptimize") && argc == 3;
-    if (!(update || add || hybrid || single)) {
+    if (!(update || add || hybrid || depots || single)) {
         std::cout << "Usage: OptimizationOperations update ID BODY.json [QUERY.json] |\n"
                   << "  add-addresses ID BODY.json [0|1] | reoptimize ID | remove IDS.json |\n"
                   << "  route-id ID | hybrid YYYY-MM-DD TIMEZONE_MINUTES | predict BODY.json\n"
+                  << "  hybrid-depots OPTIMIZATION_ID DEPOTS.json keep|replace\n"
                   << "Set ROUTE4ME_API_KEY. Update, add-addresses, reoptimize and remove change optimization data.\n"
                   << "Route lookup makes one request with wait_for_final_state=1; it does not poll.\n";
         return argc == 1 ? 0 : 1;
@@ -50,7 +53,12 @@ int main(int argc, char** argv)
     }
     Json::Value body(Json::objectValue), options(Json::objectValue);
     bool reoptimize = false;
-    if (update || add) {
+    if (depots) {
+        if (!loadJson(argv[3], body, true)) {
+            std::cerr << "Supply a JSON array of depot addresses.\n";
+            return 1;
+        }
+    } else if (update || add) {
         if (!loadJson(argv[3], body) || (add && !body["addresses"].isArray())) {
             std::cerr << "Supply a JSON object; add-addresses requires its addresses array.\n";
             return 1;
@@ -95,6 +103,7 @@ int main(int argc, char** argv)
         CRoute4Me sdk(key);
         std::string routeId;
         if (update) result = sdk.update_optimization(argv[2], body, options);
+        else if (depots) result = sdk.add_hybrid_optimization_depots(argv[2], body, std::string_view(argv[4]) == "replace");
         else if (add) result = sdk.add_address_to_optimization(body, argv[2], reoptimize);
         else if (hybrid) result = sdk.get_hybrid_optimization(argv[2], timezone);
         else if (action == "predict") result = sdk.predict_optimization_time(body);

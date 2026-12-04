@@ -283,8 +283,14 @@ OptimizationOperations reoptimize OPTIMIZATION_ID
 OptimizationOperations remove IDS.json
 OptimizationOperations route-id OPTIMIZATION_ID
 OptimizationOperations hybrid YYYY-MM-DD TIMEZONE_MINUTES
+OptimizationOperations hybrid-depots OPTIMIZATION_ID DEPOTS.json keep|replace
 OptimizationOperations predict BODY.json
 ```
+
+`add_hybrid_optimization_depots(id, depots)` adds the supplied array of depot
+address objects to one hybrid optimization. It keeps existing depots by default.
+Pass `true` as the third argument or select `replace` in the example to request
+their removal. Read the returned status object with `get_json_resp()`.
 
 The route-ID action uses the existing `get_route_q` method with
 `optimization_problem_id` and `wait_for_final_state=1`, then reads the first
