@@ -93,6 +93,21 @@ bool sessionStatus(CRoute4Me& sdk)
 
 bool check(CRoute4Me& sdk)
 {
+    const std::string settings = "https://wh.route4me.com/modules/api/v5.0/member-configuration-settings?api_key=test%26key";
+    const std::string rows = R"({"result":"OK","data":[{"config_key":"fixture","config_value":null,"is_hidden_value":true}],"extra":12})";
+    plan({{settings, rows}});
+    if (sdk.get_member_configuration_settings_v5() != 0 || !complete() || sdk.get_raw_resp() != rows ||
+        sdk.get_json_resp()["data"][0]["is_hidden_value"] != true || sdk.get_json_resp()["extra"] != 12)
+        return false;
+    for (const char* invalid : {"[]", "{}", R"({"data":{}})"}) {
+        plan({{settings, invalid}});
+        if (sdk.get_member_configuration_settings_v5() != CRoute4Me::ERR_JSON || !complete()) return false;
+    }
+    plan({{settings, "{}", 403}});
+    if (sdk.get_member_configuration_settings_v5() != CRoute4Me::ERR_HTTP || !complete()) return false;
+    plan({{settings, R"({"data":[]})"}});
+    if (sdk.get_member_configuration_settings_v5() != 0 || !complete() ||
+        !sdk.get_json_resp()["data"].empty()) return false;
     const std::string config = "https://wh.route4me.com/modules/api/v5.0/auth-history/apiconf?api_key=test%26key";
     const std::string groups = R"({"api_capabilities":{"list":true},"api_preferences":[],"extension":null})";
     plan({{config, groups}});

@@ -1145,6 +1145,11 @@ configuration from `GET /modules/api/v5.0/auth-history/apiconf`. Use
 `get_json_resp()` to access its `api_capabilities`, `api_preferences` and
 any additional fields. `AccountProfile auth-history-config` lists the group names.
 
+`get_member_configuration_settings_v5()` reads the settings for the current
+member from `GET /modules/api/v5.0/member-configuration-settings`. Its
+`data` array retains the configuration keys, values and visibility flags
+returned by the service. `AccountProfile settings` prints the record count.
+
 ## V4 member changes
 
 `create_user_v4(member)` sends a JSON object to create a member.

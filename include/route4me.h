@@ -887,6 +887,8 @@ public:
     int get_member_capabilities_v4();
     /** Read the v5 authentication history configuration, including capability and preference groups. */
     int get_auth_history_config_v5();
+    /** Read member configuration rows and their visibility flags for the constructor key. */
+    int get_member_configuration_settings_v5();
     /** Read the account owner's preferred_units using the profile's root_member_id.
     * On success, unit contains the string from the owner record. On error, unit is unchanged.
     */
