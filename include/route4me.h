@@ -578,6 +578,29 @@ public:
      */
     int delete_customer_v5(const char* customer_id);
 
+    /** Driver reviews on /modules/api/v5.0/driver-reviews. Write bodies are
+     * unchanged JSON objects, including fractional ratings and extension fields.
+     * Review IDs are nonempty and encoded as one path component. Full JSON/raw
+     * responses are retained; HTTP, JSON and explicit status=false replies fail.
+     */
+    int create_driver_review_v5(const Json::Value& data);
+    int get_driver_review_v5(const char* review_id);
+    /** Update with the documented PATCH or PUT verb, respectively. */
+    int update_driver_review_v5(const char* review_id, const Json::Value& data);
+    int update_driver_review_put_v5(const char* review_id, const Json::Value& data);
+    /** Read one page without defaults or automatic paging. page is a nonnegative
+     * integer and per_page a positive integer. rating accepts an integer or an
+     * integer array; member_ids accepts an integer array and member_id an integer.
+     * Arrays use repeated query names; other options are non-null scalars. Constructor
+     * authentication overrides any api_key option, without changing the input.
+     */
+    int get_driver_reviews_v5(const Json::Value& options = Json::Value(Json::objectValue));
+    /** Settings by a nonempty tracking number, or by the authenticated member. */
+    int get_driver_review_settings_v5(const char* tracking_number);
+    int get_driver_review_settings_by_member_v5();
+    /** Send an unchanged JSON settings object. Does not open/upload local files. */
+    int upload_driver_review_settings_v5(const Json::Value& data);
+
     /** Manage location types on the v5 address-book API.
      * List sends no filters or pagination body and retains data/meta/links.
      * Item IDs must be nonempty and are encoded as one path component.
@@ -1587,6 +1610,9 @@ private:
     int request_facility_v5(ReqType method, const char* facility_id,
                             const Json::Value& data, bool collection = false);
     int request_customer_v5(ReqType method, const char* customer_id, const Json::Value& data);
+    enum class DriverReviewOperation { create, read, list, update, replace, settings, member_settings, upload_settings };
+    int request_driver_review_v5(DriverReviewOperation operation, const char* id,
+                                  const Json::Value& data, const Json::Value& options = Json::Value(Json::objectValue));
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,
