@@ -88,6 +88,18 @@ bool checkRequests(CRoute4Me& sdk)
     changes["extension"]["enabled"] = false;
     changes["extension"]["nullable"] = Json::Value();
     const auto original = changes;
+    if (sdk.create_address_book_contact_v5(Json::Value(Json::arrayValue)) != CRoute4Me::ERR_SYNTAX)
+        return false;
+    responseStatus = 201;
+    responseBody = R"({"data":{"address_id":5000000000,"extension":null}})";
+    if (sdk.create_address_book_contact_v5(changes) != 0 || !matches("POST", "", original) ||
+        changes != original || sdk.get_json_resp()["data"]["address_id"].asInt64() != 5000000000LL)
+        return false;
+    responseStatus = 403;
+    if (sdk.create_address_book_contact_v5(changes) != CRoute4Me::ERR_HTTP || !detached())
+        return false;
+    responseStatus = 200;
+    responseBody = R"({"ok":true})";
     for (const auto& pair : {std::pair{"123 /?&+#%", "/123%20%2F%3F%26%2B%23%25"},
                              std::pair{".", "/%2E"}, std::pair{"..", "/%2E%2E"}}) {
         if (sdk.update_address_book_contact_v5(pair.first, changes) != 0 || changes != original ||
