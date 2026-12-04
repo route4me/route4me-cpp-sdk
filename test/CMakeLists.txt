@@ -113,6 +113,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehicleCapacityProfileRequestTest COMMAND VehicleCapacityProfileRequestTest)
 
+            add_executable(TeamUserRequestTest TeamUserRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(TeamUserRequestTest PRIVATE route4me)
+            target_link_options(TeamUserRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME TeamUserRequestTest COMMAND TeamUserRequestTest)
+
             add_executable(OrdersV5RequestTest OrdersV5RequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrdersV5RequestTest PRIVATE route4me)
             target_link_options(OrdersV5RequestTest PRIVATE "${curl_wrap_flags}"
@@ -498,6 +504,13 @@ TARGET_LINK_LIBRARIES(Vendors route4me)
 
 ADD_EXECUTABLE(VehicleProfiles VehicleProfiles.cpp)
 TARGET_LINK_LIBRARIES(VehicleProfiles route4me)
+
+add_executable(TeamUsers TeamUsers.cpp)
+target_link_libraries(TeamUsers PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME TeamUsersUsage COMMAND TeamUsers)
+    set_tests_properties(TeamUsersUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: TeamUsers ")
+endif()
 
 add_executable(VehicleCapacityProfiles VehicleCapacityProfiles.cpp)
 target_link_libraries(VehicleCapacityProfiles PRIVATE route4me)
