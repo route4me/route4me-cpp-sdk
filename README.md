@@ -995,6 +995,52 @@ These additions do not implement vehicle locations, a route-specific user filter
 or the separate asset-route lookup. CI builds the example, checks its no-argument
 usage and exercises offline request/response fixtures with dummy credentials.
 
+## Vehicle records and pages
+
+`create_vehicle_v5(data)` sends POST to
+`https://wh.route4me.com/modules/api/v5.0/vehicles`. `get_vehicle_v5(id)`,
+`update_vehicle_v5(id, data)` and `delete_vehicle_v5(id)` send GET, PATCH and
+DELETE to `/{id}`. Create and update require a JSON object and send it unchanged;
+the service validates the vehicle fields. IDs must be nonempty and are encoded
+as one path component. The constructor's API key is used in the query.
+
+`get_vehicles_paginated_v5()` reads `/paginate` without inserting defaults.
+Its options overload accepts numeric `page` and `per_page`, `show` values
+`active`, `all`, `pending` or `deleted`, and a string `search_query`.
+Use `"order_by":[["vehicle_alias","asc"],["vehicle_type_id","desc"]]` for
+indexed sorting fields. Other non-null scalar options are forwarded; nested
+objects and arrays are rejected except for `order_by`. Options that collide
+with generated `order_by` fields are rejected. Numeric query values
+keep their full width, and input objects remain unchanged. Each call fetches
+one page; the returned pagination metadata is preserved.
+
+`get_vehicle_profile_by_license_plate(plate)` reads `/license` with the
+nonempty string query field `vehicle_license_plate`. Its response retains the
+vehicle/profile information supplied by the service.
+
+All six operations expect JSON responses, including single-vehicle DELETE.
+Read the response through `get_json_resp()` or `get_raw_resp()`. HTTP failures,
+empty responses, malformed/ambiguous JSON and API `errors` return SDK errors.
+They retain the existing legacy vehicle and asynchronous lifecycle interfaces.
+
+Set `ROUTE4ME_API_KEY` and select an action:
+
+```text
+VehiclesV5 create DATA.json
+VehiclesV5 get VEHICLE_ID
+VehiclesV5 update VEHICLE_ID DATA.json
+VehiclesV5 delete VEHICLE_ID
+VehiclesV5 page [OPTIONS.json]
+VehiclesV5 license "LICENSE PLATE"
+```
+
+For an update, `DATA.json` can contain `{"vehicle_alias":"Depot van"}`.
+An options file can contain
+`{"page":2,"per_page":25,"show":"active","order_by":[["vehicle_alias","asc"]]}`.
+Create, update and delete modify records. Running the example without arguments
+only prints usage. Hosted CI builds it and runs offline request/response tests
+without provider calls.
+
 ## Vehicle lifecycle
 
 The v5 lifecycle methods use `https://wh.route4me.com/modules/api/v5.0/vehicles`

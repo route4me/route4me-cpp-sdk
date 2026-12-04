@@ -2760,6 +2760,136 @@ int CRoute4Me::get_vehicles_by_state(const char* state, const char* search_query
     return m_err_code;
 }
 
+int CRoute4Me::request_vehicle_v5(ReqType method, const char* vehicle_id, const Json::Value& data)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if ((method == REQ_POST || method == REQ_PATCH) && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect vehicle data as a JSON object";
+        return m_err_code;
+    }
+    std::string url(vehicles_v5);
+    if (method != REQ_POST) {
+        if (!vehicle_id || !*vehicle_id) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect nonempty vehicle ID";
+            return m_err_code;
+        }
+        std::string encoded;
+        if (!encode_path_segment(m_curl, vehicle_id, encoded)) {
+            m_err_code = ERR_CURL;
+            m_err_msg = "cannot encode vehicle ID";
+            return m_err_code;
+        }
+        url += "/" + encoded;
+    }
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::create_vehicle_v5(const Json::Value& data)
+{
+    return request_vehicle_v5(REQ_POST, nullptr, data);
+}
+
+int CRoute4Me::get_vehicle_v5(const char* vehicle_id)
+{
+    return request_vehicle_v5(REQ_GET, vehicle_id, Json::Value());
+}
+
+int CRoute4Me::update_vehicle_v5(const char* vehicle_id, const Json::Value& data)
+{
+    return request_vehicle_v5(REQ_PATCH, vehicle_id, data);
+}
+
+int CRoute4Me::delete_vehicle_v5(const char* vehicle_id)
+{
+    return request_vehicle_v5(REQ_DELETE, vehicle_id, Json::Value());
+}
+
+int CRoute4Me::get_vehicles_paginated_v5()
+{
+    return get_vehicles_paginated_v5(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_vehicles_paginated_v5(const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    for (auto it = options.begin(); it != options.end(); ++it) {
+        const std::string name = it.name();
+        if (name == "api_key")
+            continue;
+        if (name == "order_by") {
+            if (!it->isArray()) {
+                m_err_code = ERR_PARAM_TP;
+                m_err_msg = "expect order_by as an array of string pairs";
+                return m_err_code;
+            }
+            for (Json::ArrayIndex i = 0; i < it->size(); ++i) {
+                const auto& pair = (*it)[i];
+                if (!pair.isArray() || pair.size() != 2 || !pair[0].isString() ||
+                    pair[0].asString().empty() || !pair[1].isString() ||
+                    (pair[1] != "asc" && pair[1] != "desc" && pair[1] != " ")) {
+                    m_err_code = ERR_PARAM;
+                    m_err_msg = "expect order_by pairs of field and asc/desc direction";
+                    return m_err_code;
+                }
+                const std::string prefix = "order_by[" + std::to_string(i) + "]";
+                query[prefix + "[0]"] = pair[0];
+                query[prefix + "[1]"] = pair[1];
+            }
+            continue;
+        }
+        if (it->isNull() || it->isObject() || it->isArray() ||
+            ((name == "page" || name == "per_page") && !it->isNumeric()) ||
+            ((name == "show" || name == "search_query") && !it->isString())) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "invalid vehicle page query type: " + name;
+            return m_err_code;
+        }
+        if (name == "show" && *it != "active" && *it != "all" && *it != "pending" && *it != "deleted") {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect vehicle state active, all, pending or deleted";
+            return m_err_code;
+        }
+        if (query.isMember(name)) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "conflicting vehicle page query field: " + name;
+            return m_err_code;
+        }
+        query[name] = it->isNumeric() ? Json::Value(it->asString()) : *it;
+    }
+    query["api_key"] = m_key;
+    const std::string url = std::string(vehicles_v5) + "/paginate";
+    Json::Value body;
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_vehicle_profile_by_license_plate(const char* license_plate)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!license_plate || !*license_plate) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty vehicle license plate";
+        return m_err_code;
+    }
+    query["api_key"] = m_key;
+    query["vehicle_license_plate"] = license_plate;
+    Json::Value body;
+    const std::string url = std::string(vehicles_v5) + "/license";
+    request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::request_vehicle_lifecycle(const char* action, const Json::Value& vehicle_ids)
 {
     Json::Value query(Json::objectValue);
