@@ -709,6 +709,18 @@ public:
      * This is distinct from the separately documented /orders/search resource. */
     int search_orders_platform(const Json::Value& data);
 
+    /** Batch order writes on the v5 orders-platform API. Arrays must be
+     * nonempty; order IDs are nonempty strings. Inputs and response envelopes
+     * are preserved. Create/delete require boolean status; filtered update
+     * also accepts the documented success flag. An async=true reply denotes
+     * acceptance, not completed work. No polling or automatic retries occur.
+     */
+    int batch_create_orders_v5(const Json::Value& orders);
+    int batch_delete_orders_v5(const Json::Value& order_ids);
+    int batch_update_orders_v5(const Json::Value& order_ids, const Json::Value& changes);
+    /** Supply data plus explicit search and/or filters objects, unchanged. */
+    int batch_update_orders_by_filters_v5(const Json::Value& selection);
+
     /** Retrieve order groups at /orders/aggregation/combined. Supply an object
      * containing filters.scheduled_for_range and filters.statuses; it is preserved. */
     int get_order_groups_v5(const Json::Value& data);
@@ -1426,6 +1438,9 @@ private:
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
     int request_orders_v5(ReqType method, const char* path, const char* field_uuid, const Json::Value& data);
+    int request_order_batch_v5(ReqType method, const char* action, const Json::Value& data);
+    bool validate_batch_order_ids(const Json::Value& ids);
+    int check_order_batch_status(bool allow_success = false);
     int request_order_query_v4(ReqType method, const char* url, const Json::Value& options, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
     bool validate_address_book_ids_v5(const Json::Value& address_ids);
