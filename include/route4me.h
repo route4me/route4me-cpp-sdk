@@ -1069,6 +1069,11 @@ public:
      * JSON object with its data array and applies strict HTTP/JSON errors.
      */
     int get_oa_system_algos();
+    /** Download an OA member analysis report (csv, xls or pdf). Use get_raw_resp() for its bytes. */
+    int download_oa_analysis_report(Json::Int64 member_id, Json::Int64 from_ts, Json::Int64 trim_ts,
+                                    const std::string& format);
+    /** Download a comparison for an analyzed route (csv or xls). */
+    int download_oa_routes_comparison_report(const std::string& analyzed_route_id, const std::string& format);
     /** Submit an OA vehicle trace and read the returned stops array. */
     int detect_oa_stops(const Json::Value& trace_data);
 
@@ -1775,9 +1780,10 @@ private:
                                         const Json::Value& data, const char* collection_path = nullptr);
     int request_optimization_profile_entities_v5(const char* path, const Json::Value& data);
     int get_automatic_territories_job(const char* operation, const char* job_id);
+    int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download };
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
