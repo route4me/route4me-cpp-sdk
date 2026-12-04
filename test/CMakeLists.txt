@@ -143,6 +143,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OADepotRequestTest COMMAND OADepotRequestTest)
 
+            add_executable(DepotTerritoryRequestTest DepotTerritoryRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DepotTerritoryRequestTest PRIVATE route4me)
+            target_link_options(DepotTerritoryRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DepotTerritoryRequestTest COMMAND DepotTerritoryRequestTest)
+
             add_executable(OARouteDataRequestTest OARouteDataRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OARouteDataRequestTest PRIVATE route4me)
             target_link_options(OARouteDataRequestTest PRIVATE "${curl_wrap_flags}"
@@ -889,6 +895,13 @@ target_link_libraries(OADepots PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OADepotsUsage COMMAND OADepots)
     set_tests_properties(OADepotsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OADepots")
+endif()
+
+add_executable(DepotTerritory DepotTerritory.cpp)
+target_link_libraries(DepotTerritory PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DepotTerritoryUsage COMMAND DepotTerritory)
+    set_tests_properties(DepotTerritoryUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DepotTerritory ")
 endif()
 
 add_executable(OADetectedRoutes OADetectedRoutes.cpp)

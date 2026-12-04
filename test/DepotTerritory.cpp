@@ -1,0 +1,37 @@
+#include <charconv>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <route4me.h>
+
+int main(int argc, char** argv)
+{
+    if (argc != 3 || std::string(argv[1]) != "get") {
+        std::cout << "Usage: DepotTerritory get PAGE\nSet ROUTE4ME_API_KEY. Writes the raw response to stdout.\n";
+        return argc == 1 ? 0 : 1;
+    }
+    const std::string text(argv[2]);
+    Json::Int64 page = 0;
+    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), page);
+    if (parsed.ec != std::errc() || parsed.ptr != text.data() + text.size() || page <= 0) {
+        std::cerr << "Supply a positive integer page.\n";
+        return 1;
+    }
+    const char* key = std::getenv("ROUTE4ME_API_KEY");
+    if (!key || !*key) {
+        std::cerr << "Set ROUTE4ME_API_KEY to run this example.\n";
+        return 1;
+    }
+    CRoute4Me::init();
+    int result;
+    {
+        CRoute4Me sdk(key);
+        result = sdk.get_depot_territory(page);
+        if (result == 0) {
+            const auto& bytes = sdk.get_raw_resp();
+            std::cout.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        } else std::cerr << "Territory read failed with SDK error " << result << '\n';
+    }
+    CRoute4Me::cleanup();
+    return result == 0 ? 0 : 1;
+}

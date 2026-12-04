@@ -1108,6 +1108,13 @@ public:
      */
     int get_oa_depot(const std::string& depot_id);
 
+    /** Read one depot territory page from the separate apps-host endpoint.
+    * page must be positive. Preserves uncharacterized response bytes in
+    * get_raw_resp(); get_json_resp() stays null. Success means HTTP 2xx,
+    * not a decoded application status. No further pages or links are fetched.
+    */
+    int get_depot_territory(Json::Int64 page);
+
     /** Read planned, actual or combined data from the OA route-data proxy.
      * Planned data uses a route ID; actual/combined use an analyzed-route ID.
      * IDs must be nonempty and are encoded as one path component. Complete
