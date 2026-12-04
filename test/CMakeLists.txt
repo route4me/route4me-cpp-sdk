@@ -77,6 +77,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME GPSTrackingRequestTest COMMAND GPSTrackingRequestTest)
 
+            add_executable(AddressBookGroupV4RequestTest AddressBookGroupV4RequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(AddressBookGroupV4RequestTest PRIVATE route4me)
+            target_link_options(AddressBookGroupV4RequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME AddressBookGroupV4RequestTest COMMAND AddressBookGroupV4RequestTest)
+
             add_executable(OrderCustomFieldRequestTest OrderCustomFieldRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrderCustomFieldRequestTest PRIVATE route4me)
             target_link_options(OrderCustomFieldRequestTest PRIVATE "${curl_wrap_flags}"

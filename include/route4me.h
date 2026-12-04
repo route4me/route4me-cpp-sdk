@@ -375,6 +375,16 @@ public:
     * \return \c 0 if the response was successfully received, \c error code otherwise.
     */
     int get_address_book_groups();
+    /** Get one page of v4 groups using a nonnegative offset and positive limit. */
+    int get_address_book_groups_v4(int offset, int limit);
+    /** Read a v4 address book group using its nonempty string ID. */
+    int get_address_book_group_v4(const char* group_id);
+    /** Create a v4 group from its JSON fields, including nested filter rules. */
+    int create_address_book_group_v4(const Json::Value& data);
+    /** Update a v4 group. The explicit ID takes precedence over any group_id in data. */
+    int update_address_book_group_v4(const char* group_id, const Json::Value& data);
+    /** Delete a v4 group using a JSON group_id body. */
+    int delete_address_book_group_v4(const char* group_id);
 
     /** \brief update contacts in address book
     * \param text - search pattern
@@ -1019,6 +1029,7 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);

@@ -21,6 +21,7 @@
 namespace {
 const char* address_barcodes_host = "https://wh.route4me.com/modules/api/v5.0/address-barcodes";
 const char* address_book_v5 = "https://wh.route4me.com/modules/api/v5.0/address-book/addresses";
+const char* address_book_group_v4 = "https://api.route4me.com/api.v4/address_book_group.php";
 
 bool encode_url_component(CURL *curl, std::string_view input, std::string& output)
 {
@@ -647,6 +648,69 @@ int CRoute4Me::remove_address_book_contacts(const char * address_id)
     Json::Value null;
     request(CRoute4Me::REQ_DELETE, CRoute4Me::R4_ADDRESS_BOOK, props, null);
     return m_err_code;
+}
+
+int CRoute4Me::get_address_book_groups_v4(int offset, int limit)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (offset < 0 || limit <= 0) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a nonnegative offset and a positive limit";
+        return m_err_code;
+    }
+    query["api_key"] = m_key;
+    query["offset"] = offset;
+    query["limit"] = limit;
+    Json::Value body;
+    request_json(REQ_GET, address_book_group_v4, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (method != REQ_POST && (!group_id || !*group_id)) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect a nonempty address book group ID";
+        return m_err_code;
+    }
+    if ((method == REQ_POST || method == REQ_PUT) && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect group fields as a JSON object";
+        return m_err_code;
+    }
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    if (method == REQ_GET)
+        query["group_id"] = group_id;
+    else if (method == REQ_PUT || method == REQ_DELETE)
+        body["group_id"] = group_id;
+    request_json(method, address_book_group_v4, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_address_book_group_v4(const char* group_id)
+{
+    return request_address_book_group_item_v4(REQ_GET, group_id, Json::Value());
+}
+
+int CRoute4Me::create_address_book_group_v4(const Json::Value& data)
+{
+    return request_address_book_group_item_v4(REQ_POST, nullptr, data);
+}
+
+int CRoute4Me::update_address_book_group_v4(const char* group_id, const Json::Value& data)
+{
+    return request_address_book_group_item_v4(REQ_PUT, group_id, data);
+}
+
+int CRoute4Me::delete_address_book_group_v4(const char* group_id)
+{
+    return request_address_book_group_item_v4(REQ_DELETE, group_id, Json::Value());
 }
 
 int CRoute4Me::remove_address_book_contacts_by_ids(const Json::Value& address_ids)
