@@ -817,6 +817,12 @@ Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
 `OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
 offline request/error/reuse fixtures and the example's no-argument usage.
 
+OA report settings use the constructor API key and the OA `/api/v1/report/settings/`
+endpoint. Run `OAReportSettings get USER_ID` to read settings, `create SETTINGS.json`
+to submit a JSON object containing `user_id` and `settings`, or `delete USER_ID`
+to remove that user's settings. The SDK exposes the full JSON reply with
+`get_json_resp()`.
+
 `get_oa_system_algos()` lists system algorithms using GET
 `https://oa.route4me.com/api/v1/algos/` with the constructor API key in the query.
 This is the literal host and trailing-slash path from the pinned

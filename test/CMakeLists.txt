@@ -113,6 +113,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAStopDetectionRequestTest COMMAND OAStopDetectionRequestTest)
 
+            add_executable(OAReportSettingsRequestTest OAReportSettingsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAReportSettingsRequestTest PRIVATE route4me)
+            target_link_options(OAReportSettingsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAReportSettingsRequestTest COMMAND OAReportSettingsRequestTest)
+
             add_executable(OASystemAlgosRequestTest OASystemAlgosRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OASystemAlgosRequestTest PRIVATE route4me)
             target_link_options(OASystemAlgosRequestTest PRIVATE "${curl_wrap_flags}"
@@ -738,6 +744,13 @@ target_link_libraries(OAApiKeys PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OAApiKeysUsage COMMAND OAApiKeys)
     set_tests_properties(OAApiKeysUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAApiKeys")
+endif()
+
+add_executable(OAReportSettings OAReportSettings.cpp)
+target_link_libraries(OAReportSettings PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAReportSettingsUsage COMMAND OAReportSettings)
+    set_tests_properties(OAReportSettingsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAReportSettings")
 endif()
 
 add_executable(OAStopDetection OAStopDetection.cpp)
