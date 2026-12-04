@@ -999,6 +999,8 @@ output argument unchanged.
 
 Set `ROUTE4ME_API_KEY` and run `AccountProfile profile` to print the member IDs
 and profile unit, or `AccountProfile owner-unit` for the owner setting.
+The example selects individual profile fields because the full response can
+include an API key.
 
 ## V4 member changes
 
@@ -1010,8 +1012,6 @@ and checks the service's boolean `status`. Each operation sends one request.
 Set `ROUTE4ME_API_KEY` and use `V4MemberWrite create member.json`,
 `V4MemberWrite update changes.json` or `V4MemberWrite delete MEMBER_ID`.
 These commands change real account membership when run with a live key.
-The example selects individual profile fields because the full response can
-include an API key.
 
 ## Location and customer lists (v5)
 
