@@ -1007,6 +1007,26 @@ public:
      */
     int get_vehicles_by_state(const char* state, const char* search_query = nullptr);
 
+    /** Manage v5 vehicles. Create/update accept an unchanged JSON object.
+     * IDs must be nonempty and are encoded as one path component.
+     * These operations, including DELETE, expect a JSON response.
+     */
+    int create_vehicle_v5(const Json::Value& data);
+    int get_vehicle_v5(const char* vehicle_id);
+    int update_vehicle_v5(const char* vehicle_id, const Json::Value& data);
+    int delete_vehicle_v5(const char* vehicle_id);
+
+    /** Read one v5 page without inserting pagination defaults or fetching more pages.
+     * Options include numeric page/per_page, string show/search_query, and
+     * order_by arrays of [field, direction] string pairs. Other non-null scalar
+     * options are forwarded. Caller data is unchanged; constructor API key wins.
+     */
+    int get_vehicles_paginated_v5();
+    int get_vehicles_paginated_v5(const Json::Value& options);
+
+    /** Read the v5 vehicle/profile information for a nonempty license plate. */
+    int get_vehicle_profile_by_license_plate(const char* license_plate);
+
     /** Submit an asynchronous v5 lifecycle action for explicit vehicle IDs.
      * IDs must be a nonempty JSON array of nonempty strings, left unchanged.
      * Read the job envelope {status, jobId, location, data} with get_json_resp().
@@ -1183,6 +1203,7 @@ private:
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
                   JsonResponseMode mode);
     int request_vehicle_lifecycle(const char* action, const Json::Value& vehicle_ids);
+    int request_vehicle_v5(ReqType method, const char* vehicle_id, const Json::Value& data);
     int request_vehicle_job(const char* kind, const char* job_id);
     int request_device_history(const Json::Value& filters, bool raw);
     int get_address_book_job_v5(const char* job_id, JsonResponseMode mode);

@@ -113,6 +113,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehicleLifecycleRequestTest COMMAND VehicleLifecycleRequestTest)
 
+            add_executable(VehiclesV5RequestTest VehiclesV5RequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(VehiclesV5RequestTest PRIVATE route4me)
+            target_link_options(VehiclesV5RequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME VehiclesV5RequestTest COMMAND VehiclesV5RequestTest)
+
             add_executable(RouteOperationsRequestTest RouteOperationsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteOperationsRequestTest PRIVATE route4me)
             target_link_options(RouteOperationsRequestTest PRIVATE "${curl_wrap_flags}"
@@ -427,6 +433,13 @@ TARGET_LINK_LIBRARIES(GetConfig route4me)
 
 ADD_EXECUTABLE(GetVehicles GetVehicles.cpp)
 TARGET_LINK_LIBRARIES(GetVehicles route4me)
+
+add_executable(VehiclesV5 VehiclesV5.cpp)
+target_link_libraries(VehiclesV5 PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME VehiclesV5Usage COMMAND VehiclesV5)
+    set_tests_properties(VehiclesV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: VehiclesV5 ")
+endif()
 
 add_executable(VehicleLifecycle VehicleLifecycle.cpp)
 target_link_libraries(VehicleLifecycle PRIVATE route4me)
