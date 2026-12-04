@@ -3623,6 +3623,32 @@ int CRoute4Me::upload_geocoding_addresses(const Json::Value& rows)
     return m_err_code;
 }
 
+int CRoute4Me::save_geocoded_addresses(const char* optimization_problem_id)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!optimization_problem_id || !*optimization_problem_id) {
+        m_err_msg = "expect a nonempty temporary optimization problem ID";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    Json::Value body(Json::objectValue);
+    body["optimization_problem_id"] = optimization_problem_id;
+    if (!request_json(REQ_POST, "https://api.route4me.com/api/address_book/save_geocoded.php",
+                      query, body, JsonResponseMode::strict))
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
+        m_err_msg = "expect boolean status in save-geocoded response";
+        return m_err_code = ERR_JSON;
+    }
+    if (!m_json_resp["status"].asBool()) {
+        m_err_msg = "saving geocoded addresses failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::upload_geocoding(const char *id)
 {
     Json::Value props(Json::objectValue);

@@ -396,6 +396,41 @@ Without arguments the example prints usage. Hosted CI uses the shared
 simulated transport and synthetic responses to check encoding, response
 handling and isolation from existing calls, without contacting the service.
 
+## Save previously geocoded addresses
+
+`save_geocoded_addresses(optimization_problem_id)` persists previously geocoded
+temporary addresses to the address book. It sends POST
+`https://api.route4me.com/api/address_book/save_geocoded.php` with the
+constructor's API key in the query and a JSON body such as:
+
+```json
+{"optimization_problem_id":"00000000000000000000000000000000"}
+```
+
+Supply the nonempty temporary optimization problem ID from the preceding
+geocoding operation. It is serialized as a JSON string, preserving leading
+zeros and escaping special characters. This method makes one save request;
+it does not upload, geocode, retry or poll.
+
+A zero return code requires a successful HTTP response containing boolean
+`status:true`. `status:false` returns `ERR_API`; a missing or non-boolean status
+returns `ERR_JSON`. HTTP failures, empty replies, malformed or ambiguous JSON
+and API `errors` retain the existing error conventions. Read the response with
+`get_json_resp()` and `get_raw_resp()`; parsed status/error details are retained.
+Existing upload and geocoding methods keep their behavior.
+
+Build the examples, set `ROUTE4ME_API_KEY` in the environment and explicitly
+select the save action:
+
+```text
+./build/test/SaveGeocodedAddresses save TEMPORARY_OPTIMIZATION_ID
+```
+
+This action changes the address book. With no arguments the example only
+prints usage. Hosted CI builds it and runs deterministic request, status,
+failure and client-reuse regressions through the shared simulated transport,
+without provider calls.
+
 ## File uploads and geocoding
 
 Set `ROUTE4ME_API_KEY` before running the `UploadFile` example. Run
