@@ -1239,6 +1239,74 @@ Set `ROUTE4ME_API_KEY` and use `V4MemberWrite create member.json`,
 `V4MemberWrite update changes.json` or `V4MemberWrite delete MEMBER_ID`.
 These commands change real account membership when run with a live key.
 
+## Driver reviews (v5)
+
+These methods use `https://wh.route4me.com/modules/api/v5.0/driver-reviews`
+with the constructor API key in the query and JSON request headers:
+
+| Method | Request |
+| --- | --- |
+| `create_driver_review_v5(data)` | POST collection |
+| `get_driver_review_v5(review_id)` | GET `/{review_id}` |
+| `update_driver_review_v5(review_id, data)` | PATCH `/{review_id}` |
+| `update_driver_review_put_v5(review_id, data)` | PUT `/{review_id}` |
+| `get_driver_reviews_v5(options)` | GET collection, one page |
+| `get_driver_review_settings_v5(tracking_number)` | GET `/settings/get?tracking_number=...` |
+| `get_driver_review_settings_by_member_v5()` | GET `/settings/get-by-member` for the authenticated member |
+| `upload_driver_review_settings_v5(data)` | POST `/settings/upload` |
+
+Review IDs and tracking numbers must be nonempty; they are encoded by the SDK.
+Create, PATCH, PUT and settings upload accept JSON objects unchanged. The
+service validates their fields. Fractional ratings, nulls, nested data and
+extension fields are preserved. JSON image/file fields are not interpreted as
+local file paths, and these methods do not perform multipart uploads.
+
+List options are copied without adding pagination defaults or fetching more
+pages. `page` accepts zero or a positive integer, `per_page` a positive integer;
+`start`, `end`, `comments`, `text` and `tracking_number` are strings. The .NET
+scalar filters `rating` and `member_id` accept integers. The OpenAPI integer
+arrays `rating` and `member_ids` are sent with repeated query names, retaining
+order and duplicates; empty arrays contribute no filter. Other options must be
+non-null scalars. Full-width integers and query names/values are encoded, and
+the constructor key takes precedence over an `api_key` option.
+
+The [official cURL scripts and saved replies](https://github.com/route4me/route4me-curl/tree/c96af7da7f3fbd11b71b84e172c10e32401d619c/API_5/Linux/DriverRating),
+[OpenAPI contract](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/driver-reviews.json)
+and [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/DriveReviewManagerV5.cs)
+support these operations. Both PUT and PATCH are documented update variants.
+The cURL single-review replies are bare objects while the newer .NET model
+uses a `data` envelope; the SDK preserves either complete object without
+rewrapping it. Lists retain `data`, `simple_pagination`, rating totals and
+unknown metadata. Tracking-number settings have a `data` object; authenticated
+member settings are a bare object. The saved settings-upload replies document
+failures, not a success shape, so the SDK retains its complete object response
+without assuming a particular success envelope.
+
+HTTP errors, empty replies, malformed/ambiguous JSON, explicit `status:false`,
+API `errors` and incorrect documented response shapes return existing SDK error
+codes. Raw response bodies remain available. No retries, paging, file reads or
+follow-up calls are added to the SDK methods.
+
+Set `ROUTE4ME_API_KEY`, then run the explicit-action example:
+
+```text
+DriverReviewsV5 create review.json
+DriverReviewsV5 get REVIEW_ID
+DriverReviewsV5 patch REVIEW_ID review.json
+DriverReviewsV5 put REVIEW_ID review.json
+DriverReviewsV5 list filters.json
+DriverReviewsV5 settings TRACKING_NUMBER
+DriverReviewsV5 member-settings
+DriverReviewsV5 upload-settings settings.json
+```
+
+A synthetic review body is
+`{"tracking_number":"EXAMPLE","review":"Example review","rating":3.8}`;
+list filters can be `{"page":0,"per_page":20,"rating":[1,3],"start":"2020-01-01"}`;
+settings can be `{"question":"Example question?","logo_background_color":"#000000"}`.
+The example prints usage without arguments. Hosted CI builds it and exercises
+offline requests, response errors and client reuse with synthetic values.
+
 ## Location and customer lists (v5)
 
 Four customer methods use `https://wh.route4me.com/modules/api/v5.0/customers`
