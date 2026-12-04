@@ -1045,6 +1045,22 @@ public:
     /** Submit an OA vehicle trace and read the returned stops array. */
     int detect_oa_stops(const Json::Value& trace_data);
 
+    /** Read grouped OA statistics for a timestamp range. Each result preserves the data array. */
+    int get_oa_gps_track_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_analysis_session_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_depot_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_route_creation_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_route_destination_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_stop_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_telematics_connection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+
     /** Create OA report settings with the caller's JSON object. */
     int create_oa_report_settings(const Json::Value& settings);
     /** Read or delete settings for one OA user using the constructor API key. */
@@ -1741,6 +1757,8 @@ private:
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
+    int get_oa_grouped_statistics(const char* resource, Json::Int64 from_ts, Json::Int64 trim_ts,
+                                  const Json::Value& filters, std::initializer_list<const char*> extra_fields = {});
     int request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,

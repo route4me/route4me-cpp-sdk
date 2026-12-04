@@ -5005,6 +5005,79 @@ int CRoute4Me::get_oa_depots(const std::string& member_id, const std::string& al
     return request_oa_depots("", query);
 }
 
+int CRoute4Me::get_oa_gps_track_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("gps-track/received", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_analysis_session_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("analysis-session/created", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_depot_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("depot/detected", from_ts, trim_ts, filters, {"group_field", "distinct"});
+}
+
+int CRoute4Me::get_oa_route_creation_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("route/created", from_ts, trim_ts, filters, {"algorithm_type"});
+}
+
+int CRoute4Me::get_oa_route_destination_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("route-destination/created", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_stop_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("stop/detected", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_telematics_connection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("telematic-connection/created", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_grouped_statistics(const char* resource, Json::Int64 from_ts, Json::Int64 trim_ts,
+                                         const Json::Value& filters, std::initializer_list<const char*> extra_fields)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (!validate(filters)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for OA statistics";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    for (auto it = filters.begin(); it != filters.end(); ++it) {
+        const auto name = it.name();
+        if (name != "group_period" && name != "filter_name" && name != "filter_value" &&
+            std::find(extra_fields.begin(), extra_fields.end(), name) == extra_fields.end()) {
+            m_err_msg = "unknown filter for this OA statistics resource";
+            return m_err_code = ERR_PARAM;
+        }
+        if (!it->isString()) {
+            m_err_msg = "OA statistics filters must be strings";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        query[name] = *it;
+    }
+    query["api_key"] = m_key;
+    query["from_ts"] = std::to_string(from_ts);
+    query["trim_ts"] = std::to_string(trim_ts);
+    const std::string url = std::string("https://oa.route4me.com/api/v1/statistics/") + resource + "/count-grouped";
+    Json::Value body;
+    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const auto& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isArray()) {
+        m_err_msg = "expected grouped OA statistics with a data array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_depot(const std::string& depot_id)
 {
     m_json_resp = Json::Value();

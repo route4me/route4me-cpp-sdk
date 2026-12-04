@@ -817,6 +817,13 @@ Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
 `OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
 offline request/error/reuse fixtures and the example's no-argument usage.
 
+Use `OAStatistics RESOURCE FROM_TS TRIM_TS` to read grouped counts for GPS
+tracks, analysis sessions, detected depots, routes, destinations, detected stops
+and telematics connections. Run it without arguments to list the resource names.
+Each SDK method accepts optional string filters `group_period`, `filter_name`
+and `filter_value`. Depot counts also accept `group_field` and `distinct`.
+Route creation accepts `algorithm_type`. The response retains the `data` array.
+
 OA report settings use the constructor API key and the OA `/api/v1/report/settings/`
 endpoint. Run `OAReportSettings get USER_ID` to read settings, `create SETTINGS.json`
 to submit a JSON object with optional `user_id` and `settings`, or `delete USER_ID`

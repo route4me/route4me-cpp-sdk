@@ -113,6 +113,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAApiKeyRequestTest COMMAND OAApiKeyRequestTest)
 
+            add_executable(OAStatisticsRequestTest OAStatisticsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAStatisticsRequestTest PRIVATE route4me)
+            target_link_options(OAStatisticsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAStatisticsRequestTest COMMAND OAStatisticsRequestTest)
+
             add_executable(OAStopDetectionRequestTest OAStopDetectionRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OAStopDetectionRequestTest PRIVATE route4me)
             target_link_options(OAStopDetectionRequestTest PRIVATE "${curl_wrap_flags}"
@@ -776,6 +782,13 @@ target_link_libraries(SubmitUserLicensePurchase PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME SubmitUserLicensePurchaseUsage COMMAND SubmitUserLicensePurchase)
     set_tests_properties(SubmitUserLicensePurchaseUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: SubmitUserLicensePurchase")
+endif()
+
+add_executable(OAStatistics OAStatistics.cpp)
+target_link_libraries(OAStatistics PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAStatisticsUsage COMMAND OAStatistics)
+    set_tests_properties(OAStatisticsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAStatistics")
 endif()
 
 add_executable(OAApiKeys OAApiKeys.cpp)
