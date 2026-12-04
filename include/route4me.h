@@ -1071,6 +1071,19 @@ public:
     int get_oa_actual_route_data(const std::string& analyzed_route_id);
     int get_oa_combined_route_data(const std::string& analyzed_route_id);
 
+    /** List detected routes for an integer member ID. timestamps must contain
+     * integer timestamp_from and timestamp_to. Uses the constructor query key
+     * and preserves the full response object with its data array.
+     */
+    int get_oa_detected_routes(const Json::Value& member_id, const Json::Value& timestamps);
+    /** Read a detected route using its nonempty internal ID as one encoded path
+     * component. The published example uses a text ID. Timestamps are optional;
+     * when supplied, timestamp_from and timestamp_to must be JSON integers.
+     */
+    int get_oa_detected_route(const Json::Value& member_id, const std::string& internal_route_id);
+    int get_oa_detected_route(const Json::Value& member_id, const std::string& internal_route_id,
+                              const Json::Value& timestamps);
+
     /** Read the OA activity feed with an unchanged filter object.
     * Supported filters: integer from_ts and trim_ts (Unix seconds), nonnegative
     * integer offset and limit, string type, and boolean hidden. Unknown filters
@@ -1751,6 +1764,8 @@ private:
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
     int request_oa_route_data(const char* kind, const std::string& id);
+    int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
+                                   const Json::Value& timestamps, bool single);
     int request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
