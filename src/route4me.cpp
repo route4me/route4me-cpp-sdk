@@ -5290,16 +5290,9 @@ int CRoute4Me::get_oa_analyzed_route_summary(const std::string& analyzed_route_i
     return request_oa_analysis_read("route", &analyzed_route_id, query, options, false);
 }
 
-int CRoute4Me::request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
-                                        const Json::Value& options, bool allow_time_range)
+int CRoute4Me::add_oa_analysis_options(Json::Value& query, const Json::Value& options, bool allow_time_range)
 {
-    m_raw_resp.clear();
-    m_json_resp = Json::Value();
     if (!validate(options)) return m_err_code;
-    if (m_key.empty() || (id && id->empty())) {
-        m_err_msg = "supply an API key and a nonempty ID for item reads";
-        return m_err_code = ERR_PARAM;
-    }
     for (auto it = options.begin(); it != options.end(); ++it) {
         const auto name = it.name();
         const bool flag = name == "show_savings" || name == "show_business_summary" ||
@@ -5314,6 +5307,20 @@ int CRoute4Me::request_oa_analysis_read(const char* path, const std::string* id,
             return m_err_code = ERR_PARAM_TP;
         }
         query[name] = it->asString();
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
+                                        const Json::Value& options, bool allow_time_range)
+{
+    const int option_result = add_oa_analysis_options(query, options, allow_time_range);
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (option_result) return option_result;
+    if (m_key.empty() || (id && id->empty())) {
+        m_err_msg = "supply an API key and a nonempty ID for item reads";
+        return m_err_code = ERR_PARAM;
     }
     std::string url = std::string("https://oa.route4me.com/api/v1/analysis/") + path;
     if (id) {

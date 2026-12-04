@@ -1815,6 +1815,7 @@ private:
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
     int request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
                                  const Json::Value& options, bool allow_time_range);
+    int add_oa_analysis_options(Json::Value& query, const Json::Value& options, bool allow_time_range);
     int request_oa_route_data(const char* kind, const std::string& id);
     int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
                                    const Json::Value& timestamps, bool single);

@@ -24,6 +24,10 @@ bool check(CRoute4Me& sdk)
     CHECK(captured.url == base + "summary?api_key=a%26b&member_id=5500000000&show_savings=0&trim_ts=9000000000");
     CHECK(sdk.get_oa_original_route_analysis_summary("o/r", opts) == 0);
     CHECK(captured.url == base + "summary/o%2Fr?api_key=a%26b&show_savings=0&trim_ts=9000000000" && detached());
+    response = R"({"next":{"show_savings":1}})";
+    CHECK(sdk.get_oa_analysis_report("r") == 0);
+    CHECK(sdk.get_oa_analysis_report("r", sdk.get_json_resp()["next"]) == 0);
+    CHECK(captured.url == base + "report/r?api_key=a%26b&show_savings=1");
     const auto before = transfers;
     CHECK(sdk.get_oa_analysis_report("r", opts) == CRoute4Me::ERR_PARAM);
     CHECK(sdk.get_oa_analyzed_route_summary("") == CRoute4Me::ERR_PARAM);
