@@ -1865,6 +1865,147 @@ int CRoute4Me::search_orders_platform(const Json::Value& data)
     return request_orders_v5(REQ_POST, "orders-platform", nullptr, data);
 }
 
+int CRoute4Me::request_order_batch_v5(ReqType method, const char* action, const Json::Value& data)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    Json::Value body(data);
+    const std::string url = std::string("https://wh.route4me.com/modules/api/v5.0/orders-platform/") + action;
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+bool CRoute4Me::validate_batch_order_ids(const Json::Value& ids)
+{
+    if (!ids.isArray()) {
+        m_err_msg = "expect an array of order IDs";
+        m_err_code = ERR_PARAM_TP;
+        return false;
+    }
+    if (ids.empty()) {
+        m_err_msg = "expect nonempty order IDs";
+        m_err_code = ERR_PARAM;
+        return false;
+    }
+    for (const auto& id : ids) {
+        if (!id.isString() || id.asString().empty()) {
+            m_err_msg = "expect nonempty string order IDs";
+            m_err_code = ERR_PARAM_TP;
+            return false;
+        }
+    }
+    return true;
+}
+
+int CRoute4Me::check_order_batch_status(bool allow_success)
+{
+    if (!m_json_resp.isObject()) {
+        m_err_msg = "expect an order batch status object";
+        return m_err_code = ERR_JSON;
+    }
+    const Json::Value& reply = m_json_resp;
+    bool has_flag = false;
+    bool accepted = true;
+    if (reply.isMember("status")) {
+        if (!reply["status"].isBool()) {
+            m_err_msg = "expect a boolean order batch status";
+            return m_err_code = ERR_JSON;
+        }
+        has_flag = true;
+        accepted = reply["status"].asBool();
+    }
+    if (allow_success && reply.isMember("success")) {
+        const auto& success = reply["success"];
+        const bool binary_integer = (success.type() == Json::intValue && success.asInt64() >= 0 && success.asInt64() <= 1) ||
+                                    (success.type() == Json::uintValue && success.asUInt64() <= 1);
+        if (!success.isBool() && !binary_integer) {
+            m_err_msg = "expect a boolean or 0/1 order batch success flag";
+            return m_err_code = ERR_JSON;
+        }
+        has_flag = true;
+        accepted = accepted && success.asBool();
+    }
+    if (!has_flag || (reply.isMember("async") && !reply["async"].isBool())) {
+        m_err_msg = "expect an order batch result flag and optional boolean async";
+        return m_err_code = ERR_JSON;
+    }
+    if (!accepted) {
+        m_err_msg = "order batch operation failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::batch_create_orders_v5(const Json::Value& orders)
+{
+    if (!orders.isArray()) {
+        m_err_msg = "expect an array of order objects";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (orders.empty()) {
+        m_err_msg = "expect nonempty orders";
+        return m_err_code = ERR_PARAM;
+    }
+    for (const auto& order : orders) {
+        if (!order.isObject()) {
+            m_err_msg = "expect order objects";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    Json::Value body(Json::objectValue);
+    body["data"] = orders;
+    if (request_order_batch_v5(REQ_POST, "batch-create", body) != 0) return m_err_code;
+    return check_order_batch_status();
+}
+
+int CRoute4Me::batch_delete_orders_v5(const Json::Value& order_ids)
+{
+    if (!validate_batch_order_ids(order_ids)) return m_err_code;
+    Json::Value body(Json::objectValue);
+    body["order_ids"] = order_ids;
+    if (request_order_batch_v5(REQ_POST, "batch-delete", body) != 0) return m_err_code;
+    return check_order_batch_status();
+}
+
+int CRoute4Me::batch_update_orders_v5(const Json::Value& order_ids, const Json::Value& changes)
+{
+    if (!validate_batch_order_ids(order_ids)) return m_err_code;
+    if (!changes.isObject()) {
+        m_err_msg = "expect order changes as a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value body(Json::objectValue);
+    body["order_ids"] = order_ids;
+    body["data"] = changes;
+    if (request_order_batch_v5(REQ_POST, "batch-update", body) != 0) return m_err_code;
+    if (!m_json_resp.isArray()) {
+        m_err_msg = "expect an order array in the batch update response";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::batch_update_orders_by_filters_v5(const Json::Value& selection)
+{
+    if (!selection.isObject() || !selection.isMember("data") || !selection["data"].isObject()) {
+        m_err_msg = "expect a filtered order update object containing data";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (!selection.isMember("search") && !selection.isMember("filters")) {
+        m_err_msg = "expect explicit order search or filters";
+        return m_err_code = ERR_PARAM;
+    }
+    for (const char* name : {"search", "filters"}) {
+        if (selection.isMember(name) && !selection[name].isObject()) {
+            m_err_msg = "expect search and filters as JSON objects";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    if (request_order_batch_v5(REQ_PUT, "batch-update/filter", selection) != 0) return m_err_code;
+    return check_order_batch_status(true);
+}
+
 int CRoute4Me::get_order_groups_v5(const Json::Value& data)
 {
     return request_orders_v5(REQ_POST, "orders/aggregation/combined", nullptr, data);

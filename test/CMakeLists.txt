@@ -167,6 +167,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OrderFilteringRequestTest COMMAND OrderFilteringRequestTest)
 
+            add_executable(BatchOrderRequestTest BatchOrderRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(BatchOrderRequestTest PRIVATE route4me)
+            target_link_options(BatchOrderRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME BatchOrderRequestTest COMMAND BatchOrderRequestTest)
+
             add_executable(VehicleLifecycleRequestTest VehicleLifecycleRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(VehicleLifecycleRequestTest PRIVATE route4me)
             target_link_options(VehicleLifecycleRequestTest PRIVATE "${curl_wrap_flags}"
@@ -668,6 +674,13 @@ target_link_libraries(OrdersV5 PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OrdersV5Usage COMMAND OrdersV5)
     set_tests_properties(OrdersV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OrdersV5 ")
+endif()
+
+add_executable(BatchOrders BatchOrders.cpp)
+target_link_libraries(BatchOrders PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME BatchOrdersUsage COMMAND BatchOrders)
+    set_tests_properties(BatchOrdersUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: BatchOrders ")
 endif()
 
 add_executable(OrderFiltering OrderFiltering.cpp)

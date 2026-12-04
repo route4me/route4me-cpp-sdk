@@ -1848,6 +1848,60 @@ Set `ROUTE4ME_API_KEY`, then select exactly one action:
 Hosted CI builds the example and runs its no-argument usage check and
 deterministic simulated-transport regressions without provider calls.
 
+### Batch order writes
+
+Four methods write orders through
+`https://wh.route4me.com/modules/api/v5.0/orders-platform`, using the constructor
+API key in the query. Existing order methods keep their behavior.
+
+| Method | Request | Body |
+| --- | --- | --- |
+| `batch_create_orders_v5(orders)` | POST `/batch-create` | `{"data":[orders]}` |
+| `batch_delete_orders_v5(ids)` | POST `/batch-delete` | `{"order_ids":[ids]}` |
+| `batch_update_orders_v5(ids, changes)` | POST `/batch-update` | `{"order_ids":[ids],"data":changes}` |
+| `batch_update_orders_by_filters_v5(selection)` | PUT `/batch-update/filter` | The supplied object with `data` and explicit `search` and/or `filters` |
+
+Order and ID arrays must be nonempty. Orders are JSON objects; IDs are nonempty
+strings, preserving leading zeros and arbitrary string content. Changes, search
+and filters are objects. Item order, duplicates, explicit false/null values,
+full-width numbers and nested fields are preserved. No selection, default field
+values or extra page is inferred. The service validates order fields and filter
+meaning; an explicitly empty selection object can match broadly.
+
+Create/delete require JSON with boolean `status`. Filtered update accepts that
+variant or the PHP-documented `success` flag as a boolean or integer 0/1.
+Explicit false/zero returns `ERR_API`; missing or incorrectly typed flags
+return `ERR_JSON`. If both flags are present, either false flag is an error.
+An optional `async` field must be boolean. A successful reply with `async:true`
+means accepted asynchronous processing, not verified completion. Updates by IDs
+return an order array, including a valid empty array. Complete replies remain
+available through `get_json_resp()` and `get_raw_resp()`.
+
+All four methods reject HTTP errors, malformed/ambiguous JSON and empty replies,
+including empty 202/204. No header-only job result is inferred. There are no
+automatic retries or polling. The
+[.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/OrderManagerV5.cs#L271)
+uses JSON `status`/`async` models, while the
+[PHP filtered update](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/Orders/Orders.php#L309)
+checks `success`. The
+[cURL requests](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Orders/batch_create_orders.sh)
+establish the production host and API-key query authentication.
+
+Set `ROUTE4ME_API_KEY` and choose one explicit write action:
+
+```text
+./build/test/BatchOrders create ORDERS.json
+./build/test/BatchOrders delete IDS.json
+./build/test/BatchOrders update IDS.json CHANGES.json
+./build/test/BatchOrders update-filter SELECTION.json
+```
+
+An ID file is an array such as `["001a","002b"]`. A selection file can contain
+`{"data":{"is_pending":false},"filters":{"order_ids":["001a"]}}`.
+The example prints only request outcomes and returned-order counts, and makes
+no follow-up requests. Hosted CI builds it and runs no-argument usage plus
+deterministic simulated-transport regressions without provider calls.
+
 ### More examples
 
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run
