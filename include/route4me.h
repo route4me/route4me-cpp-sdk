@@ -221,6 +221,29 @@ public:
      */
     int resequence_route(const char* route_id, const char* optimize, bool disable_optimization = false);
 
+    /** Read v5 routes through the collection POST, preserving an object body
+     * and scalar query options such as limit/offset. The constructor key wins.
+     */
+    int get_routes_v5(const Json::Value& data = Json::Value(Json::objectValue),
+                       const Json::Value& options = Json::Value(Json::objectValue));
+
+    /** Read the distinct v5 pagination and fallback endpoints. Query options
+     * are non-null scalars; page/per_page and other numeric values retain their
+     * full width. No additional pages or fallback requests are made implicitly.
+     */
+    int get_routes_paginated_v5(const Json::Value& options = Json::Value(Json::objectValue));
+    int get_routes_fallback_paginated_v5(const Json::Value& options = Json::Value(Json::objectValue));
+    int get_routes_fallback_v5(const Json::Value& options = Json::Value(Json::objectValue));
+
+    /** Read route datatables with unchanged JSON object filters, or their
+     * configuration. All v5 route-list methods retain the full JSON response
+     * and use strict HTTP/JSON error handling.
+     */
+    int get_route_datatable_v5(const Json::Value& data);
+    int get_route_fallback_datatable_v5(const Json::Value& data);
+    int get_route_datatable_config_v5();
+    int get_route_fallback_datatable_config_v5();
+
     /** Read the current v5 route status. The route ID is one encoded path component. */
     int get_route_status(const char* route_id);
 
@@ -1442,6 +1465,8 @@ private:
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,
                              const Json::Value& data, const Json::Value& options);
+    int request_route_collection_v5(ReqType method, const char* path,
+                                     const Json::Value& data, const Json::Value& options);
     int write_user_v4(ReqType method, const Json::Value& member);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);

@@ -3245,6 +3245,69 @@ int CRoute4Me::request_route_status(ReqType method, const char* route_id, const 
     return m_err_code;
 }
 
+int CRoute4Me::request_route_collection_v5(ReqType method, const char* path,
+                                           const Json::Value& data, const Json::Value& options)
+{
+    if (!options.isObject() || (method == REQ_POST && !data.isObject())) {
+        m_err_msg = "expect v5 route query and body objects";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isObject() || it->isArray()) {
+            m_err_msg = "expect scalar v5 route query param: " + it.name();
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (it->isNumeric()) *it = it->asString();
+    }
+    if (!validate(query)) return m_err_code;
+    const std::string url = std::string("https://wh.route4me.com/modules/api/v5.0/routes") + path;
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_routes_v5(const Json::Value& data, const Json::Value& options)
+{
+    return request_route_collection_v5(REQ_POST, "", data, options);
+}
+
+int CRoute4Me::get_routes_paginated_v5(const Json::Value& options)
+{
+    return request_route_collection_v5(REQ_GET, "/paginate", Json::Value(), options);
+}
+
+int CRoute4Me::get_routes_fallback_paginated_v5(const Json::Value& options)
+{
+    return request_route_collection_v5(REQ_GET, "/fallback/paginate", Json::Value(), options);
+}
+
+int CRoute4Me::get_routes_fallback_v5(const Json::Value& options)
+{
+    return request_route_collection_v5(REQ_GET, "/fallback", Json::Value(), options);
+}
+
+int CRoute4Me::get_route_datatable_v5(const Json::Value& data)
+{
+    return request_route_collection_v5(REQ_POST, "/datatable", data, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_route_fallback_datatable_v5(const Json::Value& data)
+{
+    return request_route_collection_v5(REQ_POST, "/fallback/datatable", data, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_route_datatable_config_v5()
+{
+    return request_route_collection_v5(REQ_GET, "/datatable/config", Json::Value(), Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_route_fallback_datatable_config_v5()
+{
+    return request_route_collection_v5(REQ_GET, "/fallback/datatable/config", Json::Value(), Json::Value(Json::objectValue));
+}
+
 int CRoute4Me::get_route_status(const char* route_id)
 {
     return request_route_status(REQ_GET, route_id, "", Json::Value(), Json::Value(Json::objectValue));
