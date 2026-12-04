@@ -608,6 +608,11 @@ int CRoute4Me::search_address_book_contacts(const Json::Value& filters)
 {
     if (!validate(filters))
         return m_err_code;
+    return get_address_book_query_v5("/index/all", filters);
+}
+
+int CRoute4Me::get_address_book_query_v5(const char* path, const Json::Value& filters)
+{
     for (const char* field : {"query", "fields", "display"}) {
         if (filters.isMember(field) && !filters[field].isString()) {
             m_err_code = ERR_PARAM_TP;
@@ -849,10 +854,70 @@ int CRoute4Me::search_address_book_contacts_v5(const Json::Value& filters)
         if (it->isNumeric())
             *it = it->asString();
     }
-    const std::string url = std::string(address_book_v5) + "/index/all";
+    const std::string url = std::string(address_book_v5) + path;
     Json::Value body;
     request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
     return m_err_code;
+}
+
+int CRoute4Me::post_address_book_query_v5(const char* path, const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(options);
+    const std::string url = std::string(address_book_v5) + path;
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::search_address_book_contacts_by_payload_v5(const Json::Value& options)
+{
+    return post_address_book_query_v5("/index/all", options);
+}
+
+int CRoute4Me::get_address_book_page_v5(const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    for (const char* name : {"page", "per_page"}) {
+        if (!options.isMember(name))
+            continue;
+        const auto& value = options[name];
+        if (!((value.type() == Json::intValue && value.asInt64() > 0) ||
+              (value.type() == Json::uintValue && value.asUInt64() > 0))) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect a positive integer for ") + name;
+            return m_err_code;
+        }
+    }
+    return get_address_book_query_v5("/index/pagination", options);
+}
+
+int CRoute4Me::get_address_book_page_by_payload_v5(const Json::Value& options)
+{
+    return post_address_book_query_v5("/index/pagination", options);
+}
+
+int CRoute4Me::get_address_book_clusters_v5(const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    return get_address_book_query_v5("/index/clustering", options);
+}
+
+int CRoute4Me::get_address_book_clusters_by_payload_v5(const Json::Value& options)
+{
+    return post_address_book_query_v5("/index/clustering", options);
+}
+
+int CRoute4Me::get_address_book_custom_fields_v5()
+{
+    Json::Value options(Json::objectValue);
+    if (!validate(options))
+        return m_err_code;
+    return get_address_book_query_v5("/custom-fields", options);
 }
 
 int CRoute4Me::update_address_book_contact_v5(const char* address_id, const Json::Value& data)

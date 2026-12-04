@@ -429,6 +429,18 @@ public:
     * No additional pages are fetched. HTTP errors and malformed JSON are rejected.
     */
     int search_address_book_contacts_v5(const Json::Value& filters);
+    /** Read v5 contacts with JSON fields, filters, ordering and optional offset/limit. */
+    int search_address_book_contacts_by_payload_v5(const Json::Value& options);
+    /** Read one page with optional page and per_page. GET uses scalar query
+    * options and a comma-delimited fields string. POST accepts a JSON object.
+    */
+    int get_address_book_page_v5(const Json::Value& options);
+    int get_address_book_page_by_payload_v5(const Json::Value& options);
+    /** Read clustered contacts using query options or a JSON clustering/filter object. */
+    int get_address_book_clusters_v5(const Json::Value& options);
+    int get_address_book_clusters_by_payload_v5(const Json::Value& options);
+    /** Get address custom fields as server JSON. */
+    int get_address_book_custom_fields_v5();
     /** Get v5 contacts by a nonempty JSON array of integer identifiers. */
     int get_address_book_contacts_by_ids_v5(const Json::Value& address_ids);
     /** Create a nonempty array of contact objects and return the server JSON. */
@@ -1086,6 +1098,8 @@ private:
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
     bool validate_address_book_ids_v5(const Json::Value& address_ids);
+    int get_address_book_query_v5(const char* path, const Json::Value& options);
+    int post_address_book_query_v5(const char* path, const Json::Value& options);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
                                      const Json::Value& data, bool single_connection);
     int set_member_destination_flag(const char* endpoint, const char* route_id, const char* address_id,

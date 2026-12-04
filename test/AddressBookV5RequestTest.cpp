@@ -386,6 +386,61 @@ bool checkDepotAndJobReads(CRoute4Me& sdk)
            requests.size() == 1 && detached();
 }
 
+bool checkIndexReads(CRoute4Me& sdk)
+{
+    Json::Value options(Json::objectValue);
+    options["fields"].append("address_alias");
+    options["filter"]["selected_areas"].append("north");
+    options["filter"]["active"] = false;
+    options["order_by"]["extension"] = Json::Value();
+    options["wide"] = Json::UInt64(18446744073709551615ULL);
+    const auto original = options;
+    using Read = int (CRoute4Me::*)(const Json::Value&);
+    const std::pair<Read, const char*> payloads[] = {
+        {&CRoute4Me::search_address_book_contacts_by_payload_v5, "/index/all"},
+        {&CRoute4Me::get_address_book_page_by_payload_v5, "/index/pagination"},
+        {&CRoute4Me::get_address_book_clusters_by_payload_v5, "/index/clustering"}
+    };
+    for (const auto& [read, path] : payloads) {
+        respond({{R"({"data":[{"address_id":77}]})"}});
+        if ((sdk.*read)(options) != 0 || !matches("POST", path, original) || options != original ||
+            sdk.get_json_resp()["data"][0]["address_id"] != 77 || requests.size() != 1)
+            return false;
+        respond({});
+        if ((sdk.*read)(Json::Value(Json::arrayValue)) != CRoute4Me::ERR_SYNTAX || !requests.empty())
+            return false;
+    }
+    Json::Value query(Json::objectValue);
+    query["page"] = 2;
+    query["per_page"] = Json::UInt64(5000000000ULL);
+    query["fields"] = "address_id,address_alias";
+    query["api_key"] = "ignored";
+    const auto originalQuery = query;
+    respond({{R"({"current_page":2,"data":[]})"}});
+    if (sdk.get_address_book_page_v5(query) != 0 || query != originalQuery ||
+        !matches("GET", "/index/pagination", Json::Value(),
+                 "api_key=key%26value&fields=address_id%2Caddress_alias&page=2&per_page=5000000000") ||
+        sdk.get_json_resp()["current_page"] != 2 || requests.size() != 1)
+        return false;
+    respond({});
+    query["page"] = 0;
+    if (sdk.get_address_book_page_v5(query) != CRoute4Me::ERR_PARAM_TP || !requests.empty())
+        return false;
+    query = Json::Value(Json::objectValue);
+    query["query"] = "Main & 1st";
+    query["display"] = "routed";
+    respond({{"[]"}});
+    if (sdk.get_address_book_clusters_v5(query) != 0 ||
+        !matches("GET", "/index/clustering", Json::Value(), "api_key=key%26value&display=routed&query=Main%20%26%201st") ||
+        !sdk.get_json_resp().isArray() || requests.size() != 1)
+        return false;
+    respond({{"{}", 406}, {"invalid"}, {R"({"fields":["zone"]})"}});
+    return sdk.get_address_book_clusters_by_payload_v5(options) == CRoute4Me::ERR_HTTP &&
+           sdk.get_json_resp().isNull() && sdk.get_address_book_page_v5(Json::Value(Json::objectValue)) == CRoute4Me::ERR_JSON &&
+           sdk.get_address_book_custom_fields_v5() == 0 && matches("GET", "/custom-fields") &&
+           sdk.get_json_resp()["fields"][0] == "zone" && requests.size() == 3 && detached();
+}
+
 bool checkBatchWrites(CRoute4Me& sdk)
 {
     Json::Value contact(Json::objectValue);
@@ -629,7 +684,8 @@ int main()
     {
         CRoute4Me sdk("key&value");
         passed = checkRequests(sdk) && checkJobs(sdk) && checkErrors(sdk) && checkValidation(sdk) &&
-                 checkSearch(sdk) && checkSearchedRemoval(sdk) && checkDepotAndJobReads(sdk) && checkBatchWrites(sdk);
+                 checkSearch(sdk) && checkSearchedRemoval(sdk) && checkDepotAndJobReads(sdk) && checkBatchWrites(sdk) &&
+                 checkIndexReads(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)
