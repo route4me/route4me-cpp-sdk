@@ -383,6 +383,28 @@ public:
     int create_custom_note_type_v4(const Json::Value& definition);
     int delete_custom_note_type_v4(Json::Int64 id);
 
+    /** JSON operations on /modules/api/v5.0/notes. Bodies and complete replies
+     * are preserved. Create requires route_id and strNoteContents strings;
+     * bulk creation accepts an object with a nonempty notes array. File fields
+     * remain JSON values: these methods do not open or upload local files.
+     */
+    int create_note_v5(const Json::Value& data);
+    int bulk_create_notes_v5(const Json::Value& data);
+    int get_note_v5(const char* note_id);
+    int update_note_v5(const char* note_id, const Json::Value& data);
+    int delete_note_v5(const char* note_id);
+    /** Read one page. IDs are encoded path components; optional page/per_page
+     * must be positive JSON integers. Other query options are non-null scalars.
+     * Constructor authentication overrides any api_key option. No auto paging.
+     */
+    int get_notes_by_route_v5(const char* route_id, const Json::Value& options = Json::Value(Json::objectValue));
+    int get_notes_by_destination_v5(const char* destination_id, const Json::Value& options = Json::Value(Json::objectValue));
+    /** These /notes/custom-types operations return status/data envelopes and
+     * are distinct from the existing /custom-note-type methods above.
+     */
+    int get_notes_custom_types_v5();
+    int create_notes_custom_type_v5(const Json::Value& definition);
+
     /** \brief Set GPS point.
     * \param props api call parameters
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -1626,6 +1648,9 @@ private:
     int request_custom_note_types_v5(ReqType method, const Json::Value& definition);
     int request_custom_note_types(ReqType method, const char* url, const Json::Value& definition);
     int request_custom_note_types_v4(ReqType method, const Json::Value& definition);
+    enum class NoteOperation { create, bulk_create, get, update, erase, by_route, by_destination, types, create_type };
+    int request_note_v5(NoteOperation operation, const char* id, const Json::Value& data,
+                        const Json::Value& options = Json::Value(Json::objectValue));
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
     int request_recurring_schedule(ReqType method, const char* endpoint, const char* id,

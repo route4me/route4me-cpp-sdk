@@ -2449,6 +2449,92 @@ The example prints the request outcome or boolean copy answer. Hosted CI builds
 it and runs no-argument usage plus deterministic simulated-transport checks
 without creating routes at the provider.
 
+### V5 notes
+
+The following methods use `https://wh.route4me.com/modules/api/v5.0/notes`:
+
+| Method | Request |
+| --- | --- |
+| `create_note_v5(data)` | POST collection |
+| `bulk_create_notes_v5(data)` | POST `/bulk-create` |
+| `get_note_v5(note_id)` | GET `/{note_id}` |
+| `update_note_v5(note_id, data)` | POST `/{note_id}` |
+| `delete_note_v5(note_id)` | DELETE `/{note_id}` |
+| `get_notes_by_route_v5(route_id, options)` | GET `/route/{route_id}` |
+| `get_notes_by_destination_v5(destination_id, options)` | GET `/destination/{destination_id}` |
+| `get_notes_custom_types_v5()` | GET `/custom-types` |
+| `create_notes_custom_type_v5(definition)` | POST `/custom-types` |
+
+These paths, JSON request bodies and API-key query authentication follow the
+[official cURL examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Notes).
+The [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/NotesManagerV5.cs)
+and [endpoint constants](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs#L362)
+corroborate the operations and response models. The separate
+`/modules/webapi/v5.0/notes/routeNotes` API is not substituted for these paths.
+Adding a note to a route uses the same collection POST as `create_note_v5`.
+
+Create accepts a JSON object with nonempty string `route_id` and
+`strNoteContents`. Other fields, including `address_id`, `destination_uuid`,
+`strUpdateType`, coordinates, `device_type`, `custom_note_type` and `utc_time`,
+are preserved. Update accepts an object of fields to change. Bulk creation
+accepts an object with a nonempty `notes` array whose entries contain the two
+required create fields; top-level fields such as `device_type` are retained.
+Inputs are copied without rewriting arrays, nulls, nested values or integer
+width. A JSON `file` or `upload_id` value passes through as supplied; these
+methods do not open local paths or implement a binary attachment upload.
+
+IDs are nonempty strings and are encoded as one path component. This supports
+both decimal IDs and UUIDs without narrowing integers. Route/destination list
+options are a JSON object with optional positive integer `page` and `per_page`;
+additional non-null scalar query values pass through. The constructor key
+overrides an `api_key` option. Each call performs one request without fetching
+more pages, retrying or polling.
+
+Create/get/update return a JSON note object. Route/destination lists retain the
+full `data` array and pagination metadata. Delete requires boolean `status`;
+bulk creation also retains its optional boolean `async` flag. A bulk response
+with `async:true` acknowledges acceptance, not completion. The notes custom-type
+methods retain an object containing boolean `status` and a `data` array. They
+are distinct from `get_custom_note_types_v5`/`create_custom_note_type_v5`, which
+target `/modules/api/v5.0/custom-note-type` and use `type`/`values` fields.
+For `/notes/custom-types`, supply `note_custom_type`, a nonempty string array
+`note_custom_type_values`, and optional `note_custom_field_type` (1–4).
+
+All new methods apply strict HTTP/JSON error handling. False status is `ERR_API`,
+and a missing or wrong-type required response field is `ERR_JSON`. Empty replies,
+including empty 202/204, are errors. The complete parsed and raw replies remain
+available through `get_json_resp()` and `get_raw_resp()`.
+
+With `ROUTE4ME_API_KEY` set, select one operation explicitly:
+
+```text
+./build/test/NotesV5 create NOTE.json
+./build/test/NotesV5 bulk-create BATCH.json
+./build/test/NotesV5 get NOTE_ID
+./build/test/NotesV5 update NOTE_ID CHANGES.json
+./build/test/NotesV5 delete NOTE_ID
+./build/test/NotesV5 route ROUTE_ID QUERY.json
+./build/test/NotesV5 destination DESTINATION_ID QUERY.json
+./build/test/NotesV5 custom-types
+./build/test/NotesV5 create-custom-type TYPE.json
+```
+
+Example file contents:
+
+| File | JSON |
+| --- | --- |
+| `NOTE.json` | `{"route_id":"ROUTE_ID","strNoteContents":"Delivery instructions"}` |
+| `BATCH.json` | `{"notes":[{"route_id":"ROUTE_ID","strNoteContents":"Delivery instructions"}],"device_type":"web"}` |
+| `CHANGES.json` | `{"strNoteContents":"Updated instructions"}` |
+| `QUERY.json` | `{"page":1,"per_page":20}` |
+| `TYPE.json` | `{"note_custom_type":"Delivery outcome","note_custom_type_values":["Received","Left at desk"],"note_custom_field_type":1}` |
+
+Create, bulk-create, update, delete and custom-type creation modify data. The
+example reports write status and prints JSON for reads. Running without
+arguments only prints usage. Hosted offline regressions use simulated transfers
+and dummy credentials to exercise all requests, response shapes, errors and
+reuse with legacy notes and the separate custom-type endpoint.
+
 ### More examples
 
 `export_route_v5(route_id, format, all_custom_fields, columns)` returns a
