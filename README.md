@@ -1477,9 +1477,16 @@ Set `ROUTE4ME_API_KEY` and select a read action:
 ```text
 GPSTracking history FILTERS.json
 GPSTracking raw FILTERS.json
+GPSTracking export FILTERS.json OUTPUT_FILE
 GPSTracking users
 GPSTracking search-users "Driver name"
 ```
+
+`export_tracking_history_v5(filters)` reads the v5 tracking history file
+with the supplied query fields. For example, use `{"member_id":42,"format":"csv"}`
+to select a member and output format. The returned bytes are available in
+`get_raw_resp()`. The `export` example writes them in binary mode after a
+successful response.
 
 A JSON history file can contain `{"route_id":"ROUTE_ID","time_period":"all_time"}`.
 For a custom range, use

@@ -3939,6 +3939,26 @@ int CRoute4Me::get_device_location_history_raw(const Json::Value& filters)
     return request_device_history(filters, true);
 }
 
+int CRoute4Me::export_tracking_history_v5(const Json::Value& filters)
+{
+    if (!validate(filters))
+        return m_err_code;
+    Json::Value query(filters);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_msg = "expect scalar tracking export filters";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (!it->isString())
+            *it = it->asString();
+    }
+    Json::Value body;
+    perform_request(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/tracking-history/export",
+                    query, body, nullptr, nullptr, false, JsonResponseMode::raw);
+    return m_err_code;
+}
+
 int CRoute4Me::request_device_history(const Json::Value& filters, bool raw)
 {
     if (!validate(filters))

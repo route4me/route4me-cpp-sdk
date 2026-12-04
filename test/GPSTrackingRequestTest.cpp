@@ -37,6 +37,34 @@ Json::Value routeFilters()
 }
 const std::string routeQuery = "&route_id=route%20%2F%26%2B%3F%20caf%C3%A9";
 
+bool checkExport(CRoute4Me& sdk)
+{
+    status = 200;
+    Json::Value filters(Json::objectValue);
+    filters["api_key"] = "unused";
+    filters["member_id"] = Json::UInt64(18446744073709551615ULL);
+    filters["format"] = "csv";
+    filters["last_position"] = false;
+    filters["tz"] = "A/B & C";
+    const auto original = filters;
+    response = std::string("A\0B\r\n", 5);
+    const std::string url = "https://wh.route4me.com/modules/api/v5.0/tracking-history/export"
+        "?api_key=key%26value&format=csv&last_position=false&member_id=18446744073709551615&tz=A%2FB%20%26%20C";
+    if (sdk.export_tracking_history_v5(filters) != 0 || filters != original || captured.url != url ||
+        captured.method != "GET" || !captured.payload.empty() || !captured.headers.empty() ||
+        sdk.get_raw_resp() != response || !sdk.get_json_resp().isNull() || !detached()) return false;
+    const auto before = transfers;
+    filters["member_id"] = Json::Value(Json::arrayValue);
+    if (sdk.export_tracking_history_v5(filters) != CRoute4Me::ERR_PARAM_TP ||
+        sdk.export_tracking_history_v5(Json::Value()) != CRoute4Me::ERR_SYNTAX || transfers != before) return false;
+    status = 403;
+    response = "denied";
+    if (sdk.export_tracking_history_v5(original) != CRoute4Me::ERR_HTTP || sdk.get_raw_resp() != response) return false;
+    status = 200;
+    response.clear();
+    return sdk.export_tracking_history_v5(original) == 0 && sdk.get_raw_resp().empty() && detached();
+}
+
 bool checkRequests(CRoute4Me& sdk)
 {
     auto filters = routeFilters();
@@ -325,7 +353,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = checkRequests(sdk) && checkRaw(sdk) && checkValidation(sdk) && checkErrorsAndReuse(sdk);
+        passed = checkRequests(sdk) && checkRaw(sdk) && checkValidation(sdk) && checkErrorsAndReuse(sdk) && checkExport(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)
