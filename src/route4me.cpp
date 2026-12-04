@@ -3956,6 +3956,44 @@ int CRoute4Me::request_route_collection_v5(ReqType method, const char* path,
     return m_err_code;
 }
 
+int CRoute4Me::request_route_filter_lookup(bool lookup, const Json::Value& data)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    m_err_msg.clear();
+    m_err_code = 0;
+    if (m_key.empty()) {
+        m_err_msg = "expect an API key";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!data.isObject()) {
+        m_err_msg = "expect a route query object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(Json::objectValue), body(data);
+    query["api_key"] = m_key;
+    const char* url = lookup
+        ? "https://wh.route4me.com/modules/api/v5.0/routes/lookup-for-new-destination"
+        : "https://wh.route4me.com/modules/api/v5.1/routes";
+    if (!request_json(REQ_POST, url, query, body, JsonResponseMode::strict)) return m_err_code;
+    if (lookup ? !m_json_resp.isArray()
+               : (!m_json_resp.isObject() || !m_json_resp.isMember("data") || !m_json_resp["data"].isArray())) {
+        m_err_msg = lookup ? "expect a route candidate array" : "expect a route object with a data array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_routes_by_filter_v51(const Json::Value& data)
+{
+    return request_route_filter_lookup(false, data);
+}
+
+int CRoute4Me::lookup_routes_for_new_destination_v5(const Json::Value& data)
+{
+    return request_route_filter_lookup(true, data);
+}
+
 int CRoute4Me::insert_route_breaks(const Json::Value& data)
 {
     const auto integer = [](const Json::Value& value) {
