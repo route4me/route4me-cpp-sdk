@@ -95,6 +95,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehicleCapacityProfileRequestTest COMMAND VehicleCapacityProfileRequestTest)
 
+            add_executable(OrdersV5RequestTest OrdersV5RequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OrdersV5RequestTest PRIVATE route4me)
+            target_link_options(OrdersV5RequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OrdersV5RequestTest COMMAND OrdersV5RequestTest)
+
             add_executable(VehicleLifecycleRequestTest VehicleLifecycleRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(VehicleLifecycleRequestTest PRIVATE route4me)
             target_link_options(VehicleLifecycleRequestTest PRIVATE "${curl_wrap_flags}"
@@ -412,6 +418,13 @@ endif()
 
 ADD_EXECUTABLE(Telematics Telematics.cpp)
 TARGET_LINK_LIBRARIES(Telematics route4me)
+
+add_executable(OrdersV5 OrdersV5.cpp)
+target_link_libraries(OrdersV5 PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OrdersV5Usage COMMAND OrdersV5)
+    set_tests_properties(OrdersV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OrdersV5 ")
+endif()
 
 ADD_EXECUTABLE(PreviewFile PreviewFile.cpp)
 TARGET_LINK_LIBRARIES(PreviewFile route4me)

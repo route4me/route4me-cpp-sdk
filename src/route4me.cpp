@@ -1410,6 +1410,109 @@ int CRoute4Me::delete_order_custom_user_field(Json::Int64 field_id)
     return request_order_custom_user_field(REQ_DELETE, body);
 }
 
+int CRoute4Me::request_orders_v5(ReqType method, const char* path, const char* field_uuid, const Json::Value& data)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if ((method == REQ_POST || method == REQ_PUT) && !data.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect v5 order data as a JSON object";
+        return m_err_code;
+    }
+    std::string url = std::string("https://wh.route4me.com/modules/api/v5.0/") + path;
+    if (method == REQ_PUT || method == REQ_DELETE) {
+        if (!field_uuid || !*field_uuid) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect nonempty order custom field UUID";
+            return m_err_code;
+        }
+        std::string encoded;
+        if (!encode_path_segment(m_curl, field_uuid, encoded)) {
+            m_err_code = ERR_CURL;
+            m_err_msg = "cannot encode order custom field URL";
+            return m_err_code;
+        }
+        url += "/" + encoded;
+    }
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_archived_orders_v5(const Json::Value& data)
+{
+    return request_orders_v5(REQ_POST, "orders/archive", nullptr, data);
+}
+
+int CRoute4Me::search_orders_platform(const Json::Value& data)
+{
+    return request_orders_v5(REQ_POST, "orders-platform", nullptr, data);
+}
+
+int CRoute4Me::get_order_groups_v5(const Json::Value& data)
+{
+    return request_orders_v5(REQ_POST, "orders/aggregation/combined", nullptr, data);
+}
+
+int CRoute4Me::get_order_history_v5()
+{
+    return get_order_history_v5(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_order_history_v5(const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    if ((options.isMember("order_id") && !options["order_id"].isIntegral()) ||
+        (options.isMember("tracking_number") && !options["tracking_number"].isString())) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect integer order_id and string tracking_number";
+        return m_err_code;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar order history query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric() || it->isBool())
+            *it = it->asString();
+    }
+    Json::Value body;
+    request_json(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/orders/history", query, body,
+                 JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_order_platform_custom_fields()
+{
+    return request_orders_v5(REQ_GET, "orders-platform/order-custom-user-fields", nullptr, Json::Value());
+}
+
+int CRoute4Me::create_order_platform_custom_field(const Json::Value& data)
+{
+    return request_orders_v5(REQ_POST, "orders-platform/order-custom-user-fields", nullptr, data);
+}
+
+int CRoute4Me::update_order_platform_custom_field(const char* field_uuid, const Json::Value& data)
+{
+    return request_orders_v5(REQ_PUT, "orders-platform/order-custom-user-fields", field_uuid, data);
+}
+
+int CRoute4Me::delete_order_platform_custom_field(const char* field_uuid)
+{
+    return request_orders_v5(REQ_DELETE, "orders-platform/order-custom-user-fields", field_uuid, Json::Value());
+}
+
+int CRoute4Me::get_order_custom_fields_v5()
+{
+    return request_orders_v5(REQ_GET, "order-custom-user-fields", nullptr, Json::Value());
+}
+
 int CRoute4Me::add_order(Json::Value& body)
 {
     Json::Value props(Json::objectValue);
