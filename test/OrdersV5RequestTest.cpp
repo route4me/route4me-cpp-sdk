@@ -78,6 +78,25 @@ bool requests(CRoute4Me& sdk)
     CHECK(matches("POST", "orders/aggregation/combined", originalGroups));
     CHECK(sdk.get_json_resp()["data"]["items"][0]["group_id"] == "fixture-group");
 
+    Json::Value assignment(Json::objectValue);
+    assignment["optimization_profile_id"] = "profile+1";
+    assignment["group_id"] = "group/alpha";
+    before = transfers;
+    CHECK(sdk.assign_optimization_profile_to_order_group_v5("", "group/alpha") == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.assign_optimization_profile_to_order_group_v5("profile+1", "") == CRoute4Me::ERR_PARAM);
+    CHECK(transfers == before);
+    response = R"({"data":{"assigned":true}})";
+    CHECK(sdk.assign_optimization_profile_to_order_group_v5("profile+1", "group/alpha") == 0);
+    CHECK(matches("POST", "orders/aggregation/assign-optimization-profile", assignment));
+    CHECK(sdk.get_raw_resp() == response && sdk.get_json_resp().isNull() && transfers == before + 1);
+    status = 403;
+    CHECK(sdk.assign_optimization_profile_to_order_group_v5("profile+1", "group/alpha") == CRoute4Me::ERR_HTTP);
+    CHECK(detached() && transfers == before + 2);
+    status = 200;
+    response = "fixture text reply";
+    CHECK(sdk.assign_optimization_profile_to_order_group_v5("profile+1", "group/alpha") == 0);
+    CHECK(sdk.get_raw_resp() == response && detached() && transfers == before + 3);
+
     Json::Value field(Json::objectValue);
     field["order_custom_field_name"] = "field /&+";
     field["order_custom_field_label"] = "Caf\xc3\xa9";
