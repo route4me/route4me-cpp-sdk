@@ -196,6 +196,14 @@ public:
      */
     int delete_route_destinations(const Json::Value& destination_ids);
 
+    /** V5 destination writes. PUT sends an unchanged object to the collection
+     * (the documented visited example includes route_id, route_destination_id,
+     * is_visited, lat and lng). DELETE encodes one destination ID in the path.
+     * Both preserve the returned destination object and enforce HTTP/JSON errors.
+     */
+    int update_route_destination_v5(const Json::Value& data);
+    int delete_route_destination_v5(const char* destination_id);
+
     /** \brief Update route with JSON data
     * \param route id
     * \param destination id
@@ -1067,6 +1075,15 @@ public:
      */
     int get_oa_depot(const std::string& depot_id);
 
+    /** Read planned, actual or combined data from the OA route-data proxy.
+     * Planned data uses a route ID; actual/combined use an analyzed-route ID.
+     * IDs must be nonempty and are encoded as one path component. Complete
+     * objects and raw replies are retained; returned links are not fetched.
+     */
+    int get_oa_route_data(const std::string& route_id);
+    int get_oa_actual_route_data(const std::string& analyzed_route_id);
+    int get_oa_combined_route_data(const std::string& analyzed_route_id);
+
     /** List detected routes for an integer member ID. timestamps must contain
      * integer timestamp_from and timestamp_to. Uses the constructor query key
      * and preserves the full response object with its data array.
@@ -1727,6 +1744,7 @@ private:
     int request_custom_note_types(ReqType method, const char* url, const Json::Value& definition);
     int request_custom_note_types_v4(ReqType method, const Json::Value& definition);
     enum class NoteOperation { create, bulk_create, get, update, erase, by_route, by_destination, types, create_type };
+    int request_route_destination_write_v5(ReqType method, const char* destination_id, const Json::Value& data);
     int request_note_v5(NoteOperation operation, const char* id, const Json::Value& data,
                         const Json::Value& options = Json::Value(Json::objectValue));
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
@@ -1760,6 +1778,7 @@ private:
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
+    int request_oa_route_data(const char* kind, const std::string& id);
     int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
                                    const Json::Value& timestamps, bool single);
     int request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body);

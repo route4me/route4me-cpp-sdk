@@ -143,6 +143,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OADepotRequestTest COMMAND OADepotRequestTest)
 
+            add_executable(OARouteDataRequestTest OARouteDataRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OARouteDataRequestTest PRIVATE route4me)
+            target_link_options(OARouteDataRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OARouteDataRequestTest COMMAND OARouteDataRequestTest)
+
             add_executable(OADetectedRouteRequestTest OADetectedRouteRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OADetectedRouteRequestTest PRIVATE route4me)
             target_link_options(OADetectedRouteRequestTest PRIVATE "${curl_wrap_flags}"
@@ -358,6 +364,12 @@ if(BUILD_TESTING)
             target_link_options(RouteListingEndpointsRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteListingEndpointsRequestTest COMMAND RouteListingEndpointsRequestTest)
+
+            add_executable(RouteDestinationWriteRequestTest RouteDestinationWriteRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteDestinationWriteRequestTest PRIVATE route4me)
+            target_link_options(RouteDestinationWriteRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteDestinationWriteRequestTest COMMAND RouteDestinationWriteRequestTest)
 
             add_executable(RouteCustomDataRequestTest RouteCustomDataRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteCustomDataRequestTest PRIVATE route4me)
@@ -622,6 +634,20 @@ if(BUILD_TESTING)
     set_tests_properties(RouteListingEndpointsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteListingEndpoints ")
 endif()
 
+add_executable(RouteDestinationWrites RouteDestinationWrites.cpp)
+target_link_libraries(RouteDestinationWrites PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteDestinationWritesUsage COMMAND RouteDestinationWrites)
+    set_tests_properties(RouteDestinationWritesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteDestinationWrites ")
+endif()
+
+add_executable(RouteReadVariants RouteReadVariants.cpp)
+target_link_libraries(RouteReadVariants PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteReadVariantsUsage COMMAND RouteReadVariants)
+    set_tests_properties(RouteReadVariantsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteReadVariants ")
+endif()
+
 add_executable(RouteCustomData RouteCustomData.cpp)
 target_link_libraries(RouteCustomData PRIVATE route4me)
 if(BUILD_TESTING)
@@ -823,6 +849,13 @@ target_link_libraries(OAAnalysisDownloads PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OAAnalysisDownloadsUsage COMMAND OAAnalysisDownloads)
     set_tests_properties(OAAnalysisDownloadsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAAnalysisDownloads")
+endif()
+
+add_executable(OARouteData OARouteData.cpp)
+target_link_libraries(OARouteData PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OARouteDataUsage COMMAND OARouteData)
+    set_tests_properties(OARouteDataUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OARouteData ")
 endif()
 
 add_executable(OADepots OADepots.cpp)
