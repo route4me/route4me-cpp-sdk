@@ -1200,6 +1200,10 @@ public:
      * Read get_raw_resp(); get_json_resp() is null after a raw request.
      */
     int get_device_location_history_raw(const Json::Value& filters);
+    /** Export tracking history using a scalar query object. The original file
+     * bytes are available in get_raw_resp(), including when format is JSON.
+     */
+    int export_tracking_history_v5(const Json::Value& filters);
 
     /** Read all user locations, preserving the service's JSON response. */
     int get_user_locations();
