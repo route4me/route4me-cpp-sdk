@@ -2325,12 +2325,7 @@ int CRoute4Me::get_account_preferred_unit_v5(std::string& unit)
         m_err_msg = "expect a positive integer root_member_id in the account profile";
         return m_err_code = ERR_JSON;
     }
-    Json::Value query(Json::objectValue);
-    query["api_key"] = m_key;
-    query["member_id"] = owner.asString();
-    Json::Value body;
-    request_json(REQ_GET, "https://api.route4me.com/api.v4/user.php", query, body, JsonResponseMode::strict);
-    if (m_err_code != 0)
+    if (get_user_v4(owner.asString()) != 0)
         return m_err_code;
     const Json::Value& member = m_json_resp;
     if (!member.isObject() || !member["preferred_units"].isString()) {
@@ -2735,6 +2730,39 @@ int CRoute4Me::update_team_user(const char* user_id, const Json::Value& data)
 int CRoute4Me::delete_team_user(const char* user_id)
 {
     return request_team_user(REQ_DELETE, user_id, Json::Value());
+}
+
+int CRoute4Me::get_user_v4(const std::string& member_id)
+{
+    if (member_id.empty()) {
+        m_err_msg = "member_id is required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    query["member_id"] = member_id;
+    Json::Value body;
+    request_json(REQ_GET, "https://api.route4me.com/api.v4/user.php", query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_users_page_v4(int limit, int offset)
+{
+    if (limit < 0 || offset < 0) {
+        m_err_msg = "limit and offset must be nonnegative";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    query["limit"] = limit;
+    query["offset"] = offset;
+    Json::Value body;
+    request_json(REQ_GET, R4_USERS, query, body, JsonResponseMode::strict);
+    return m_err_code;
 }
 
 int CRoute4Me::get_users()

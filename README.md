@@ -1029,6 +1029,18 @@ Existing v4 lookup, search, update and deletion methods are unchanged. CI
 builds the example, checks its no-argument usage path and runs offline
 request/response fixtures without provider calls.
 
+## V4 member lookups
+
+Use `get_user_v4(member_id)` for a single member record or
+`get_users_page_v4(limit, offset)` to page through the member directory.
+The existing `get_users()` reads the directory without pagination and
+`get_subusers()` lists sub-users associated with the constructor key.
+Read the service response with `get_json_resp()` after a successful call.
+
+Set `ROUTE4ME_API_KEY` and run `MemberReads get MEMBER_ID`,
+`MemberReads page 10 5` or `MemberReads subusers`. The example prints
+the response size or member ID.
+
 ## Account profile and preferred unit
 
 `get_account_profile_v5()` reads `GET /modules/api/v5.0/profile-api` and returns

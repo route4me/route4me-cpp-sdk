@@ -260,9 +260,13 @@ endif()
 
 add_executable(AccountProfile AccountProfile.cpp)
 target_link_libraries(AccountProfile PRIVATE route4me)
+add_executable(MemberReads MemberReads.cpp)
+target_link_libraries(MemberReads PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME AccountProfileUsage COMMAND AccountProfile)
     set_tests_properties(AccountProfileUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AccountProfile")
+    add_test(NAME MemberReadsUsage COMMAND MemberReads)
+    set_tests_properties(MemberReadsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: MemberReads")
 endif()
 
 add_executable(LocationCustomerLists LocationCustomerLists.cpp)
