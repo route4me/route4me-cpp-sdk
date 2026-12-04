@@ -1418,6 +1418,20 @@ public:
     */
     int get_telematics_gateway_connections(const char* api_token);
 
+    /** Read a connection's vehicles or locations from the production gateway.
+     * Both arguments must be nonempty; the connection token is encoded as one
+     * path segment. Only api_token is sent in the query, without a constructor
+     * API key. The complete JSON array remains available through get_json_resp().
+     */
+    int get_telematics_connection_vehicles(const char* api_token, const char* connection_token);
+    int get_telematics_vehicle_locations(const char* api_token, const char* connection_token);
+
+    /** Request a vehicle resync using the gateway's documented GET operation.
+     * Success requires an object with string status="OK"; this acknowledges the
+     * request, without polling for completion or retrying. The full reply is kept.
+     */
+    int resync_telematics_vehicles(const char* api_token, const char* connection_token);
+
     /** Read one page of production gateway errors with the telematics token.
      * Page numbering starts at one. get_json_resp() includes data and pagination fields.
      */
@@ -1513,6 +1527,8 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    int request_telematics_gateway_vehicles(const char* api_token, const char* connection_token,
+                                            const char* suffix);
     int request_location_type_v5(ReqType method, const char* location_type_id,
                                  const Json::Value& data, bool collection = false);
     int request_facility_v5(ReqType method, const char* facility_id,

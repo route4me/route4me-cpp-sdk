@@ -862,6 +862,24 @@ production gateway, `https://production-api-telematics.route4me.com/api/connecti
 using the same token query authentication. Choose `gateway-list` in the example
 to call this endpoint instead of the v4 connection list.
 
+`get_telematics_connection_vehicles(api_token, connection_token)` and
+`get_telematics_vehicle_locations(api_token, connection_token)` read the vehicle
+and location arrays for one connection at `/api/connections/{token}/vehicles`
+and `/api/connections/{token}/vehicles/locations` on that production gateway.
+`resync_telematics_vehicles(api_token, connection_token)` sends the documented
+GET request to `/api/connections/{token}/vehicles/resync`. A JSON object with
+string `status: "OK"` acknowledges that request; it does not prove that resync
+has completed. Other status strings return `ERR_API`; missing or non-string
+status values return `ERR_JSON`. All three methods require nonempty tokens,
+encode the connection token as one path segment, and send only `api_token` in
+the query. They preserve the full reply in `get_json_resp()`, reject HTTP/JSON
+errors and empty replies, and do not retry or poll.
+
+These paths and response forms follow the official cURL
+[vehicle request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Telematics/Windows/Telematics%20Calls/get_telematics_connections_vehicles.bat),
+[location request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Telematics/Windows/Telematics%20Calls/get_telematics_vehicles_locations.bat),
+and [resync reply](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Telematics/Windows/Telematics%20Calls/resync_telematics_vehicles_RESPONSE.json).
+
 `get_telematics_errors(api_token, page, limit)` retrieves one page of connection
 errors from `GET /api/errors` on the production telematics gateway. Supply a
 one-based page and a positive limit. The response includes the `data` array
@@ -880,12 +898,16 @@ and `r4m_telematics_gateway_vehicle_id` with any additional vehicle fields.
 The `Telematics` example prints usage with no arguments. To run one operation,
 set `ROUTE4ME_API_KEY` for `register` or `sync`, or
 `ROUTE4ME_TELEMATICS_API_TOKEN` for the other modes. The `get`, `update` and
-`delete` modes also require `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`.
+`delete`, `gateway-vehicles`, `gateway-locations` and `gateway-resync` modes also
+require `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`.
 
 ```text
 Telematics register MEMBER_ID
 Telematics list
 Telematics gateway-list
+Telematics gateway-vehicles
+Telematics gateway-locations
+Telematics gateway-resync
 Telematics get
 Telematics create CREDENTIALS_JSON_FILE
 Telematics update CREDENTIALS_JSON_FILE
@@ -894,9 +916,9 @@ Telematics vendors-info
 Telematics sync VEHICLE_JSON_FILE
 ```
 
-Registration, creation, updates, deletion and synchronization change account data.
+Registration, creation, updates, deletion, synchronization and resync change account data.
 The example reports only completion or an error code, since gateway responses can
-contain credentials. It is built but not run by CI; offline request tests use
+contain credentials. CI runs only its no-argument usage path; offline request tests use
 synthetic tokens and never contact Route4Me or a telematics provider.
 
 ## Vendor catalogs

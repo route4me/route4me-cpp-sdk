@@ -4852,6 +4852,58 @@ int CRoute4Me::get_telematics_connection(const char* api_token, const char* conn
     return request_telematics_connection(REQ_GET, api_token, connection_token, Json::Value(), true);
 }
 
+int CRoute4Me::request_telematics_gateway_vehicles(const char* api_token,
+                                                  const char* connection_token, const char* suffix)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    Json::Value props(Json::objectValue);
+    if (!validate(props)) return m_err_code;
+    if (!api_token || !*api_token || !connection_token || !*connection_token) {
+        m_err_msg = "expect nonempty telematics API and connection tokens";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string encoded;
+    if (!encode_path_segment(m_curl, connection_token, encoded)) {
+        m_err_msg = "cannot encode telematics connection token";
+        return m_err_code = ERR_CURL;
+    }
+    const std::string url = std::string(TELEMATICS_GATEWAY_CONNECTIONS_HOST) + "/" + encoded + "/vehicles" + suffix;
+    props["api_token"] = api_token;
+    Json::Value body;
+    if (!request_json(REQ_GET, url.c_str(), props, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (std::string_view(suffix) == "/resync") {
+        if (!reply.isObject() || !reply["status"].isString()) {
+            m_err_msg = "expect a telematics resync status string";
+            return m_err_code = ERR_JSON;
+        }
+        if (reply["status"].asString() != "OK") {
+            m_err_msg = "telematics resync was not acknowledged";
+            return m_err_code = ERR_API;
+        }
+    } else if (!reply.isArray()) {
+        m_err_msg = "expect a telematics vehicle array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_telematics_connection_vehicles(const char* api_token, const char* connection_token)
+{
+    return request_telematics_gateway_vehicles(api_token, connection_token, "");
+}
+
+int CRoute4Me::get_telematics_vehicle_locations(const char* api_token, const char* connection_token)
+{
+    return request_telematics_gateway_vehicles(api_token, connection_token, "/locations");
+}
+
+int CRoute4Me::resync_telematics_vehicles(const char* api_token, const char* connection_token)
+{
+    return request_telematics_gateway_vehicles(api_token, connection_token, "/resync");
+}
+
 int CRoute4Me::create_telematics_connection(const char* api_token, const Json::Value& data)
 {
     return request_telematics_connection(REQ_POST, api_token, nullptr, data, false);

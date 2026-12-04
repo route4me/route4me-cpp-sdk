@@ -11,19 +11,21 @@ static void usage()
     std::cout << "Usage: Telematics register MEMBER_ID\n"
               << "       Telematics list|gateway-list|get|delete|vendors-info\n"
               << "       Telematics errors PAGE LIMIT\n"
+              << "       Telematics gateway-vehicles|gateway-locations|gateway-resync\n"
               << "       Telematics create|update|sync JSON_FILE\n"
               << "Register and sync use ROUTE4ME_API_KEY. Other modes use ROUTE4ME_TELEMATICS_API_TOKEN.\n"
-              << "Get, update and delete also use ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
-              << "Register, create, update, delete and sync change account data.\n";
+              << "Get, update, delete and gateway vehicle modes also use ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
+              << "Register, create, update, delete, sync and gateway-resync change account data.\n";
 }
 
 int main(int argc, char** argv)
 {
     const std::string operation = argc > 1 ? argv[1] : "";
     const bool hasBody = operation == "create" || operation == "update" || operation == "sync";
-    const bool needsConnection = operation == "get" || operation == "update" || operation == "delete";
+    const bool gatewayVehicle = operation == "gateway-vehicles" || operation == "gateway-locations" || operation == "gateway-resync";
+    const bool needsConnection = operation == "get" || operation == "update" || operation == "delete" || gatewayVehicle;
     const bool needsKey = operation == "register" || operation == "sync";
-    if (!(((operation == "list" || operation == "gateway-list" || operation == "get" || operation == "delete" || operation == "vendors-info") && argc == 2) ||
+    if (!(((operation == "list" || operation == "gateway-list" || operation == "get" || operation == "delete" || operation == "vendors-info" || gatewayVehicle) && argc == 2) ||
           ((operation == "register" || hasBody) && argc == 3) || (operation == "errors" && argc == 4))) {
         usage();
         return argc == 1 ? 0 : 1;
@@ -80,6 +82,12 @@ int main(int argc, char** argv)
             result = sdk.get_telematics_connections(token);
         else if (operation == "gateway-list")
             result = sdk.get_telematics_gateway_connections(token);
+        else if (operation == "gateway-vehicles")
+            result = sdk.get_telematics_connection_vehicles(token, connection);
+        else if (operation == "gateway-locations")
+            result = sdk.get_telematics_vehicle_locations(token, connection);
+        else if (operation == "gateway-resync")
+            result = sdk.resync_telematics_vehicles(token, connection);
         else if (operation == "errors")
             result = sdk.get_telematics_errors(token, page, limit);
         else if (operation == "get")
@@ -98,6 +106,8 @@ int main(int argc, char** argv)
         // Gateway responses can contain credentials, so do not print their contents.
         if (result == 0 && operation == "errors")
             std::cout << sdk.get_json_resp()["data"].size() << " error records on page " << page << '\n';
+        else if (result == 0 && operation == "gateway-resync")
+            std::cout << "Vehicle resync request acknowledged; completion was not polled.\n";
         else if (result == 0)
             std::cout << "Telematics request completed.\n";
         else
