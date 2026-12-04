@@ -1045,10 +1045,17 @@ AddressBookV5 clusters OPTIONS_JSON_FILE
 AddressBookV5 clusters-body OPTIONS_JSON_FILE
 AddressBookV5 custom-fields
 AddressBookV5 delete-searched FILTERS_JSON_FILE
+AddressBookV5 delete-chunked IDS_JSON_FILE
 ```
 
 A contact file for batch creation contains an array such as
 `[{"address_1":"10 Main St","lat":38.024654,"lng":-77.338814}]`.
+For a large list of integer IDs, `delete-chunked` checks the entire input first
+and submits up to 300 IDs per request in file order. It prints one JSON record
+per accepted request with its zero-based offset, count and job receipt. An
+empty list sends zero requests. On an error it stops immediately. Keep the
+receipts and reconcile the failed batch before resuming, since a lost response
+can follow server acceptance. Use the job ID to check a queued deletion.
 An ID file can contain `[12345,67890]` and a changes file can contain
 `{"address_alias":"Receiving desk"}`. An area filter file can contain:
 

@@ -49,7 +49,8 @@ int main(int argc, char** argv)
         }
     }
     const bool batchUpdate = action == "update-many" || action == "update-areas";
-    const bool valid = ((readById || fileAction || action == "delete-searched") && argc == 3) ||
+    const bool chunkedRemoval = action == "delete-chunked";
+    const bool valid = ((readById || fileAction || chunkedRemoval || action == "delete-searched") && argc == 3) ||
                        ((action == "update" || batchUpdate) && argc == 4) ||
                        ((action == "depots" || action == "custom-fields") && argc == 2);
     if (!valid) {
@@ -58,7 +59,7 @@ int main(int argc, char** argv)
                   << "  update-areas FILTER.json CHANGES.json |\n"
                   << "  search-body OPTIONS.json | page OPTIONS.json | page-body OPTIONS.json |\n"
                   << "  clusters OPTIONS.json | clusters-body OPTIONS.json | custom-fields |\n"
-                  << "  delete-many IDS.json | delete-areas FILTER.json | search FILTERS.json |\n"
+                  << "  delete-many IDS.json | delete-chunked IDS.json | delete-areas FILTER.json | search FILTERS.json |\n"
                   << "  delete-searched FILTERS.json | depots | job-status JOB_ID | job-result JOB_ID\n"
                   << "search and delete-searched require explicit offset and positive limit.\n"
                   << "Set ROUTE4ME_API_KEY. Create, update and delete actions change stored contacts.\n"
@@ -71,7 +72,10 @@ int main(int argc, char** argv)
     }
     Json::Value data;
     Json::Value selection;
-    if (fileAction || action == "update" || action == "delete-searched") {
+    if (chunkedRemoval) {
+        if (!readJson(argv[2], Json::arrayValue, data))
+            return 1;
+    } else if (fileAction || action == "update" || action == "delete-searched") {
         if (!readJson(argv[argc - 1], fileAction ? fileAction->type : Json::objectValue, data))
             return 1;
     } else if (batchUpdate) {
@@ -89,7 +93,16 @@ int main(int argc, char** argv)
     {
         CRoute4Me sdk(key);
         Json::ArrayIndex matches = 0;
-        if (fileAction)
+        if (chunkedRemoval) {
+            result = address_book_example::remove_id_chunks(sdk, data, 300,
+                [](Json::ArrayIndex offset, Json::ArrayIndex count, const Json::Value& receipt) {
+                    Json::Value record(Json::objectValue);
+                    record["offset"] = offset;
+                    record["count"] = count;
+                    record["receipt"] = receipt;
+                    std::cout << Json::FastWriter().write(record) << std::flush;
+                });
+        } else if (fileAction)
             result = (sdk.*fileAction->call)(data);
         else if (action == "get")
             result = sdk.get_address_book_contact_v5(argv[2]);
@@ -111,9 +124,9 @@ int main(int argc, char** argv)
             result = address_book_example::remove_searched_page(sdk, data, matches);
         if (result == 0 && action == "delete-searched" && matches == 0)
             std::cout << "No matching contacts on the selected page; no deletion submitted.\n";
-        else if (result == 0)
+        else if (result == 0 && !chunkedRemoval)
             std::cout << Json::StyledWriter().write(sdk.get_json_resp());
-        else
+        else if (result != 0)
             std::cerr << "V5 address book request failed with SDK error " << result << '\n';
     }
     CRoute4Me::cleanup();
