@@ -825,6 +825,12 @@ names and read the bytes with `get_raw_resp()`. With `ROUTE4ME_API_KEY` set,
 `OAAnalysisDownloads member MEMBER_ID FROM_TS TRIM_TS xls` and
 `OAAnalysisDownloads compare ANALYZED_ROUTE_ID csv` print the download size.
 
+OA report settings use the constructor API key and the OA `/api/v1/report/settings/`
+endpoint. Run `OAReportSettings get USER_ID` to read settings, `create SETTINGS.json`
+to submit a JSON object with optional `user_id` and `settings`, or `delete USER_ID`
+to remove that user's settings. The SDK exposes the full JSON reply with
+`get_json_resp()`.
+
 `get_oa_system_algos()` lists system algorithms using GET
 `https://oa.route4me.com/api/v1/algos/` with the constructor API key in the query.
 This is the literal host and trailing-slash path from the pinned

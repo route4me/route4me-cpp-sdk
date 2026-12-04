@@ -1050,6 +1050,12 @@ public:
     /** Submit an OA vehicle trace and read the returned stops array. */
     int detect_oa_stops(const Json::Value& trace_data);
 
+    /** Create OA report settings with the caller's JSON object. */
+    int create_oa_report_settings(const Json::Value& settings);
+    /** Read or delete settings for one OA user using the constructor API key. */
+    int get_oa_report_settings(const std::string& user_id);
+    int delete_oa_report_settings(const std::string& user_id);
+
     /** List OA depots for a nonempty string member ID. Empty algo_id omits
      * the optional algorithm filter. Uses the constructor API key in the query.
      * Preserves the full object/data-array response and nested metadata.
@@ -1741,6 +1747,7 @@ private:
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
     int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
+    int request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
                          JsonResponseMode mode = JsonResponseMode::normal,

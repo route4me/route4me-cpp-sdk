@@ -4962,6 +4962,61 @@ int CRoute4Me::download_oa_analysis(const std::string* route_id, const std::stri
     return m_err_code;
 }
 
+int CRoute4Me::create_oa_report_settings(const Json::Value& settings)
+{
+    Json::Value body(settings);
+    return request_oa_report_settings(REQ_POST, "", body);
+}
+
+int CRoute4Me::get_oa_report_settings(const std::string& user_id)
+{
+    Json::Value body;
+    return request_oa_report_settings(REQ_GET, user_id, body);
+}
+
+int CRoute4Me::delete_oa_report_settings(const std::string& user_id)
+{
+    Json::Value body;
+    return request_oa_report_settings(REQ_DELETE, user_id, body);
+}
+
+int CRoute4Me::request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for OA report settings";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    if (method == REQ_POST) {
+        const Json::Value& input = body;
+        if (!input.isObject() || (input.isMember("user_id") && !input["user_id"].isString()) ||
+            (input.isMember("settings") && !input["settings"].isObject())) {
+            m_err_msg = "expect an object with a string user_id and object settings when supplied";
+            return m_err_code = ERR_PARAM;
+        }
+    } else {
+        if (user_id.empty()) {
+            m_err_msg = "an OA user ID is required";
+            return m_err_code = ERR_PARAM;
+        }
+        query["user_id"] = user_id;
+    }
+    if (!request_json(method, "https://oa.route4me.com/api/v1/report/settings/", query, body, JsonResponseMode::strict))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() ||
+        (method == REQ_DELETE && reply.isMember("message") && !reply["message"].isString()) ||
+        (method != REQ_DELETE && reply.isMember("settings") && !reply["settings"].isObject())) {
+        m_err_msg = "unexpected OA report settings response";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_system_algos()
 {
     m_json_resp = Json::Value();
