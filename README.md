@@ -2629,6 +2629,58 @@ arguments only prints usage. Hosted offline regressions use simulated transfers
 and dummy credentials to exercise all requests, response shapes, errors and
 reuse with legacy notes and the separate custom-type endpoint.
 
+### V5 route custom data
+
+Four methods use the dedicated production routes API at
+`https://wh.route4me.com/modules/api/v5.0`:
+
+| Method | Request |
+| --- | --- |
+| `get_route_custom_data_v5(route_id)` | GET `/routes/{route_id}/custom-data` |
+| `update_route_custom_data_v5(route_id, data)` | PUT `/routes/{route_id}/custom-data` |
+| `get_bulk_route_custom_data_v5(route_ids)` | POST `/routes/custom-data/bulk` |
+| `get_route_custom_data_keys_v5()` | GET `/routes/custom-data/keys` |
+
+These are the distinct operations in the
+[pinned .NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteCustomDataManagerV5.cs).
+The older manager's read/bulk/keys methods delegate to the same implementation;
+they do not require duplicate C++ wrappers. The
+[official cURL requests](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes)
+independently confirm the paths, JSON bodies and API-key query authentication.
+
+Supply a nonempty string route ID, encoded as one path component. Update takes
+a plain JSON object whose values are strings or null; no `custom_data` wrapper
+is added. **Update replaces the complete dictionary: omitted keys are removed.**
+The supplied object, including null values, is sent unchanged. Bulk read takes
+a nonempty array of nonempty string IDs and sends `{"route_ids":[...]}` without
+sorting, deduplicating or converting IDs to numbers.
+
+Get/update preserve the returned dictionary, including an ordinary custom key
+named `errors`. An incompatible dictionary containing a structured `errors`
+field remains an API error. Bulk read preserves the full envelope and both
+documented `data` variants (object or array), including null route dictionaries;
+see the [.NET response converter](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/RouteCustomDataDictionaryConverter.cs).
+Keys returns a string array. All calls enforce HTTP and strict JSON errors,
+retain raw and parsed responses, and reject empty responses including 202/204.
+Other SDK methods retain their existing error interpretation. There is no
+implicit retry, read-before-write, pagination or polling.
+
+With `ROUTE4ME_API_KEY` set, select one operation:
+
+```text
+./build/test/RouteCustomData get ROUTE_ID
+./build/test/RouteCustomData replace ROUTE_ID DATA.json
+./build/test/RouteCustomData bulk IDS.json
+./build/test/RouteCustomData keys
+```
+
+`DATA.json` can contain `{"service_level":"priority","purchase_order":"PO 123"}`.
+`IDS.json` contains an array such as `["ROUTE_ID_1","ROUTE_ID_2"]`.
+Only `replace` writes data; it reports the outcome without printing custom
+values. Read actions print JSON. No arguments print usage without a request.
+Hosted offline tests use simulated transfers and dummy credentials to check
+all four operations, body preservation, errors and reuse with other endpoints.
+
 ### More examples
 
 `export_route_v5(route_id, format, all_custom_fields, columns)` returns a
