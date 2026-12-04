@@ -10,6 +10,8 @@ std::string responseHeaders;
 long status = 200;
 CURLcode transferResult = CURLE_OK;
 bool failInfo = false, failSetopt = false;
+bool usedMime = false;
+curl_mime* attachedMime = nullptr;
 bool usedHeaderCallback = false;
 unsigned transfers = 0;
 namespace {
@@ -20,7 +22,7 @@ void* receiverData = nullptr;
 curl_write_callback headerReceiver = nullptr;
 void* headerData = nullptr;
 }
-bool detached() { return !receiver && !receiverData && !headerReceiver && !headerData; }
+bool detached() { return !receiver && !receiverData && !attachedMime && !headerReceiver && !headerData; }
 }
 
 extern "C" void __real_curl_easy_reset(CURL*);
@@ -31,6 +33,7 @@ extern "C" void __wrap_curl_easy_reset(CURL* handle)
     customMethod.clear();
     receiver = nullptr;
     receiverData = nullptr;
+    attachedMime = nullptr;
     headerReceiver = nullptr;
     headerData = nullptr;
     __real_curl_easy_reset(handle);
@@ -54,6 +57,9 @@ extern "C" CURLcode __wrap_curl_easy_setopt(CURL*, CURLoption option, ...)
     else if (option == CURLOPT_POSTFIELDS) {
         pending.payload = va_arg(args, const char*);
         pending.method = "POST";
+    } else if (option == CURLOPT_MIMEPOST) {
+        attachedMime = va_arg(args, curl_mime*);
+        if (attachedMime) pending.method = "POST";
     } else if (option == CURLOPT_WRITEFUNCTION)
         receiver = va_arg(args, curl_write_callback);
     else if (option == CURLOPT_WRITEDATA)
@@ -75,6 +81,7 @@ extern "C" CURLcode __wrap_curl_easy_perform(CURL*)
     using namespace simulated_curl;
     ++transfers;
     captured = pending;
+    usedMime = attachedMime != nullptr;
     usedHeaderCallback = headerReceiver != nullptr;
     if (!customMethod.empty())
         captured.method = customMethod;

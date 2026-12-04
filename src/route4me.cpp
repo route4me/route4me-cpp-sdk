@@ -563,6 +563,63 @@ int CRoute4Me::remove_address_from_route(const char* route_id, const char* route
     return m_err_code;
 }
 
+int CRoute4Me::move_route_destination(const char* to_route_id, const char* destination_id,
+                                     const char* after_destination_id)
+{
+    if (!to_route_id || !*to_route_id || !destination_id || !*destination_id ||
+        (after_destination_id && !*after_destination_id)) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty route and destination IDs";
+        return m_err_code;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    const char* url = "https://api.route4me.com/actions/route/move_route_destination.php";
+    if (after_destination_id)
+        return post_form(url, query, {{"to_route_id", to_route_id}, {"route_destination_id", destination_id},
+                         {"after_destination_id", after_destination_id}}, JsonResponseMode::strict);
+    return post_form(url, query, {{"to_route_id", to_route_id}, {"route_destination_id", destination_id}},
+                     JsonResponseMode::strict);
+}
+
+int CRoute4Me::delete_route_destinations(const Json::Value& destination_ids)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["format"] = "json";
+    if (!validate(query))
+        return m_err_code;
+    if (!destination_ids.isArray()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect destination IDs as a JSON array";
+        return m_err_code;
+    }
+    if (destination_ids.empty()) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect at least one destination ID";
+        return m_err_code;
+    }
+    std::string joined;
+    for (const auto& id : destination_ids) {
+        if (!id.isString() && id.type() != Json::intValue && id.type() != Json::uintValue) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect positive integer or decimal string destination IDs";
+            return m_err_code;
+        }
+        const std::string value = id.asString();
+        if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos ||
+            value.find_first_not_of('0') == std::string::npos) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect positive destination IDs without separators";
+            return m_err_code;
+        }
+        if (!joined.empty()) joined += ',';
+        joined += value;
+    }
+    return post_form("https://api.route4me.com/actions/route/delete_route_destination.php", query,
+                     {{"route_destination_ids", joined.c_str()}}, JsonResponseMode::strict);
+}
+
 int CRoute4Me::merge_routes(const char *route_ids, const char *depot_address, MapPoint point, bool remove_origin)
 {
     //TODO: Implement missing functionality
@@ -3338,8 +3395,18 @@ bool same_https_origin(const char *original, const char *target)
 
 int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields)
 {
+    return post_form(url, props, fields, JsonResponseMode::normal);
+}
+
+int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
+                        JsonResponseMode mode)
+{
     if (!validate(props))
         return m_err_code;
+    if (mode != JsonResponseMode::normal) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+    }
 
     std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
     CURLcode result = form ? CURLE_OK : CURLE_OUT_OF_MEMORY;
@@ -3364,7 +3431,7 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
     }
 
     Json::Value null;
-    perform_request(REQ_POST, url, props, null, form.get(), nullptr);
+    perform_request(REQ_POST, url, props, null, form.get(), nullptr, mode != JsonResponseMode::normal, mode);
     return m_err_code;
 }
 
@@ -3416,7 +3483,11 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
 
     std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(nullptr, curl_slist_free_all);
     if (json_headers) {
-        for (const char* header : {"Content-Type: application/json", "Accept: application/json"}) {
+        // libcurl supplies the multipart Content-Type and boundary for MIME
+        // forms. New form calls request a JSON response without overriding it.
+        const char* content_type = form ? nullptr : "Content-Type: application/json";
+        for (const char* header : {content_type, "Accept: application/json"}) {
+            if (!header) continue;
             curl_slist* extended = curl_slist_append(headers.get(), header);
             if (!extended) {
                 m_err_code = ERR_CURL;
