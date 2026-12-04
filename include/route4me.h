@@ -462,6 +462,18 @@ public:
     * Both list methods use the constructor key and strict JSON error handling.
     */
     int get_customers_list_v5(const Json::Value& options);
+
+    /** Manage location types on the v5 address-book API.
+     * List sends no filters or pagination body and retains data/meta/links.
+     * Item IDs must be nonempty and are encoded as one path component.
+     * Create/update send an unchanged JSON object; the service validates fields.
+     * All operations expect JSON; DELETE requires boolean status=true for success.
+     */
+    int get_location_types_v5();
+    int get_location_type_v5(const char* location_type_id);
+    int create_location_type_v5(const Json::Value& data);
+    int update_location_type_v5(const char* location_type_id, const Json::Value& data);
+    int delete_location_type_v5(const char* location_type_id);
     /** Read v5 contacts with JSON fields, filters, ordering and optional offset/limit. */
     int search_address_book_contacts_by_payload_v5(const Json::Value& options);
     /** Read one page with optional page and per_page. GET uses scalar query
@@ -1325,6 +1337,8 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    int request_location_type_v5(ReqType method, const char* location_type_id,
+                                 const Json::Value& data, bool collection = false);
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int write_user_v4(ReqType method, const Json::Value& member);
