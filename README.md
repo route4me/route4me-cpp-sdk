@@ -974,6 +974,52 @@ no arguments it only prints usage. Hosted CI builds this example and runs the
 request regressions using the shared simulated transport, synthetic credentials
 and responses, without contacting the provider.
 
+## Filter orders and read changes (v4)
+
+`filter_orders(data)` and `filter_orders(data, options)` send POST
+`https://api.route4me.com/api.v4/order.php`. Supply a JSON body with an
+object-valued `filter` member, for example:
+
+```json
+{"filter":{"display":"unrouted","scheduled_for_YYMMDD":["2026-12-03","2026-12-04"],"tracking_numbers":["tracking-reference"]}}
+```
+
+The body is preserved, including nested `terms`, status arrays, nulls and
+extension fields. A missing or non-object `filter` is rejected before sending
+the POST; these methods retrieve orders and do not create them. Pass pagination
+separately as `{"limit":10,"offset":0}`. `limit` and `offset` must be nonnegative
+integers; no defaults are inserted and no next page is requested automatically.
+The documented `limit:0` asks the service for all records, so select a positive
+limit when you want a bounded page.
+
+`get_order_updates(options)` sends GET
+`https://api.route4me.com/api.v4/orders/changes.php`, with an optional integer
+Unix-seconds `last_known_ts` query parameter, for example
+`{"last_known_ts":1796256000}`. `get_order_updates()` sends no filter options.
+The endpoint follows the official .NET constant, not the catalog's old
+`/api.v4/order_updates.php` label. The method makes one request without polling
+or modifying the caller's timestamp.
+
+Both operations add the constructor's API key to the query, overriding an
+`api_key` option. Other non-null scalar options are forwarded with URL encoding;
+empty strings are omitted and arrays/objects are rejected. Full-width integers
+are preserved. Read the complete response through `get_json_resp()` or
+`get_raw_resp()`; HTTP failures, empty responses and malformed or ambiguous JSON
+are errors. Existing order creation, update and read methods retain their
+original behavior.
+
+Build the examples, set `ROUTE4ME_API_KEY` in the environment and choose one read:
+
+```text
+./build/test/OrderFiltering filter filter.json pagination.json
+./build/test/OrderFiltering changes changes.json
+```
+
+The example strictly parses the input objects before sending requests. With no
+arguments it only prints usage. Hosted CI builds the example and runs shared
+simulated-transport regressions covering both operations, input preservation,
+query encoding, failures, client reuse and legacy behavior, without provider calls.
+
 ## Address barcodes
 
 `get_address_barcodes(filters)` and `save_address_barcodes(data)` use
