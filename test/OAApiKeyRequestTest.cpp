@@ -30,6 +30,8 @@ bool check(CRoute4Me& sdk)
     CHECK(sdk.create_oa_api_key("fixture", "") == CRoute4Me::ERR_PARAM && sdk.get_raw_resp().empty() && sdk.get_json_resp().isNull());
     CHECK(sdk.get_oa_api_keys("") == CRoute4Me::ERR_PARAM);
     CHECK(sdk.get_oa_api_keys(std::string("x\0y", 3)) == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.get_oa_api_keys("fixture\r") == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.get_oa_api_keys("fixture\n") == CRoute4Me::ERR_PARAM);
     CHECK(sdk.get_oa_api_keys("fixture", -2, 10) == CRoute4Me::ERR_PARAM && transfers == before + 3);
     status = 403;
     CHECK(sdk.create_oa_api_key("fixture", "u") == CRoute4Me::ERR_HTTP && transfers == before + 4 && detached());
@@ -37,8 +39,29 @@ bool check(CRoute4Me& sdk)
     response = R"({"data":[]})";
     CHECK(sdk.create_oa_api_key("fixture", "u") == CRoute4Me::ERR_JSON && transfers == before + 5);
     CHECK(sdk.get_oa_api_keys("fixture", -1, 0) == 0 && captured.url == base + "?limit=0");
-    CHECK(sdk.get_oa_vendors() == 0 && captured.url.find("api_key=ordinary") != std::string::npos);
-    CHECK(captured.headers == (std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}) && usedVerbose);
+    auto ordinaryRequest = [&] {
+        return sdk.get_oa_vendors() == 0 && captured.url == "https://oa.route4me.com/api/v1/vendors?api_key=ordinary" &&
+            captured.headers == std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"} &&
+            usedVerbose && detached();
+    };
+    status = 302;
+    const auto beforeRedirect = transfers;
+    CHECK(sdk.get_oa_api_keys("fixture") == CRoute4Me::ERR_HTTP && transfers == beforeRedirect + 1);
+    status = 200;
+    CHECK(ordinaryRequest());
+    transferResult = CURLE_RECV_ERROR;
+    CHECK(sdk.get_oa_api_keys("fixture") == CRoute4Me::ERR_CURL_RESP && detached());
+    transferResult = CURLE_OK;
+    CHECK(ordinaryRequest());
+    failInfo = true;
+    CHECK(sdk.get_oa_api_keys("fixture") == CRoute4Me::ERR_CURL_RESP && detached());
+    failInfo = false;
+    CHECK(ordinaryRequest());
+    failSetopt = true;
+    const auto beforeSetupFailure = transfers;
+    CHECK(sdk.get_oa_api_keys("fixture") == CRoute4Me::ERR_CURL_RESP && transfers == beforeSetupFailure && detached());
+    failSetopt = false;
+    CHECK(ordinaryRequest());
     CHECK(sdk.get_oa_api_keys("fixture", 5) == 0 && captured.url == base + "?offset=5" && !usedVerbose && detached());
     return true;
 }
