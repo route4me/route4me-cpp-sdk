@@ -1097,6 +1097,9 @@ Vendors get VENDOR_ID
 Vendors search FILTERS_JSON_FILE
 Vendors compare ID1,ID2
 Vendors oa-list
+Vendors oa-user-list
+Vendors oa-user-active
+Vendors oa-user-get VENDOR_USER_ID
 ```
 
 For example, a search file can contain:
@@ -1104,6 +1107,60 @@ For example, a search file can contain:
 ```json
 {"s":"Fleet","country":"GB","size":"global","feature":"vehicle_tracking","is_integrated":1,"page":1,"per_page":15}
 ```
+
+## OA user directories
+
+These methods send GET requests to `https://oa.route4me.com/api/v1/user/`
+with the constructor's API key in the query. Administrators can read the admin
+and affiliate directories and list inactive participants. Administrators and
+affiliates can read the vendor directory and list plain participants.
+
+| Method | Path after `/api/v1/user/` | Example command |
+| --- | --- | --- |
+| `get_oa_user_admins()` | `admins` | `OAUserDirectories admins` |
+| `get_oa_active_user_admins()` | `admins/active` | `OAUserDirectories active-admins` |
+| `get_oa_user_admin(id)` | `admins/{id}` | `OAUserDirectories admin ID` |
+| `get_oa_user_affiliates(limit = -1)` | `affiliates` | `OAUserDirectories affiliates [LIMIT]` |
+| `get_oa_active_user_affiliates()` | `affiliates/active` | `OAUserDirectories active-affiliates` |
+| `get_oa_user_affiliate(id)` | `affiliates/{id}` | `OAUserDirectories affiliate ID` |
+| `get_oa_plain_participants(offset = -1, limit = -1)` | `participants/plain` | `OAUserDirectories participants [OFFSET [LIMIT]]` |
+| `get_oa_inactive_participants()` | `participants/non-active` | `OAUserDirectories inactive-participants` |
+| `get_oa_participant(id)` | `participants/{id}` | `OAUserDirectories participant ID` |
+| `get_oa_user_vendors()` | `vendors` | `Vendors oa-user-list` |
+| `get_oa_active_user_vendors()` | `vendors/active` | `Vendors oa-user-active` |
+| `get_oa_user_vendor(id)` | `vendors/{id}` | `Vendors oa-user-get VENDOR_USER_ID` |
+
+Item IDs are nonempty strings encoded as one path component. For
+`get_oa_user_vendor(id)`, supply the OA vendor user's directory ID.
+
+Each list call reads one page. Pagination arguments accept nonnegative signed
+64-bit integers. The default `-1` omits that query field. For example,
+`OAUserDirectories participants -1 25` supplies only a limit.
+
+The paths and query authentication follow the official examples.
+[administrator list](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admins_list.bat),
+[active administrators](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_active_admins.bat),
+[administrator item](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admin_info.bat),
+[affiliate list without pagination](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_all_affiliates.bat),
+[affiliate list with limit](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_all_affiliates.sh),
+[active affiliates](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_active_affiliates.sh),
+[affiliate item](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_affiliate_info.sh),
+[plain participants](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participants_list.sh),
+[inactive participants](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_non_active_participants.sh),
+[participant item](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_get.sh),
+[vendor-user list](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_vendors_list.sh),
+[active vendor users](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendors_active.sh),
+and [vendor-user item](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_get.sh).
+
+Read the complete JSON reply with `get_json_resp()`. Directory lists contain a
+`data` array, single-user reads contain a `data` object, and plain participant
+lists can include `metadata.recordsTotal`. Unknown fields and null values are
+retained, including the nullable vendor fields in the
+[saved vendor reply](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_get_RESPONSE.json).
+
+Set `ROUTE4ME_API_KEY` before selecting a command. `OAUserDirectories` and the
+three `Vendors oa-user-*` commands print a count for lists or a confirmation
+for an individual user. Run `OAUserDirectories` without arguments for usage.
 
 ## Address book v4 operations
 
