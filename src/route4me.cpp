@@ -2813,6 +2813,20 @@ int CRoute4Me::purchase_user_license(Json::Value &body)
     return -1;
 }
 
+int CRoute4Me::submit_user_license_purchase(const Json::Value& purchase)
+{
+    const char* required[] = {"member_id", "session_guid", "device_id", "device_type",
+                              "subscription_name", "token", "payload", "format"};
+    if (!validate(purchase, nullptr, 0, required, sizeof(required) / sizeof(required[0])))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(purchase);
+    request_json(REQ_POST, "https://api.route4me.com/api/member/user_license.php",
+                 query, body, JsonResponseMode::raw);
+    return m_err_code;
+}
+
 int CRoute4Me::purchase_device_license(Json::Value &body)
 {
     // TODO: Implement missing functionality
