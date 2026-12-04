@@ -2886,6 +2886,96 @@ int CRoute4Me::bulk_create_team_users(const Json::Value& users, const char* conf
     return m_err_code;
 }
 
+int CRoute4Me::register_account(const Json::Value& fields)
+{
+    return register_account(fields, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::register_account(const Json::Value& fields, const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    if (!fields.isObject()) {
+        m_err_msg = "expect registration form as a JSON object of strings";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject() ||
+            (it.name() == "plan" && !it->isString()) ||
+            (it.name() == "member_type" && it->type() != Json::intValue && it->type() != Json::uintValue)) {
+            m_err_msg = "expect scalar registration query options, string plan and integer member_type";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (it->isNumeric() || it->isBool())
+            *it = it->asString();
+    }
+    Json::Value form(fields);
+    if (form.isMember("format") && (!form["format"].isString() || form["format"].asString() != "json")) {
+        m_err_msg = "registration format must be json";
+        return m_err_code = ERR_PARAM;
+    }
+    form["format"] = "json";
+    return post_registration_form("https://api.route4me.com/actions/register_action.php", query, form);
+}
+
+int CRoute4Me::register_for_webinar(const Json::Value& fields)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if (!fields.isObject()) {
+        m_err_msg = "expect webinar form as a JSON object of strings";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    for (const char* name : {"email_address", "first_name", "last_name", "phone_number",
+                              "company_name", "member_id", "webiinar_date"}) {
+        if (!fields.isMember(name)) {
+            m_err_msg = std::string("expect webinar field: ") + name;
+            return m_err_code = ERR_PARAM;
+        }
+    }
+    return post_registration_form("https://api.route4me.com/actions/webinar_register.php", query, fields);
+}
+
+int CRoute4Me::post_registration_form(const char* url, Json::Value& query, const Json::Value& fields)
+{
+    for (auto it = fields.begin(); it != fields.end(); ++it) {
+        if (!it->isString()) {
+            m_err_msg = "expect registration form fields as strings";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    std::string encoded_form;
+    for (auto it = fields.begin(); it != fields.end(); ++it) {
+        std::string name, value;
+        if (!encode_url_component(m_curl, it.name(), name) ||
+            !encode_url_component(m_curl, it->asString(), value)) {
+            m_err_msg = "cannot encode registration form";
+            return m_err_code = ERR_CURL;
+        }
+        if (!encoded_form.empty()) encoded_form += '&';
+        encoded_form += name + "=" + value;
+    }
+    Json::Value body;
+    if (!perform_request(REQ_POST, url, query, body, nullptr, nullptr, true,
+                          JsonResponseMode::strict, &encoded_form))
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
+        m_err_msg = "expect boolean status in registration response";
+        return m_err_code = ERR_JSON;
+    }
+    if (!m_json_resp["status"].asBool()) {
+        m_err_msg = "registration failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_user_v4(const std::string& member_id)
 {
     if (member_id.empty()) {
@@ -4397,7 +4487,7 @@ bool CRoute4Me::request_json(ReqType method, const char *url, Json::Value& props
 
 bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                                 curl_mime *form, curl_httppost *legacy_form, bool json_headers,
-                                JsonResponseMode mode)
+                                JsonResponseMode mode, const std::string* encoded_form)
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
     const bool strict_json_response = mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count;
@@ -4424,14 +4514,17 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         m_err_msg = "cannot encode request URL";
         return false;
     }
-    if (!content.isNull())
+    if (encoded_form)
+        payload = *encoded_form;
+    else if (!content.isNull())
         payload = Json::FastWriter().write(content);
 
     std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(nullptr, curl_slist_free_all);
     if (json_headers) {
         // libcurl supplies the multipart Content-Type and boundary for MIME
         // forms. New form calls request a JSON response without overriding it.
-        const char* content_type = form ? nullptr : "Content-Type: application/json";
+        const char* content_type = form ? nullptr : encoded_form ?
+            "Content-Type: application/x-www-form-urlencoded" : "Content-Type: application/json";
         for (const char* header : {content_type, "Accept: application/json"}) {
             if (!header) continue;
             curl_slist* extended = curl_slist_append(headers.get(), header);
