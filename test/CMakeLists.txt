@@ -203,6 +203,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OptimizationProfileRequestTest COMMAND OptimizationProfileRequestTest)
 
+            add_executable(PodWorkflowRequestTest PodWorkflowRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(PodWorkflowRequestTest PRIVATE route4me)
+            target_link_options(PodWorkflowRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME PodWorkflowRequestTest COMMAND PodWorkflowRequestTest)
+
             add_executable(OrderCustomFieldRequestTest OrderCustomFieldRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrderCustomFieldRequestTest PRIVATE route4me)
             target_link_options(OrderCustomFieldRequestTest PRIVATE "${curl_wrap_flags}"
@@ -491,6 +497,13 @@ target_link_libraries(OptimizationProfiles PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OptimizationProfilesUsage COMMAND OptimizationProfiles)
     set_tests_properties(OptimizationProfilesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OptimizationProfiles ")
+endif()
+
+add_executable(PodWorkflows PodWorkflows.cpp)
+target_link_libraries(PodWorkflows PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME PodWorkflowsUsage COMMAND PodWorkflows)
+    set_tests_properties(PodWorkflowsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: PodWorkflows ")
 endif()
 
 add_executable(LocationTypes LocationTypes.cpp)

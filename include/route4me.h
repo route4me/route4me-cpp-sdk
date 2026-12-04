@@ -501,6 +501,20 @@ public:
     */
     int predict_optimization_time(const Json::Value& body);
 
+    /** Manage proof-of-delivery workflows at v5 /workflows. Create/update send
+     * the supplied object unchanged. Item GUIDs are nonempty encoded strings.
+     * List options: integer per_page, string cursor/search_query, and order_by
+     * as an array of two-string pairs, encoded with explicit indices.
+     * Reads and writes preserve their complete data envelopes; DELETE expects
+     * a boolean status, with false returning ERR_API. No retries or pagination.
+     */
+    int create_pod_workflow(const Json::Value& data);
+    int get_pod_workflows();
+    int get_pod_workflows(const Json::Value& options);
+    int get_pod_workflow(const std::string& workflow_guid);
+    int update_pod_workflow(const std::string& workflow_guid, const Json::Value& data);
+    int delete_pod_workflow(const std::string& workflow_guid);
+
     /** Manage v5 optimization profiles. List reads /data-list without filters.
     * Item IDs must be nonempty and are encoded as one path component.
     * Create/update preserve the supplied JSON object; the service validates
@@ -1779,6 +1793,7 @@ private:
     int request_optimization_profile_v5(ReqType method, const char* profile_id,
                                         const Json::Value& data, const char* collection_path = nullptr);
     int request_optimization_profile_entities_v5(const char* path, const Json::Value& data);
+    int request_pod_workflow(ReqType method, const std::string* workflow_guid, const Json::Value& values);
     int get_automatic_territories_job(const char* operation, const char* job_id);
     int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
