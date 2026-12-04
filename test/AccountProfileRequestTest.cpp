@@ -93,6 +93,17 @@ bool sessionStatus(CRoute4Me& sdk)
 
 bool check(CRoute4Me& sdk)
 {
+    const std::string config = "https://wh.route4me.com/modules/api/v5.0/auth-history/apiconf?api_key=test%26key";
+    const std::string groups = R"({"api_capabilities":{"list":true},"api_preferences":[],"extension":null})";
+    plan({{config, groups}});
+    if (sdk.get_auth_history_config_v5() != 0 || !complete() || sdk.get_raw_resp() != groups ||
+        sdk.get_json_resp()["api_capabilities"]["list"] != true ||
+        !sdk.get_json_resp()["api_preferences"].isArray() || !sdk.get_json_resp().isMember("extension"))
+        return false;
+    plan({{config, "[]"}});
+    if (sdk.get_auth_history_config_v5() != CRoute4Me::ERR_JSON || !complete()) return false;
+    plan({{config, "{}", 403}});
+    if (sdk.get_auth_history_config_v5() != CRoute4Me::ERR_HTTP || !complete()) return false;
     const std::string capabilities = "https://api.route4me.com/api/member/capabilities.php?api_key=test%26key";
     const std::string fields = R"({"avoid":["tolls"],"features":{"commercial":false},"extension":null})";
     plan({{capabilities, fields}});

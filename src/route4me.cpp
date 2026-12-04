@@ -2739,37 +2739,37 @@ int CRoute4Me::get_activity_feed()
     return get_activity_feed(Json::Value(Json::objectValue));
 }
 
-int CRoute4Me::get_account_profile_v5()
+int CRoute4Me::request_account_object(const char* endpoint, const char* shape_error)
 {
     Json::Value query(Json::objectValue);
     if (!validate(query))
         return m_err_code;
     query["api_key"] = m_key;
     Json::Value body;
-    request_json(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/profile-api",
-                 query, body, JsonResponseMode::strict);
+    request_json(REQ_GET, endpoint, query, body, JsonResponseMode::strict);
     if (m_err_code == 0 && !m_json_resp.isObject()) {
-        m_err_msg = "expect an account profile object";
+        m_err_msg = shape_error;
         return m_err_code = ERR_JSON;
     }
     return m_err_code;
 }
 
+int CRoute4Me::get_account_profile_v5()
+{
+    return request_account_object("https://wh.route4me.com/modules/api/v5.0/profile-api",
+                                  "expect an account profile object");
+}
+
 int CRoute4Me::get_member_capabilities_v4()
 {
-    Json::Value query(Json::objectValue);
-    if (!validate(query))
-        return m_err_code;
-    query["api_key"] = m_key;
-    Json::Value body;
-    if (!request_json(REQ_GET, "https://api.route4me.com/api/member/capabilities.php",
-                      query, body, JsonResponseMode::strict))
-        return m_err_code;
-    if (!m_json_resp.isObject()) {
-        m_err_msg = "expect a member capabilities object";
-        return m_err_code = ERR_JSON;
-    }
-    return m_err_code;
+    return request_account_object("https://api.route4me.com/api/member/capabilities.php",
+                                  "expect a member capabilities object");
+}
+
+int CRoute4Me::get_auth_history_config_v5()
+{
+    return request_account_object("https://wh.route4me.com/modules/api/v5.0/auth-history/apiconf",
+                                  "expect an authentication history configuration object");
 }
 
 int CRoute4Me::get_account_preferred_unit_v5(std::string& unit)
