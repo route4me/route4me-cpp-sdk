@@ -183,6 +183,18 @@ public:
     */
     int remove_address_from_route(const char* route_id, const char* destination_id);
 
+    /** Move a destination using the documented multipart POST operation.
+     * An omitted after_destination_id leaves placement to the service.
+     */
+    int move_route_destination(const char* to_route_id, const char* destination_id,
+                               const char* after_destination_id = nullptr);
+
+    /** Delete explicit destinations using a multipart POST. IDs must be a
+     * nonempty array of positive integers or positive decimal strings. Their
+     * order and duplicates are preserved in the comma-separated form field.
+     */
+    int delete_route_destinations(const Json::Value& destination_ids);
+
     /** \brief Update route with JSON data
     * \param route id
     * \param destination id
@@ -587,6 +599,34 @@ public:
 
     /** \brief Delete a v4 order custom field definition by its positive integer ID. */
     int delete_order_custom_user_field(Json::Int64 field_id);
+
+    /** Retrieve one page of archived v5 orders. The JSON object is sent unchanged;
+     * cursor, per_page and filters are caller-selected. This does not archive orders. */
+    int get_archived_orders_v5(const Json::Value& data);
+
+    /** Search orders with an unchanged JSON object at /orders-platform.
+     * This is distinct from the separately documented /orders/search resource. */
+    int search_orders_platform(const Json::Value& data);
+
+    /** Retrieve order groups at /orders/aggregation/combined. Supply an object
+     * containing filters.scheduled_for_range and filters.statuses; it is preserved. */
+    int get_order_groups_v5(const Json::Value& data);
+
+    /** Read /orders/history. Optional order_id is an integer and tracking_number
+     * is a string; other non-null scalar query options are forwarded unchanged. */
+    int get_order_history_v5();
+    int get_order_history_v5(const Json::Value& options);
+
+    /** Manage /orders-platform/order-custom-user-fields definitions.
+     * Create/update preserve JSON objects. Update/delete use a nonempty encoded
+     * UUID path segment; they do not use v4 numeric field IDs in a DELETE body. */
+    int get_order_platform_custom_fields();
+    int create_order_platform_custom_field(const Json::Value& data);
+    int update_order_platform_custom_field(const char* field_uuid, const Json::Value& data);
+    int delete_order_platform_custom_field(const char* field_uuid);
+
+    /** Read the separate /order-custom-user-fields collection. */
+    int get_order_custom_fields_v5();
 
     /** \brief add order
     * \param new data as json object
@@ -1096,6 +1136,7 @@ private:
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
+    int request_orders_v5(ReqType method, const char* path, const char* field_uuid, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
     bool validate_address_book_ids_v5(const Json::Value& address_ids);
     int get_address_book_query_v5(const char* path, const Json::Value& options);
@@ -1112,8 +1153,10 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     enum class JsonResponseMode { normal, strict, job, raw, job_status };
+    int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
+    int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
+                  JsonResponseMode mode);
     int request_vehicle_lifecycle(const char* action, const Json::Value& vehicle_ids);
     int request_vehicle_job(const char* kind, const char* job_id);
     int request_device_history(const Json::Value& filters, bool raw);

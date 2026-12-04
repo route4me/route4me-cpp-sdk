@@ -95,6 +95,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehicleCapacityProfileRequestTest COMMAND VehicleCapacityProfileRequestTest)
 
+            add_executable(OrdersV5RequestTest OrdersV5RequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OrdersV5RequestTest PRIVATE route4me)
+            target_link_options(OrdersV5RequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OrdersV5RequestTest COMMAND OrdersV5RequestTest)
+
             add_executable(VehicleLifecycleRequestTest VehicleLifecycleRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(VehicleLifecycleRequestTest PRIVATE route4me)
             target_link_options(VehicleLifecycleRequestTest PRIVATE "${curl_wrap_flags}"
@@ -106,6 +112,12 @@ if(BUILD_TESTING)
             target_link_options(RouteOperationsRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteOperationsRequestTest COMMAND RouteOperationsRequestTest)
+
+            add_executable(DestinationFormRequestTest DestinationFormRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DestinationFormRequestTest PRIVATE route4me)
+            target_link_options(DestinationFormRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_mime_init,--wrap=curl_mime_name,--wrap=curl_mime_data,--wrap=curl_mime_free")
+            add_test(NAME DestinationFormRequestTest COMMAND DestinationFormRequestTest)
         endif()
     endif()
 endif()
@@ -147,6 +159,13 @@ target_link_libraries(RouteOperations PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME RouteOperationsUsage COMMAND RouteOperations)
     set_tests_properties(RouteOperationsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteOperations ")
+endif()
+
+add_executable(DestinationForms DestinationForms.cpp)
+target_link_libraries(DestinationForms PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DestinationFormsUsage COMMAND DestinationForms)
+    set_tests_properties(DestinationFormsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DestinationForms ")
 endif()
 
 ADD_EXECUTABLE(RouteDestinations RouteDestinations.cpp)
@@ -412,6 +431,13 @@ endif()
 
 ADD_EXECUTABLE(Telematics Telematics.cpp)
 TARGET_LINK_LIBRARIES(Telematics route4me)
+
+add_executable(OrdersV5 OrdersV5.cpp)
+target_link_libraries(OrdersV5 PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OrdersV5Usage COMMAND OrdersV5)
+    set_tests_properties(OrdersV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OrdersV5 ")
+endif()
 
 ADD_EXECUTABLE(PreviewFile PreviewFile.cpp)
 TARGET_LINK_LIBRARIES(PreviewFile route4me)

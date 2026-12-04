@@ -199,6 +199,41 @@ Update, resequence and delete actions change account data. Without arguments,
 the example only prints usage. Hosted tests use simulated transport and dummy
 credentials to verify the new operations and existing request behavior.
 
+### Moving and deleting destinations with multipart forms
+
+`move_route_destination(to_route_id, destination_id, after_destination_id)`
+posts `to_route_id`, `route_destination_id` and the optional
+`after_destination_id` to
+`https://api.route4me.com/actions/route/move_route_destination.php`.
+Omit the last argument to leave placement to the service. IDs are nonempty
+strings, so full-width destination IDs do not need conversion through `int`.
+
+`delete_route_destinations(ids)` posts a comma-separated `route_destination_ids`
+field to `https://api.route4me.com/actions/route/delete_route_destination.php`
+with `format=json` in the query. Supply a nonempty JSON array of positive
+integers or positive decimal strings. Floating-point values, zero, negatives,
+embedded separators and invalid entries reject the entire request before any
+transfer. Input order, repeated IDs and decimal string spelling are preserved.
+
+Both methods use the multipart variant in the
+[public PHP request definitions](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Address.php#L199).
+The constructor API key remains in the query. libcurl supplies the multipart
+boundary, and `Accept: application/json` requests a JSON response. These calls
+reject HTTP failures, empty replies and invalid/ambiguous JSON; received result
+fields remain available unchanged through `get_json_resp()`. Existing form
+operations and their response behavior remain unchanged.
+
+Set `ROUTE4ME_API_KEY` and choose one action. Both change route destinations:
+
+```text
+DestinationForms move TO_ROUTE_ID DESTINATION_ID [AFTER_DESTINATION_ID]
+DestinationForms delete IDS.json
+```
+
+For example, `IDS.json` can contain `[12345,"5000000000"]`. Running without
+arguments prints usage. Hosted offline tests capture MIME fields and verify
+form/header cleanup on success and failure, without contacting Route4Me.
+
 ## Optimization operations
 
 The existing `get_optimization(id)`, `get_optimizations(states, limit, offset)`,
@@ -809,8 +844,7 @@ information, arrays, nulls and extension fields. Update data should include
 
 Responses are available through `get_json_resp()` and `get_raw_resp()`. These
 methods report HTTP failures and malformed JSON through the SDK's error codes.
-They manage field definitions; they do not change the existing order methods
-or implement the separate v5 custom-field routes.
+They manage v4 field definitions. The separate v5 operations are described below.
 
 Build the examples, set `ROUTE4ME_API_KEY` in the environment, and select one
 action. Create, update and delete change the account's field definitions.
@@ -835,6 +869,76 @@ The example validates JSON input and requires a positive integer
 one selected action. With no arguments it only prints usage. Hosted CI builds
 the example and runs deterministic request regressions with synthetic responses
 and credentials; it does not contact the service.
+
+## Orders and custom field definitions (v5)
+
+These additive methods use `https://wh.route4me.com/modules/api/v5.0` and the
+constructor's API key in the query. All return the received JSON through
+`get_json_resp()` and `get_raw_resp()`, and report HTTP, API and strict JSON
+parsing failures through the existing error codes. Empty responses are errors.
+
+| Method | Request beneath the v5 base URL |
+| --- | --- |
+| `get_archived_orders_v5(data)` | `POST /orders/archive` |
+| `search_orders_platform(data)` | `POST /orders-platform` |
+| `get_order_groups_v5(data)` | `POST /orders/aggregation/combined` |
+| `get_order_history_v5(options)` or `get_order_history_v5()` | `GET /orders/history` |
+| `get_order_platform_custom_fields()` | `GET /orders-platform/order-custom-user-fields` |
+| `create_order_platform_custom_field(data)` | `POST /orders-platform/order-custom-user-fields` |
+| `update_order_platform_custom_field(uuid, data)` | `PUT /orders-platform/order-custom-user-fields/{uuid}` |
+| `delete_order_platform_custom_field(uuid)` | `DELETE /orders-platform/order-custom-user-fields/{uuid}` |
+| `get_order_custom_fields_v5()` | `GET /order-custom-user-fields` |
+
+Archive **retrieves** archived orders; it does not move orders into an archive.
+Supply an object such as `{"cursor":"","per_page":10,"filters":{}}` and use the
+returned cursor explicitly for another page. Platform search accepts an object
+such as `{"limit":10,"offset":0,"fields":["order_uuid"],"filters":{"display":"unrouted"}}`.
+Both send the object unchanged, including nested filters, nulls, extensions,
+duplicate array elements and full-width integers. Neither automatically follows
+pages, and no pagination defaults are inserted. Platform search follows the
+official PHP/.NET SDK contract; it does not implement or assume equivalence with
+the separately documented `/orders/search` resource.
+
+Order groups use the official Python SDK's aggregation resource. Pass a JSON
+object such as `{"filters":{"scheduled_for_range":["2026-12-03","2026-12-04"],"statuses":[]}}`.
+The body and response (including `data.items`) are preserved, and only one
+request is made. This method does not call the catalog's old `/api.v4/order_group.php`
+label or assign optimization profiles to groups.
+
+History accepts optional integer `order_id` and string `tracking_number`, for
+example `{"order_id":12345,"tracking_number":"tracking-reference"}`. Other
+non-null scalar query options are forwarded with URL encoding; arrays and
+objects are rejected. The constructor key takes precedence over an `api_key`
+option. Empty string options are omitted. Numeric values retain their width.
+
+Platform field create/update accept unchanged JSON objects. A create body can
+contain `order_custom_field_name`, `order_custom_field_type`,
+`order_custom_field_label` and the nested `order_custom_field_type_info` object.
+For update, pass the returned field UUID separately and a body such as
+`{"order_custom_field_label":"Receiving instructions"}`. Update and delete
+require a nonempty string UUID, encoded as one path segment. Delete has no body.
+These are distinct from v4 numeric IDs and from the separate v5 field-list
+resource; the methods do not rewrite one resource into another.
+
+Build the examples and set `ROUTE4ME_API_KEY` in the environment. Select exactly
+one action; the three field mutation actions change account definitions:
+
+```text
+./build/test/OrdersV5 archive archive.json
+./build/test/OrdersV5 search-platform search.json
+./build/test/OrdersV5 groups groups.json
+./build/test/OrdersV5 history history.json
+./build/test/OrdersV5 platform-fields
+./build/test/OrdersV5 fields
+./build/test/OrdersV5 create-field field.json
+./build/test/OrdersV5 update-field FIELD_UUID changes.json
+./build/test/OrdersV5 delete-field FIELD_UUID
+```
+
+The example rejects ambiguous or non-object JSON inputs before requests. With
+no arguments it only prints usage. Hosted CI builds this example and runs the
+request regressions using the shared simulated transport, synthetic credentials
+and responses, without contacting the provider.
 
 ## Address barcodes
 
