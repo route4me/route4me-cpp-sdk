@@ -7,8 +7,8 @@ int main(int argc, char** argv)
 {
     const std::string_view action = argc > 1 ? argv[1] : "";
     if (argc != 2 || (action != "profile" && action != "owner-unit" &&
-                      action != "capabilities" && action != "auth-history-config")) {
-        std::cout << "Usage: AccountProfile profile | owner-unit | capabilities | auth-history-config\n";
+                      action != "capabilities" && action != "auth-history-config" && action != "settings")) {
+        std::cout << "Usage: AccountProfile profile | owner-unit | capabilities | auth-history-config | settings\n";
         return argc == 1 ? 0 : 1;
     }
     const char* key = std::getenv("ROUTE4ME_API_KEY");
@@ -27,6 +27,10 @@ int main(int argc, char** argv)
                 for (auto it = groups.begin(); it != groups.end(); ++it)
                     std::cout << it.name() << '\n';
             }
+        } else if (action == "settings") {
+            result = sdk.get_member_configuration_settings_v5();
+            if (result == 0)
+                std::cout << sdk.get_json_resp()["data"].size() << " member settings\n";
         } else if (action == "profile") {
             result = sdk.get_account_profile_v5();
             if (result == 0) {

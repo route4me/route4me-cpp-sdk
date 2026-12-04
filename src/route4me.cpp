@@ -2772,6 +2772,19 @@ int CRoute4Me::get_auth_history_config_v5()
                                   "expect an authentication history configuration object");
 }
 
+int CRoute4Me::get_member_configuration_settings_v5()
+{
+    if (request_account_object("https://wh.route4me.com/modules/api/v5.0/member-configuration-settings",
+                               "expect a member configuration object") != 0)
+        return m_err_code;
+    const auto& settings = m_json_resp;
+    if (!settings["data"].isArray()) {
+        m_err_msg = "expect an array of member configuration settings";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_account_preferred_unit_v5(std::string& unit)
 {
     if (get_account_profile_v5() != 0)
