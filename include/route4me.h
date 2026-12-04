@@ -413,6 +413,12 @@ public:
     int update_address_book_group_v4(const char* group_id, const Json::Value& data);
     /** Delete a v4 group using a JSON group_id body. */
     int delete_address_book_group_v4(const char* group_id);
+    /** Read contacts in one saved group and return the requested fields. */
+    int get_address_book_group_contacts_v4(const char* group_id, const Json::Value& fields);
+    /** Search using a filter object and optional fields, offset and limit.
+    * app_version is an optional query parameter.
+    */
+    int search_address_book_groups_v4(const Json::Value& selection, const char* app_version = nullptr);
 
     /** \brief update contacts in address book
     * \param text - search pattern

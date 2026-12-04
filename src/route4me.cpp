@@ -822,6 +822,53 @@ int CRoute4Me::delete_address_book_group_v4(const char* group_id)
     return request_address_book_group_item_v4(REQ_DELETE, group_id, Json::Value());
 }
 
+int CRoute4Me::get_address_book_group_contacts_v4(const char* group_id, const Json::Value& fields)
+{
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    if (!group_id || !*group_id) {
+        m_err_msg = "expect a nonempty address book group ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!fields.isArray() || !std::all_of(fields.begin(), fields.end(),
+                                         [](const Json::Value& field) { return field.isString(); })) {
+        m_err_msg = "expect an array of field names";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    query["api_key"] = m_key;
+    Json::Value body(Json::objectValue);
+    body["group_id"] = group_id;
+    body["fields"] = fields;
+    request_json(REQ_POST, "https://api.route4me.com/api/address_book/get_search_group_addresses.php",
+                 query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::search_address_book_groups_v4(const Json::Value& selection, const char* app_version)
+{
+    if (!validate(selection))
+        return m_err_code;
+    if (!selection["filter"].isObject()) {
+        m_err_msg = "expect a group search filter object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    for (auto it = selection.begin(); it != selection.end(); ++it) {
+        const auto name = it.name();
+        if (name != "fields" && name != "filter" && name != "offset" && name != "limit") {
+            m_err_msg = "unexpected group search field: " + name;
+            return m_err_code = ERR_PARAM;
+        }
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (app_version)
+        query["app_version"] = app_version;
+    Json::Value body(selection);
+    request_json(REQ_POST, "https://api.route4me.com/api.v4/address_book.php", query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::remove_address_book_contacts_by_ids(const Json::Value& address_ids)
 {
     Json::Value query(Json::objectValue);

@@ -17,10 +17,12 @@ int main(int argc, char** argv)
     const std::string_view action = argc > 1 ? argv[1] : "";
     const bool valid = (action == "--list" && argc == 2) ||
                        ((action == "--get-v4" || action == "--delete-v4" || action == "--create-v4") && argc == 3) ||
-                       ((action == "--list-v4" || action == "--update-v4") && argc == 4);
+                       ((action == "--list-v4" || action == "--update-v4" || action == "--contacts-v4") && argc == 4) ||
+                       (action == "--search-v4" && (argc == 3 || argc == 4));
     if (!valid) {
         std::cout << "Usage: GetAddressBookGroups --list | --list-v4 OFFSET LIMIT | --get-v4 ID |\n"
-                  << "  --create-v4 GROUP.json | --update-v4 ID CHANGES.json | --delete-v4 ID\n";
+                  << "  --create-v4 GROUP.json | --update-v4 ID CHANGES.json | --delete-v4 ID |\n"
+                  << "  --contacts-v4 ID FIELDS.json | --search-v4 SEARCH.json [APP_VERSION]\n";
         return argc == 1 ? 0 : 1;
     }
     int offset = 0, limit = 0;
@@ -30,13 +32,14 @@ int main(int argc, char** argv)
         return 1;
     }
     Json::Value data;
-    if (action == "--create-v4" || action == "--update-v4") {
-        std::ifstream input(argv[argc - 1]);
+    if (action == "--create-v4" || action == "--update-v4" || action == "--contacts-v4" || action == "--search-v4") {
+        std::ifstream input(action == "--search-v4" ? argv[2] : argv[argc - 1]);
         Json::CharReaderBuilder reader;
         Json::CharReaderBuilder::strictMode(&reader.settings_);
         std::string errors;
-        if (!input || !Json::parseFromStream(reader, input, &data, &errors) || !data.isObject()) {
-            std::cerr << "Supply a JSON object containing the group fields.\n";
+        if (!input || !Json::parseFromStream(reader, input, &data, &errors) ||
+            (action == "--contacts-v4" ? !data.isArray() : !data.isObject())) {
+            std::cerr << "Supply a JSON field array for --contacts-v4 or a JSON object for the selected action.\n";
             return 1;
         }
     }
@@ -60,6 +63,10 @@ int main(int argc, char** argv)
             result = client.create_address_book_group_v4(data);
         else if (action == "--update-v4")
             result = client.update_address_book_group_v4(argv[2], data);
+        else if (action == "--contacts-v4")
+            result = client.get_address_book_group_contacts_v4(argv[2], data);
+        else if (action == "--search-v4")
+            result = client.search_address_book_groups_v4(data, argc == 4 ? argv[3] : nullptr);
         else
             result = client.delete_address_book_group_v4(argv[2]);
         if (result == 0)

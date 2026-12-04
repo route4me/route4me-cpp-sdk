@@ -8,9 +8,10 @@ namespace {
 using namespace simulated_curl;
 const std::string endpoint = "https://api.route4me.com/api.v4/address_book_group.php?api_key=a%26b";
 
-bool matches(const char* method, const std::string& suffix, const Json::Value& expected = Json::Value())
+bool matches(const char* method, const std::string& suffix, const Json::Value& expected = Json::Value(),
+             const std::string& base = endpoint)
 {
-    if (captured.method != method || captured.url != endpoint + suffix || !detached() ||
+    if (captured.method != method || captured.url != base + suffix || !detached() ||
         captured.headers != std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"})
         return false;
     if (expected.isNull())
@@ -19,6 +20,50 @@ bool matches(const char* method, const std::string& suffix, const Json::Value& e
     Json::Value actual;
     std::string errors;
     return Json::parseFromStream(Json::CharReaderBuilder(), input, &actual, &errors) && actual == expected;
+}
+
+bool checkSearch(CRoute4Me& sdk)
+{
+    const std::string contacts = "https://api.route4me.com/api/address_book/get_search_group_addresses.php?api_key=a%26b";
+    const std::string search = "https://api.route4me.com/api.v4/address_book.php?api_key=a%26b";
+    Json::Value fields(Json::arrayValue);
+    fields.append("address_id");
+    fields.append("address_alias");
+    Json::Value body(Json::objectValue);
+    body["group_id"] = "group /&";
+    body["fields"] = fields;
+    response = R"({"results":[{"address_id":73}]})";
+    if (sdk.get_address_book_group_contacts_v4("group /&", fields) != 0 ||
+        !matches("POST", "", body, contacts) || sdk.get_json_resp()["results"][0]["address_id"] != 73 ||
+        fields != body["fields"])
+        return false;
+    Json::Value selection(Json::objectValue);
+    selection["filter"]["filters"][0]["value"] = Json::Value();
+    selection["filter"]["filters"][0]["enabled"] = false;
+    selection["fields"] = fields;
+    selection["offset"] = 0;
+    selection["limit"] = 10;
+    const auto original = selection;
+    if (sdk.search_address_book_groups_v4(selection, "835 & 1") != 0 ||
+        !matches("POST", "&app_version=835%20%26%201", original, search) || selection != original ||
+        sdk.search_address_book_groups_v4(selection) != 0 || !matches("POST", "", original, search))
+        return false;
+    auto before = transfers;
+    selection["address_1"] = "a contact field";
+    if (sdk.search_address_book_groups_v4(selection) != CRoute4Me::ERR_PARAM ||
+        sdk.search_address_book_groups_v4(body) != CRoute4Me::ERR_PARAM_TP ||
+        sdk.get_address_book_group_contacts_v4("", fields) != CRoute4Me::ERR_PARAM)
+        return false;
+    fields.append(false);
+    if (sdk.get_address_book_group_contacts_v4("group", fields) != CRoute4Me::ERR_PARAM_TP || transfers != before)
+        return false;
+    status = 406;
+    if (sdk.search_address_book_groups_v4(original) != CRoute4Me::ERR_HTTP || !sdk.get_json_resp().isNull())
+        return false;
+    status = 200;
+    response = R"({"results":[]})";
+    return sdk.get_address_book_group_contacts_v4("group", body["fields"]) == 0 &&
+           sdk.get_json_resp()["results"].empty() && transfers == before + 2 && detached();
 }
 
 bool checkGroups(CRoute4Me& sdk)
@@ -83,7 +128,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("a&b");
-        passed = checkGroups(sdk);
+        passed = checkGroups(sdk) && checkSearch(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)

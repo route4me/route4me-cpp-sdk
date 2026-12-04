@@ -584,11 +584,20 @@ Set `ROUTE4ME_API_KEY` to use the corresponding `GetAddressBookGroups` commands.
 | `create_address_book_group_v4(data)` | `--create-v4 GROUP.json` |
 | `update_address_book_group_v4(id, data)` | `--update-v4 GROUP_ID CHANGES.json` |
 | `delete_address_book_group_v4(id)` | `--delete-v4 GROUP_ID` |
+| `get_address_book_group_contacts_v4(id, fields)` | `--contacts-v4 GROUP_ID FIELDS.json` |
+| `search_address_book_groups_v4(selection, app_version)` | `--search-v4 SEARCH.json [APP_VERSION]` |
 
 Listing retrieves one page. The group lookup sends the ID in the query.
 Create and update take JSON objects and preserve nested fields such as
 `filter`. Update and delete send the explicit `group_id` in the JSON body.
 The server response is available from `get_json_resp()`.
+
+To retrieve contacts from a saved group, supply its ID and a field array such as
+`["address_id","address_alias"]`. This sends both in the JSON body to
+`/api/address_book/get_search_group_addresses.php`. To search using group rules,
+supply a JSON object containing `filter` and optional `fields`, `offset` and
+`limit`. This submits a POST to `/api.v4/address_book.php`; the optional
+`app_version` goes in the query string.
 
 ## Telematics gateway
 
