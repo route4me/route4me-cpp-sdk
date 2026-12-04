@@ -983,6 +983,12 @@ public:
     /** Patch one v5 team user with an unchanged JSON object. */
     int update_team_user(const char* user_id, const Json::Value& data);
 
+    /** Set driver skills through the existing v5 team-user PATCH.
+     * skills must be a nonempty JSON array of strings. Joins them with commas
+     * into custom_data.driver_skills; does not read or append existing skills.
+     */
+    int add_driver_skills(const char* user_id, const Json::Value& skills);
+
     /** Delete one v5 team user by its nonempty ID. */
     int delete_team_user(const char* user_id);
 

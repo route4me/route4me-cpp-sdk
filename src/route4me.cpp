@@ -3349,6 +3349,32 @@ int CRoute4Me::update_team_user(const char* user_id, const Json::Value& data)
     return request_team_user(REQ_PATCH, user_id, data);
 }
 
+int CRoute4Me::add_driver_skills(const char* user_id, const Json::Value& skills)
+{
+    if (!skills.isArray()) {
+        m_err_msg = "expect driver skills as a JSON array";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (skills.empty()) {
+        m_err_msg = "expect at least one driver skill";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string joined;
+    bool first = true;
+    for (const auto& skill : skills) {
+        if (!skill.isString()) {
+            m_err_msg = "expect each driver skill as a string";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (!first) joined += ',';
+        first = false;
+        joined += skill.asString();
+    }
+    Json::Value data(Json::objectValue);
+    data["custom_data"]["driver_skills"] = joined;
+    return update_team_user(user_id, data);
+}
+
 int CRoute4Me::delete_team_user(const char* user_id)
 {
     return request_team_user(REQ_DELETE, user_id, Json::Value());
