@@ -1535,6 +1535,81 @@ int CRoute4Me::update_address_book_contact_v5(const char* address_id, const Json
     return m_err_code;
 }
 
+int CRoute4Me::get_depot_service_docs()
+{
+    return request_depot_service("docs/", nullptr, false, DepotReply::object);
+}
+
+int CRoute4Me::get_depot_service_channel()
+{
+    return request_depot_service("api/v0.1/channel/", nullptr, false, DepotReply::object);
+}
+
+int CRoute4Me::list_depot_simulation_jobs()
+{
+    return request_depot_service("api/v0.1/jobs/", nullptr, true, DepotReply::array);
+}
+
+int CRoute4Me::get_depot_simulation_job(const std::string& job_id, const std::string& page)
+{
+    return request_depot_service("api/v0.1/jobs/", &job_id, true, DepotReply::array, page);
+}
+
+int CRoute4Me::view_depot_simulation_job(const std::string& job_id, const std::string& page)
+{
+    return request_depot_service("api/v0.1/job/view/", &job_id, false, DepotReply::array, page);
+}
+
+int CRoute4Me::download_depot_simulation_job(const std::string& job_id)
+{
+    return request_depot_service("api/v0.1/job/download/", &job_id, false, DepotReply::file);
+}
+
+int CRoute4Me::get_depot_simulation_routes(const std::string& depot_id)
+{
+    return request_depot_service("api/v0.1/routes/", &depot_id, true, DepotReply::object);
+}
+
+int CRoute4Me::delete_depot_simulation_job(const std::string& job_id)
+{
+    return request_depot_service("api/v0.1/jobs/", &job_id, true, DepotReply::deleted);
+}
+
+int CRoute4Me::request_depot_service(const char* path, const std::string* id, bool use_key,
+                                    DepotReply shape, const std::string& page)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    Json::Value query(Json::objectValue), body;
+    if (!validate(query)) return m_err_code;
+    if ((use_key && m_key.empty()) || (id && id->empty())) {
+        m_err_msg = "missing depot service key or resource ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (use_key) query["api_key"] = m_key;
+    if (!page.empty()) query["page"] = page;
+    std::string url = std::string("https://apps.route4me.com/depots/") + path;
+    if (id) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, *id, encoded)) {
+            m_err_msg = "cannot encode depot resource ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += encoded;
+    }
+    if (shape == DepotReply::file) {
+        perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr, false, JsonResponseMode::raw);
+    } else if (shape == DepotReply::deleted) {
+        perform_request(REQ_DELETE, url.c_str(), query, body, nullptr, nullptr, false, JsonResponseMode::empty_204);
+    } else if (request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) {
+        if (shape == DepotReply::array ? !m_json_resp.isArray() : !m_json_resp.isObject()) {
+            m_err_msg = "unexpected depot service response";
+            return m_err_code = ERR_JSON;
+        }
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_address_book_depots_v5()
 {
     Json::Value query(Json::objectValue);
