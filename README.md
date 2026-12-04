@@ -1663,6 +1663,57 @@ only request success or an SDK error code. Hosted CI builds it and runs its
 no-argument usage check and simulated-transport regressions without live user
 creation.
 
+### V5 route status
+
+The following methods use `https://wh.route4me.com/modules/api/v5.0/route-status`
+and the constructor API key in the query:
+
+| Method | Request |
+| --- | --- |
+| `get_route_status(route_id)` | GET `/{route_id}` |
+| `get_route_status_history(route_id, options)` | GET `/{route_id}/history` |
+| `update_route_status(route_id, data)` | POST `/{route_id}` with an unchanged JSON object |
+| `rollback_route_status(route_id)` | GET `/{route_id}/rollback` (changes status) |
+| `set_routes_planned(route_ids)` | POST `/planned` with `{"route_ids":[...]}` |
+
+These are the five operations in the pinned [Node request definitions](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/routes.js#L637)
+and [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteStatusManagerV5.cs#L30).
+The [official status model](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/RouteStatus.json)
+also identifies the production v5 endpoint. Each route ID is nonempty and encoded
+as one path component. History options are an object of non-null scalar values;
+documented options are `order_by` (`asc` or `desc`) and integer Unix timestamps
+`start` and `end`. Numeric query values retain their full width. Options are copied,
+and an `api_key` option cannot replace the constructor credential.
+
+An update body normally contains `status` (`planned`, `started`, `paused` or
+`completed`), `lat`, `lng` and optional `event_timestamp`. The object is passed
+unchanged; validation of status transitions and service-specific fields remains
+with the service. Planned route IDs must be a nonempty array of nonempty strings;
+their order and duplicates are preserved. Rollback and writes make only the
+explicitly requested call, without retries or automatic follow-up changes.
+
+Successful JSON remains available through `get_json_resp()` and `get_raw_resp()`:
+status reads/updates return the status object, while history and planned responses
+contain a `data` array. The SDK retains the complete JSON instead of converting
+the string `status` to a boolean. Non-2xx, empty, malformed and API-error responses
+are errors. Existing v4 route and destination methods keep their behavior.
+
+Set `ROUTE4ME_API_KEY` and select one operation:
+
+```text
+./build/test/RouteStatusV5 get ROUTE_ID
+./build/test/RouteStatusV5 history ROUTE_ID OPTIONS.json
+./build/test/RouteStatusV5 update ROUTE_ID BODY.json
+./build/test/RouteStatusV5 rollback ROUTE_ID
+./build/test/RouteStatusV5 planned ROUTE_IDS.json
+```
+
+For example, `OPTIONS.json` can contain `{"order_by":"asc","start":0,"end":1700000000}`,
+`BODY.json` can contain `{"status":"paused","lat":38.178844,"lng":-85.774864,"event_timestamp":1700000000}`,
+and `ROUTE_IDS.json` is an array such as `["ROUTE_A","ROUTE_B"]`. Running the example
+without arguments prints usage only. Hosted tests simulate all transfers with
+dummy credentials and exercise requests, error handling and repeated use offline.
+
 ### Account and webinar registration
 
 `register_account(fields)` and its `(fields, options)` overload send one POST to
