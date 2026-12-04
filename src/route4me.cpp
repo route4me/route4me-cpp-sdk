@@ -5519,6 +5519,27 @@ int CRoute4Me::validate_session(const char *session_id, const char *member_id, c
 
 }
 
+int CRoute4Me::expire_member_session(const std::string& session_guid, const std::string& user_id)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (session_guid.empty() || user_id.empty() || m_key.empty()) {
+        m_err_msg = "an API key, session GUID and user ID are required";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    query["session_guid"] = session_guid;
+    query["user_id"] = user_id;
+    query["format"] = "json";
+    Json::Value body;
+    // The session credential is in the query. Suppress tracing without adding a header.
+    perform_request(REQ_GET, "https://api.route4me.com/datafeed/session/expire_session.php",
+                    query, body, nullptr, nullptr, true, JsonResponseMode::json_value, nullptr, "");
+    return m_err_code;
+}
+
 int CRoute4Me::get_config(const char *key)
 {
     Json::Value props(Json::objectValue);
@@ -6699,7 +6720,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         const char* content_type = form ? nullptr : encoded_form ?
             "Content-Type: application/x-www-form-urlencoded" : "Content-Type: application/json";
         for (const char* header : {content_type, "Accept: application/json", sensitive_header}) {
-            if (!header) continue;
+            if (!header || !*header) continue;
             curl_slist* extended = curl_slist_append(headers.get(), header);
             if (!extended) {
                 m_err_code = ERR_CURL;
