@@ -403,6 +403,11 @@ public:
     * \return \c 0 if the response was successfully received, \c error code otherwise.
     */
     int get_address_book_groups();
+    /** Read addresses matching v5 group rules. Pass a JSON object containing
+    * rules and optional fields, order_by and bounding_box. The optional
+    * display query selects all, routed or unrouted addresses.
+    */
+    int filter_address_book_groups_v5(const Json::Value& selection, const char* display = nullptr);
     /** Get one page of v4 groups using a nonnegative offset and positive limit. */
     int get_address_book_groups_v4(int offset, int limit);
     /** Read a v4 address book group using its nonempty string ID. */

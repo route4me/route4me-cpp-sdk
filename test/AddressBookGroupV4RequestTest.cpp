@@ -66,6 +66,37 @@ bool checkSearch(CRoute4Me& sdk)
            sdk.get_json_resp()["results"].empty() && transfers == before + 2 && detached();
 }
 
+bool checkCustomFieldLookup(CRoute4Me& sdk)
+{
+    Json::Value group(Json::objectValue);
+    group["group_name"] = "Gold customers";
+    group["group_color"] = "92e1c0";
+    group["filter"]["condition"] = "OR";
+    auto& rule = group["filter"]["rules"][0];
+    rule["field"] = "custom_data.tier";
+    rule["id"] = "custom_data.tier";
+    rule["operator"] = "contains";
+    rule["value"] = "gold";
+    response = R"({"group_id":"saved-group"})";
+    if (sdk.create_address_book_group_v4(group) != 0 || !matches("POST", "", group))
+        return false;
+    const auto id = sdk.get_json_resp()["group_id"].asString();
+    Json::Value lookup(Json::objectValue);
+    lookup["fields"].append("address_id");
+    lookup["group_id"] = id;
+    response = R"({"results":[[5000000000],[12]]})";
+    if (sdk.get_address_book_group_contacts_v4(id.c_str(), lookup["fields"]) != 0 ||
+        !matches("POST", "", lookup, "https://api.route4me.com/api/address_book/get_search_group_addresses.php?api_key=a%26b"))
+        return false;
+    const auto contacts = sdk.get_json_resp();
+    response = R"({"status":true})";
+    Json::Value deletion(Json::objectValue);
+    deletion["group_id"] = id;
+    return sdk.delete_address_book_group_v4(id.c_str()) == 0 && matches("DELETE", "", deletion) &&
+           sdk.get_json_resp()["status"] == true && contacts["results"][0][0].asInt64() == 5000000000LL &&
+           contacts["results"][1][0] == 12;
+}
+
 bool checkGroups(CRoute4Me& sdk)
 {
     const char* id = "team /&+";
@@ -128,7 +159,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("a&b");
-        passed = checkGroups(sdk) && checkSearch(sdk);
+        passed = checkGroups(sdk) && checkSearch(sdk) && checkCustomFieldLookup(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)

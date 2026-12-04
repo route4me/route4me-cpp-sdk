@@ -597,6 +597,27 @@ one request. Running the example without arguments prints usage. CI builds the
 example and runs request tests with synthetic credentials, without contacting
 the service. The existing v4 contact methods keep their current behavior.
 
+`filter_address_book_groups_v5(selection)` returns addresses matching v5
+group rules. Use `GetAddressBookGroups --filter-v5 RULES.json` with a JSON
+object such as the following:
+
+```json
+{
+  "rules": {
+    "condition": "AND",
+    "rules": [{"id": "address_1", "field": "address_1", "type": "string", "input": "text", "operator": "contains", "value": "Louisville"}],
+    "valid": true
+  },
+  "fields": ["address_id", "address_alias"],
+  "order_by": [["address_alias", "asc"]]
+}
+```
+
+The method submits one POST to `/address-book/groups/filter/all` and returns
+the server JSON, including the list of matching addresses. To select routed
+or unrouted addresses, pass `routed` or `unrouted` as the second SDK argument
+or after the file name on the command line.
+
 ### V4 address book groups
 
 The v4 group methods use `https://api.route4me.com/api.v4/address_book_group.php`.
@@ -623,6 +644,28 @@ To retrieve contacts from a saved group, supply its ID and a field array such as
 supply a JSON object containing `filter` and optional `fields`, `offset` and
 `limit`. This submits a POST to `/api.v4/address_book.php`; the optional
 `app_version` goes in the query string.
+
+To look up contacts by a custom field using a saved group, create a group
+with the following fields. Replace `tier` and `gold` with the field name
+and value to match.
+
+```json
+{
+  "group_name": "Gold customers",
+  "group_color": "92e1c0",
+  "filter": {
+    "condition": "OR",
+    "rules": [{"id": "custom_data.tier", "field": "custom_data.tier", "operator": "contains", "value": "gold"}]
+  }
+}
+```
+
+Pass that object to `create_address_book_group_v4`. After success, use the
+returned `group_id` with `get_address_book_group_contacts_v4` and the fields
+`["address_id"]`. Save the lookup result or error before the next SDK call
+replaces it. If the group was created solely for this lookup, delete it
+with `delete_address_book_group_v4` after consuming the results, including
+when the lookup fails. Keep the ID if deletion fails so the caller can retry.
 
 ## Telematics gateway
 
