@@ -1025,6 +1025,8 @@ public:
 
     /** Read one page from the v4 member directory. Both parameters must be nonnegative. */
     int get_users_page_v4(int limit, int offset);
+    /** Read the account's v4 driver directory as a JSON array. */
+    int get_drivers_v4();
 
     /** Read the v4 member record identified by the supplied nonempty member_id. */
     int get_user_v4(const std::string& member_id);

@@ -3670,6 +3670,23 @@ int CRoute4Me::get_user_v4(const std::string& member_id)
     return m_err_code;
 }
 
+int CRoute4Me::get_drivers_v4()
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    if (!request_json(REQ_GET, "https://api.route4me.com/api/drivers/view_drivers.php", query, body,
+                      JsonResponseMode::strict))
+        return m_err_code;
+    if (!m_json_resp.isArray()) {
+        m_err_msg = "expect a driver directory array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_users_page_v4(int limit, int offset)
 {
     if (limit < 0 || offset < 0) {
