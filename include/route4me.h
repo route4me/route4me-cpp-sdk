@@ -221,6 +221,29 @@ public:
      */
     int resequence_route(const char* route_id, const char* optimize, bool disable_optimization = false);
 
+    /** Read the current v5 route status. The route ID is one encoded path component. */
+    int get_route_status(const char* route_id);
+
+    /** Read v5 status history. Options are non-null scalars; documented fields
+     * are order_by (asc/desc) and integer start/end Unix timestamps. The
+     * constructor API key overrides any api_key option.
+     */
+    int get_route_status_history(const char* route_id,
+                                 const Json::Value& options = Json::Value(Json::objectValue));
+
+    /** Submit an unchanged JSON object containing status, lat, lng and optional
+     * event_timestamp. The service validates status transitions and fields.
+     */
+    int update_route_status(const char* route_id, const Json::Value& data);
+
+    /** Request a status rollback using the documented v5 GET operation. */
+    int rollback_route_status(const char* route_id);
+
+    /** Set a nonempty array of nonempty string route IDs to planned. Order and
+     * duplicates are preserved in the route_ids JSON body.
+     */
+    int set_routes_planned(const Json::Value& route_ids);
+
     /** \brief Clone the route
     * \param route id
     * \param to - redirect to page or return JSON for "none"
@@ -1285,6 +1308,8 @@ protected:
 
 private:
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
+    int request_route_status(ReqType method, const char* route_id, const char* suffix,
+                             const Json::Value& data, const Json::Value& options);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);

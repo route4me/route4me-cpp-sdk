@@ -184,6 +184,12 @@ if(BUILD_TESTING)
             target_link_options(DestinationStatusVariantsRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME DestinationStatusVariantsRequestTest COMMAND DestinationStatusVariantsRequestTest)
+
+            add_executable(RouteStatusV5RequestTest RouteStatusV5RequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteStatusV5RequestTest PRIVATE route4me)
+            target_link_options(RouteStatusV5RequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteStatusV5RequestTest COMMAND RouteStatusV5RequestTest)
         endif()
     endif()
 endif()
@@ -368,6 +374,13 @@ TARGET_LINK_LIBRARIES(GetAllRoutes route4me)
 
 ADD_EXECUTABLE(RouteStatus RouteStatus.cpp)
 TARGET_LINK_LIBRARIES(RouteStatus route4me)
+
+add_executable(RouteStatusV5 RouteStatusV5.cpp)
+target_link_libraries(RouteStatusV5 PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteStatusV5Usage COMMAND RouteStatusV5)
+    set_tests_properties(RouteStatusV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteStatusV5 ")
+endif()
 
 ADD_EXECUTABLE(DeleteRoute DeleteRoute.cpp)
 TARGET_LINK_LIBRARIES(DeleteRoute route4me)

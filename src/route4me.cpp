@@ -2681,6 +2681,108 @@ int CRoute4Me::get_team_users()
     return m_err_code;
 }
 
+int CRoute4Me::request_route_status(ReqType method, const char* route_id, const char* suffix,
+                                   const Json::Value& data, const Json::Value& options)
+{
+    if (!options.isObject() || (method == REQ_POST && !data.isObject())) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect route status query and body objects";
+        return m_err_code;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isObject() || it->isArray()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar route status query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric()) *it = it->asString();
+    }
+    if (!validate(query)) return m_err_code;
+    std::string url("https://wh.route4me.com/modules/api/v5.0/route-status");
+    if (route_id) {
+        if (!*route_id) {
+            m_err_code = ERR_PARAM;
+            m_err_msg = "expect nonempty route ID";
+            return m_err_code;
+        }
+        std::string encoded;
+        if (!encode_path_segment(m_curl, route_id, encoded)) {
+            m_err_code = ERR_CURL;
+            m_err_msg = "cannot encode route status URL";
+            return m_err_code;
+        }
+        url += "/" + encoded;
+    } else if (std::strcmp(suffix, "/planned") != 0) {
+        m_err_code = ERR_PARAM;
+        m_err_msg = "expect nonempty route ID";
+        return m_err_code;
+    }
+    url += suffix;
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_route_status(const char* route_id)
+{
+    return request_route_status(REQ_GET, route_id, "", Json::Value(), Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_route_status_history(const char* route_id, const Json::Value& options)
+{
+    if (!options.isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect route status history options as a JSON object";
+        return m_err_code;
+    }
+    if (options.isMember("order_by") && (!options["order_by"].isString() ||
+        (options["order_by"].asString() != "asc" && options["order_by"].asString() != "desc"))) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect order_by asc or desc";
+        return m_err_code;
+    }
+    for (const char* field : {"start", "end"}) {
+        if (options.isMember(field) && options[field].type() != Json::intValue &&
+            options[field].type() != Json::uintValue) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect integer history timestamp: ") + field;
+            return m_err_code;
+        }
+    }
+    return request_route_status(REQ_GET, route_id, "/history", Json::Value(), options);
+}
+
+int CRoute4Me::update_route_status(const char* route_id, const Json::Value& data)
+{
+    return request_route_status(REQ_POST, route_id, "", data, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::rollback_route_status(const char* route_id)
+{
+    return request_route_status(REQ_GET, route_id, "/rollback", Json::Value(), Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::set_routes_planned(const Json::Value& route_ids)
+{
+    if (!route_ids.isArray() || route_ids.empty()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect a nonempty route ID array";
+        return m_err_code;
+    }
+    for (const auto& id : route_ids) {
+        if (!id.isString() || id.asString().empty()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect nonempty string route IDs";
+            return m_err_code;
+        }
+    }
+    Json::Value body(Json::objectValue);
+    body["route_ids"] = route_ids;
+    return request_route_status(REQ_POST, nullptr, "/planned", body, Json::Value(Json::objectValue));
+}
+
 int CRoute4Me::request_team_user(ReqType method, const char* user_id, const Json::Value& data)
 {
     Json::Value query(Json::objectValue);
