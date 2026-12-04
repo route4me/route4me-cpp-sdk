@@ -1970,6 +1970,24 @@ int CRoute4Me::get_order_groups_v5(const Json::Value& data)
     return request_orders_v5(REQ_POST, "orders/aggregation/combined", nullptr, data);
 }
 
+int CRoute4Me::assign_optimization_profile_to_order_group_v5(const std::string& profile_id, const std::string& group_id)
+{
+    if (profile_id.empty() || group_id.empty()) {
+        m_err_msg = "optimization profile ID and order group ID are required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    if (!validate(query))
+        return m_err_code;
+    query["api_key"] = m_key;
+    Json::Value body(Json::objectValue);
+    body["optimization_profile_id"] = profile_id;
+    body["group_id"] = group_id;
+    request_json(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/orders/aggregation/assign-optimization-profile",
+                 query, body, JsonResponseMode::raw);
+    return m_err_code;
+}
+
 int CRoute4Me::get_order_history_v5()
 {
     return get_order_history_v5(Json::Value(Json::objectValue));
@@ -2326,6 +2344,109 @@ int CRoute4Me::get_hybrid_optimization(const char* target_date_string, int timez
     request_json(REQ_GET, "https://api.route4me.com/api.v4/hybrid_date_optimization.php", query, body,
                  JsonResponseMode::strict);
     return m_err_code;
+}
+
+int CRoute4Me::request_optimization_profile_v5(ReqType method, const char* profile_id,
+                                              const Json::Value& data, const char* collection_path)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if ((method == REQ_POST || method == REQ_PUT) && !data.isObject()) {
+        m_err_msg = "expect optimization profile data as a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    std::string url = "https://wh.route4me.com/modules/api/v5.0/optimization-profiles";
+    if (collection_path) {
+        url += collection_path;
+    } else {
+        if (!profile_id || !*profile_id) {
+            m_err_msg = "expect a nonempty optimization profile ID";
+            return m_err_code = ERR_PARAM;
+        }
+        std::string encoded;
+        if (!encode_path_segment(m_curl, profile_id, encoded)) {
+            m_err_msg = "cannot encode optimization profile URL";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    }
+    Json::Value body(data);
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_optimization_profiles_v5()
+{
+    return request_optimization_profile_v5(REQ_GET, nullptr, Json::Value(), "/data-list");
+}
+
+int CRoute4Me::get_optimization_profile_v5(const char* profile_id)
+{
+    return request_optimization_profile_v5(REQ_GET, profile_id, Json::Value());
+}
+
+int CRoute4Me::create_optimization_profile_v5(const Json::Value& data)
+{
+    return request_optimization_profile_v5(REQ_POST, nullptr, data, "");
+}
+
+int CRoute4Me::update_optimization_profile_v5(const char* profile_id, const Json::Value& data)
+{
+    return request_optimization_profile_v5(REQ_PUT, profile_id, data);
+}
+
+int CRoute4Me::delete_optimization_profile_v5(const char* profile_id)
+{
+    if (request_optimization_profile_v5(REQ_DELETE, profile_id, Json::Value()) != 0)
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
+        m_err_msg = "expect a boolean optimization profile deletion status";
+        return m_err_code = ERR_JSON;
+    }
+    if (!m_json_resp["status"].asBool()) {
+        m_err_msg = "optimization profile deletion failed";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::request_optimization_profile_entities_v5(const char* path, const Json::Value& data)
+{
+    if (!data.isObject()) {
+        m_err_msg = "expect optimization profile entities as a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (!data.isMember("items")) {
+        m_err_msg = "expect optimization profile entity items";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!data["items"].isArray()) {
+        m_err_msg = "expect optimization profile entity items as an array";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (data["items"].empty()) {
+        m_err_msg = "expect nonempty optimization profile entity items";
+        return m_err_code = ERR_PARAM;
+    }
+    for (const auto& item : data["items"]) {
+        if (!item.isObject()) {
+            m_err_msg = "expect optimization profile entity objects";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    return request_optimization_profile_v5(REQ_POST, nullptr, data, path);
+}
+
+int CRoute4Me::save_optimization_profile_entities_v5(const Json::Value& data)
+{
+    return request_optimization_profile_entities_v5("/save-entities", data);
+}
+
+int CRoute4Me::delete_optimization_profile_entities_v5(const Json::Value& data)
+{
+    return request_optimization_profile_entities_v5("/delete-entities", data);
 }
 
 int CRoute4Me::predict_optimization_time(const Json::Value& body)

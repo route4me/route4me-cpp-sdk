@@ -369,6 +369,21 @@ public:
     */
     int predict_optimization_time(const Json::Value& body);
 
+    /** Manage v5 optimization profiles. List reads /data-list without filters.
+    * Item IDs must be nonempty and are encoded as one path component.
+    * Create/update preserve the supplied JSON object; the service validates
+    * profile fields. Entity operations require an object with a nonempty items
+    * array of objects, preserving all nested data. Responses retain their full
+    * JSON envelopes. DELETE requires boolean status=true; empty replies fail.
+    */
+    int get_optimization_profiles_v5();
+    int get_optimization_profile_v5(const char* profile_id);
+    int create_optimization_profile_v5(const Json::Value& data);
+    int update_optimization_profile_v5(const char* profile_id, const Json::Value& data);
+    int delete_optimization_profile_v5(const char* profile_id);
+    int save_optimization_profile_entities_v5(const Json::Value& data);
+    int delete_optimization_profile_entities_v5(const Json::Value& data);
+
     /** \brief Removes optimization problem.
     * \param fields
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -695,6 +710,9 @@ public:
     /** Retrieve order groups at /orders/aggregation/combined. Supply an object
      * containing filters.scheduled_for_range and filters.statuses; it is preserved. */
     int get_order_groups_v5(const Json::Value& data);
+
+    /** Assign an optimization profile to an order group. Read the service reply with get_raw_resp(). */
+    int assign_optimization_profile_to_order_group_v5(const std::string& profile_id, const std::string& group_id);
 
     /** Read /orders/history. Optional order_id is an integer and tracking_number
      * is a string; other non-null scalar query options are forwarded unchanged. */
@@ -1401,6 +1419,9 @@ private:
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
     int request_vehicle_profile(ReqType method, const char* profile_id, const Json::Value& data);
+    int request_optimization_profile_v5(ReqType method, const char* profile_id,
+                                        const Json::Value& data, const char* collection_path = nullptr);
+    int request_optimization_profile_entities_v5(const char* path, const Json::Value& data);
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };

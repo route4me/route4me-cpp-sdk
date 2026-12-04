@@ -1181,6 +1181,7 @@ parsing failures through the existing error codes. Empty responses are errors.
 | `get_archived_orders_v5(data)` | `POST /orders/archive` |
 | `search_orders_platform(data)` | `POST /orders-platform` |
 | `get_order_groups_v5(data)` | `POST /orders/aggregation/combined` |
+| `assign_optimization_profile_to_order_group_v5(profile_id, group_id)` | `POST /orders/aggregation/assign-optimization-profile` |
 | `get_order_history_v5(options)` or `get_order_history_v5()` | `GET /orders/history` |
 | `get_order_platform_custom_fields()` | `GET /orders-platform/order-custom-user-fields` |
 | `create_order_platform_custom_field(data)` | `POST /orders-platform/order-custom-user-fields` |
@@ -1200,9 +1201,11 @@ the separately documented `/orders/search` resource.
 
 Order groups use the official Python SDK's aggregation resource. Pass a JSON
 object such as `{"filters":{"scheduled_for_range":["2026-12-03","2026-12-04"],"statuses":[]}}`.
-The body and response (including `data.items`) are preserved, and only one
-request is made. This method does not call the catalog's old `/api.v4/order_group.php`
-label or assign optimization profiles to groups.
+The list request preserves the body and response, including `data.items`.
+To assign a profile to a group, pass its profile ID followed by the group ID
+to `assign_optimization_profile_to_order_group_v5`. It sends both strings in
+one JSON body. Read `get_raw_resp()` to inspect the service reply, which the
+Python binding also permits as unparsed content.
 
 History accepts optional integer `order_id` and string `tracking_number`, for
 example `{"order_id":12345,"tracking_number":"tracking-reference"}`. Other
@@ -1226,6 +1229,7 @@ one action; the three field mutation actions change account definitions:
 ./build/test/OrdersV5 archive archive.json
 ./build/test/OrdersV5 search-platform search.json
 ./build/test/OrdersV5 groups groups.json
+./build/test/OrdersV5 assign-profile PROFILE_ID GROUP_ID
 ./build/test/OrdersV5 history history.json
 ./build/test/OrdersV5 platform-fields
 ./build/test/OrdersV5 fields
@@ -1825,6 +1829,66 @@ are strings. Set `ROUTE4ME_API_KEY` for webinar registration; it is optional for
 account registration. The example submits only the selected registration.
 Hosted CI builds the example and runs its no-argument usage and offline
 simulated-transport checks without creating accounts or registering attendees.
+
+### Optimization profiles
+
+The v5 optimization-profile methods use
+`https://wh.route4me.com/modules/api/v5.0/optimization-profiles` with the
+constructor's API key in the query:
+
+| Method | Request relative to that base |
+| --- | --- |
+| `get_optimization_profiles_v5()` | GET `/data-list` |
+| `get_optimization_profile_v5(id)` | GET `/{id}` |
+| `create_optimization_profile_v5(data)` | POST collection |
+| `update_optimization_profile_v5(id, data)` | PUT `/{id}` |
+| `delete_optimization_profile_v5(id)` | DELETE `/{id}` |
+| `save_optimization_profile_entities_v5(data)` | POST `/save-entities` |
+| `delete_optimization_profile_entities_v5(data)` | POST `/delete-entities` |
+
+IDs must be nonempty and are encoded as single path components. Create and
+update send the supplied JSON object unchanged, including explicit false,
+null and nested values. For example, a profile file can contain
+`{"profile_name":"Deliveries","is_default":false}`. The service validates
+profile fields; the SDK does not infer defaults or flatten the response.
+
+Entity operations accept an object with a nonempty `items` array of objects.
+A save file can contain
+`{"items":[{"guid":"eaa","id":"PROFILE_ID","parts":[{"guid":"pav","data":{"append_date_to_route_name":true}}]}]}`;
+parts may also contain `config`. A deletion file can contain
+`{"items":[{"id":"PROFILE_ID"}]}`. Item order, duplicates and nested data
+are preserved. Entity deletion is a POST with this body, distinct from deleting
+one profile with DELETE and a path ID.
+
+The list returns its `items` envelope, individual create/get/update replies
+retain `data`, and entity operations retain their `items` response. All replies
+remain accessible through `get_json_resp()` and `get_raw_resp()`. Profile DELETE
+requires boolean `status:true`; false returns `ERR_API`, and missing or
+incorrectly typed status returns `ERR_JSON`. HTTP failures, empty responses
+(including 202/204), malformed JSON and duplicate keys are errors. These methods
+do not retry writes or follow extra pages.
+
+The paths and response models follow the
+[.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/OptimizationProfileManagerV5.cs),
+[Python list endpoint](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/api_endpoints.py)
+and [cURL examples](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/OptimizationProfiles.md).
+The list endpoint is `/data-list`; entity paths are `/save-entities` and
+`/delete-entities`, replacing shortened paths in older operation catalogs.
+
+Set `ROUTE4ME_API_KEY`, then select exactly one action:
+
+```text
+./build/test/OptimizationProfiles list
+./build/test/OptimizationProfiles get PROFILE_ID
+./build/test/OptimizationProfiles create PROFILE.json
+./build/test/OptimizationProfiles update PROFILE_ID PROFILE.json
+./build/test/OptimizationProfiles delete PROFILE_ID
+./build/test/OptimizationProfiles save-entities ITEMS.json
+./build/test/OptimizationProfiles delete-entities ITEMS.json
+```
+
+Hosted CI builds the example and runs its no-argument usage check and
+deterministic simulated-transport regressions without provider calls.
 
 ### More examples
 
