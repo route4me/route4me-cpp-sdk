@@ -256,6 +256,12 @@ if(BUILD_TESTING)
             target_link_options(RouteListV5RequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteListV5RequestTest COMMAND RouteListV5RequestTest)
+
+            add_executable(RouteListingEndpointsRequestTest RouteListingEndpointsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteListingEndpointsRequestTest PRIVATE route4me)
+            target_link_options(RouteListingEndpointsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteListingEndpointsRequestTest COMMAND RouteListingEndpointsRequestTest)
         endif()
     endif()
 endif()
@@ -471,6 +477,13 @@ target_link_libraries(RouteListsV5 PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME RouteListsV5Usage COMMAND RouteListsV5)
     set_tests_properties(RouteListsV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteListsV5 ")
+endif()
+
+add_executable(RouteListingEndpoints RouteListingEndpoints.cpp)
+target_link_libraries(RouteListingEndpoints PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteListingEndpointsUsage COMMAND RouteListingEndpoints)
+    set_tests_properties(RouteListingEndpointsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteListingEndpoints ")
 endif()
 
 ADD_EXECUTABLE(RouteStatus RouteStatus.cpp)
