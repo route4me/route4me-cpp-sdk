@@ -131,6 +131,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME TelematicsErrorsRequestTest COMMAND TelematicsErrorsRequestTest)
 
+            add_executable(TelematicsGatewayRequestTest TelematicsGatewayRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(TelematicsGatewayRequestTest PRIVATE route4me)
+            target_link_options(TelematicsGatewayRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME TelematicsGatewayRequestTest COMMAND TelematicsGatewayRequestTest)
+
             add_executable(FacilityRequestTest FacilityRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(FacilityRequestTest PRIVATE route4me)
             target_link_options(FacilityRequestTest PRIVATE "${curl_wrap_flags}"
@@ -765,6 +771,10 @@ endif()
 
 ADD_EXECUTABLE(Telematics Telematics.cpp)
 TARGET_LINK_LIBRARIES(Telematics route4me)
+if(BUILD_TESTING)
+    add_test(NAME TelematicsUsage COMMAND Telematics)
+    set_tests_properties(TelematicsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: Telematics")
+endif()
 
 add_executable(OrdersV5 OrdersV5.cpp)
 target_link_libraries(OrdersV5 PRIVATE route4me)
