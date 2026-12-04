@@ -1,11 +1,16 @@
 #include <cstdlib>
 #include <iostream>
+#include <string_view>
 #include <route4me.h>
 
 int main(int argc, char** argv)
 {
-    if (argc != 2 || !*argv[1]) {
-        std::cout << "Usage: SingleAddressGeocoding ADDRESS\nSet ROUTE4ME_API_KEY.\n";
+    const bool autocomplete = argc == 5 && std::string_view(argv[1]) == "autocomplete" && *argv[2];
+    auto booleanFlag = [](std::string_view value) { return value == "true" || value == "false"; };
+    if (!((argc == 2 && *argv[1]) || (autocomplete && booleanFlag(argv[3]) && booleanFlag(argv[4])))) {
+        std::cout << "Usage: SingleAddressGeocoding ADDRESS\n"
+                  << "       SingleAddressGeocoding autocomplete ADDRESS INCLUDE_ADDRESS_BOOK INCLUDE_ORDERS\n"
+                  << "Use true or false for both flags and set ROUTE4ME_API_KEY.\n";
         return argc == 1 ? 0 : 2;
     }
     const char* key = std::getenv("ROUTE4ME_API_KEY");
@@ -17,7 +22,9 @@ int main(int argc, char** argv)
     int result;
     {
         CRoute4Me sdk(key);
-        result = sdk.geocode_address(argv[1]);
+        result = autocomplete
+            ? sdk.autocomplete_address(argv[2], std::string_view(argv[3]) == "true", std::string_view(argv[4]) == "true")
+            : sdk.geocode_address(argv[1]);
         if (result == 0) std::cout << sdk.get_json_resp().toStyledString();
         else std::cerr << "Geocoding request failed with SDK error " << result << '\n';
     }
