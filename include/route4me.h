@@ -222,6 +222,13 @@ public:
      */
     int resequence_route(const char* route_id, const char* optimize, bool disable_optimization = false);
 
+    /** Insert v5 route breaks. Supply route_id (string array), breaks (objects
+     * with string type, integer duration and integer-array params), and explicit
+     * boolean replace_existing_breaks. The body is copied unchanged. A boolean
+     * status=true response is required; no replacement default or retry is added.
+     */
+    int insert_route_breaks(const Json::Value& data);
+
     /** Read v5 routes through the collection POST, preserving an object body
      * and scalar query options such as limit/offset. The constructor key wins.
      */
@@ -358,6 +365,11 @@ public:
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int get_route_notes(const char* route_id, const char* destination_id);
+
+    /** List the v5 custom note types. The server returns an array. */
+    int get_custom_note_types_v5();
+    /** Submit a custom note type definition with its type and values as JSON. */
+    int create_custom_note_type_v5(const Json::Value& definition);
 
     /** \brief Set GPS point.
     * \param props api call parameters
@@ -1001,6 +1013,13 @@ public:
      */
     int create_master_route(const Json::Value& data);
     int create_route_schedule(const Json::Value& data);
+    /** List or create recurring schedule definitions. Responses include the data array. */
+    int get_schedules();
+    int create_schedule(const Json::Value& data);
+    /** Delete one schedule. Set with_routes explicitly to also delete its associated routes. */
+    int delete_schedule(const char* schedule_uid, bool with_routes = false);
+    /** Read generated route copies using route_id, schedule_id and route_date in a JSON object. */
+    int get_scheduled_route_copies(const Json::Value& selection);
     /** Check whether a route is a scheduled copy. Returns zero for either
      * boolean answer; read get_json_resp()["status"] for true/false. IDs are
      * nonempty and encoded as one path component. Malformed replies are errors.
@@ -1567,6 +1586,7 @@ private:
     int set_detected_destination_flag(const char* route_id, const char* destination_id,
                                       const char* field, bool value);
     int request_account_object(const char* endpoint, const char* shape_error);
+    int request_custom_note_types_v5(ReqType method, const Json::Value& definition);
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
                               const Json::Value& data, const char* suffix = "");
     int request_recurring_schedule(ReqType method, const char* endpoint, const char* id,
