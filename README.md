@@ -1672,6 +1672,17 @@ identifier and type (for example, `ipad`). The service can create a device
 record. In an application, read its JSON reply through `get_json_resp()`
 after `verify_device_license()` returns zero.
 
+Use `submit_user_license_purchase(purchase)` to submit an in-app purchase receipt.
+The JSON object must contain `member_id`, `session_guid`, `device_id`,
+`device_type`, `subscription_name`, `token`, `payload` and `format`. The SDK
+sends the object once and preserves the service's response bytes in
+`get_raw_resp()`. A zero return code means the service returned HTTP success.
+Use the response in the requested format to determine the purchase outcome.
+
+Set `ROUTE4ME_API_KEY` and run `SubmitUserLicensePurchase PURCHASE.json` to
+submit a receipt from a file. This operation can change the account's licenses.
+The older `purchase_user_license()` entry point retains its historical behavior.
+
 To authenticate a member, set `ROUTE4ME_API_KEY`, `ROUTE4ME_MEMBER_EMAIL`
 and `ROUTE4ME_MEMBER_PASSWORD` in the environment, then run
 `./build/test/Login authenticate`. The example prints the SDK request status.

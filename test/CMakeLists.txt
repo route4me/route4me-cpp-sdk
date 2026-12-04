@@ -95,6 +95,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME AccountProfileRequestTest COMMAND AccountProfileRequestTest)
 
+            add_executable(UserLicensePurchaseRequestTest UserLicensePurchaseRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(UserLicensePurchaseRequestTest PRIVATE route4me)
+            target_link_options(UserLicensePurchaseRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME UserLicensePurchaseRequestTest COMMAND UserLicensePurchaseRequestTest)
+
             add_executable(LocationCustomerListRequestTest LocationCustomerListRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(LocationCustomerListRequestTest PRIVATE route4me)
             target_link_options(LocationCustomerListRequestTest PRIVATE "${curl_wrap_flags}"
@@ -503,6 +509,13 @@ TARGET_LINK_LIBRARIES(GetStreetsZipHouse route4me)
 
 ADD_EXECUTABLE(PurchaseLicense PurchaseLicense.cpp)
 TARGET_LINK_LIBRARIES(PurchaseLicense route4me)
+
+add_executable(SubmitUserLicensePurchase SubmitUserLicensePurchase.cpp)
+target_link_libraries(SubmitUserLicensePurchase PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME SubmitUserLicensePurchaseUsage COMMAND SubmitUserLicensePurchase)
+    set_tests_properties(SubmitUserLicensePurchaseUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: SubmitUserLicensePurchase")
+endif()
 
 ADD_EXECUTABLE(VerifyDeviceLicense VerifyDeviceLicense.cpp)
 TARGET_LINK_LIBRARIES(VerifyDeviceLicense route4me)

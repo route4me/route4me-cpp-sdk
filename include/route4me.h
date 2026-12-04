@@ -928,6 +928,9 @@ public:
     */
     int purchase_user_license(Json::Value& body);
 
+    /** Submit a user license purchase receipt once. Read the service reply with get_raw_resp(). */
+    int submit_user_license_purchase(const Json::Value& purchase);
+
     /** \brief Purchase device license
      * \param - Json structure with device data
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
