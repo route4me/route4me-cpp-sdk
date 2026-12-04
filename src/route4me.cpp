@@ -5789,6 +5789,30 @@ int CRoute4Me::register_telematics_member(Json::Int64 member_id)
     return m_err_code;
 }
 
+int CRoute4Me::register_telematics_vendor_account(Json::Int64 member_id, bool is_virtual)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "a Route4Me API key is required for vendor registration";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    query["member_id"] = std::to_string(member_id);
+    query["is_virtual"] = is_virtual ? "true" : "false";
+    Json::Value body;
+    if (!request_json(REQ_GET, "https://production-api-telematics.route4me.com/api", query, body,
+                      JsonResponseMode::strict)) return m_err_code;
+    const auto& reply = m_json_resp;
+    if (!reply.isObject() || !reply["api_token"].isString()) {
+        m_err_msg = "expected a telematics vendor account response with an API token";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::request_telematics_connection(ReqType method, const char* api_token,
                                             const char* connection_token, const Json::Value& data,
                                             bool single_connection)
@@ -6812,6 +6836,132 @@ int CRoute4Me::update_address(const char* route_id, const char* destination_id, 
     Json::Value body(data);
     request_json(REQ_PUT, R4_ADDRESS_HOST, query, body, JsonResponseMode::strict);
     return m_err_code;
+}
+
+int CRoute4Me::request_destination_query_v5(DestinationQuery operation, const std::string& selector, const Json::Value& data)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    const bool item = operation == DestinationQuery::item;
+    const bool order = operation == DestinationQuery::by_order;
+    const bool label = operation == DestinationQuery::label;
+    const bool columns = operation == DestinationQuery::columns;
+    const bool edit = operation == DestinationQuery::edit_columns;
+    const bool list = operation == DestinationQuery::list;
+    const bool sequence = operation == DestinationQuery::sequence;
+    if (m_key.empty() || ((item || order || label || columns) && selector.empty())) {
+        m_err_msg = "expect API key and nonempty destination query selector";
+        return m_err_code = ERR_PARAM;
+    }
+    const auto strings = [](const Json::Value& value) {
+        if (!value.isArray()) return false;
+        for (const auto& entry : value) if (!entry.isString()) return false;
+        return true;
+    };
+    if ((edit || list || sequence) && !data.isObject()) {
+        m_err_msg = "expect a destination request object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (list && (!data.isMember("filters") || !data["filters"].isObject())) {
+        m_err_msg = "expect destination list filters as an object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (edit && (!data.isMember("columns_configurator_key") || !data["columns_configurator_key"].isString() ||
+            data["columns_configurator_key"].asString().empty() || !data.isMember("order") || !strings(data["order"]))) {
+        m_err_msg = "expect columns_configurator_key and a string-array order";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (sequence) {
+        bool valid = data.isMember("coordinates") && data["coordinates"].isArray() && !data["coordinates"].empty();
+        if (valid) for (const auto& point : data["coordinates"])
+            valid = valid && point.isObject() && point.isMember("lat") && point["lat"].isNumeric() &&
+                point.isMember("lng") && point["lng"].isNumeric();
+        if (!valid) {
+            m_err_msg = "expect nonempty coordinates with numeric lat and lng";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (label) query["label_code"] = selector;
+    if (columns) query["columns_configurator_key"] = selector;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://wh.route4me.com/modules/api/v5.0/route-destinations");
+    if (item || order) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, selector, encoded)) {
+            m_err_msg = "cannot encode destination query identifier";
+            return m_err_code = ERR_CURL;
+        }
+        url += order ? "/order/" : "/";
+        url += encoded;
+    } else if (label) url += "/sorting";
+    else if (columns || edit) url += "/columns";
+    else if (list) url += "/list";
+    else if (sequence) url += "/sequence";
+    else url += "/list/fields";
+    const auto method = edit ? REQ_PUT : (list || sequence) ? REQ_POST : REQ_GET;
+    Json::Value body(data);
+    if (!request_json(method, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    bool valid = reply.isObject();
+    if (valid) {
+        if (order || list) valid = reply["items"].isArray();
+        else if (columns) valid = reply["categories"].isArray() && strings(reply["order"]) && strings(reply["default_order"]);
+        else if (edit) valid = strings(reply["order"]);
+        else if (operation == DestinationQuery::fields) valid = reply["fields"].isArray();
+        else if (sequence) {
+            valid = reply["optimized_sequence"].isArray();
+            if (valid) for (const auto& index : reply["optimized_sequence"])
+                valid = valid && (index.type() == Json::intValue || index.type() == Json::uintValue) &&
+                    (index.type() != Json::intValue || index.asInt64() >= 0);
+        }
+    }
+    if (!valid) {
+        m_err_msg = "unexpected destination query response shape";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_route_destination_v5(const std::string& destination_id)
+{
+    return request_destination_query_v5(DestinationQuery::item, destination_id, Json::Value());
+}
+
+int CRoute4Me::get_route_destination_by_label_v5(const std::string& label_code)
+{
+    return request_destination_query_v5(DestinationQuery::label, label_code, Json::Value());
+}
+
+int CRoute4Me::get_route_destinations_by_order_v5(const std::string& order_uuid)
+{
+    return request_destination_query_v5(DestinationQuery::by_order, order_uuid, Json::Value());
+}
+
+int CRoute4Me::get_route_destination_columns_v5(const std::string& columns_configurator_key)
+{
+    return request_destination_query_v5(DestinationQuery::columns, columns_configurator_key, Json::Value());
+}
+
+int CRoute4Me::get_route_destination_fields_v5()
+{
+    return request_destination_query_v5(DestinationQuery::fields, "", Json::Value());
+}
+
+int CRoute4Me::get_route_destinations_list_v5(const Json::Value& data)
+{
+    return request_destination_query_v5(DestinationQuery::list, "", data);
+}
+
+int CRoute4Me::get_route_destination_sequence_v5(const Json::Value& data)
+{
+    return request_destination_query_v5(DestinationQuery::sequence, "", data);
+}
+
+int CRoute4Me::update_route_destination_columns_v5(const Json::Value& data)
+{
+    return request_destination_query_v5(DestinationQuery::edit_columns, "", data);
 }
 
 int CRoute4Me::get_address(const char* route_id, const char* dest_id)
