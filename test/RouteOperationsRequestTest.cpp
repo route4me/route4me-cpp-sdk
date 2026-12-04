@@ -100,7 +100,7 @@ bool existingOperations(CRoute4Me& sdk)
     if (sdk.get_street_address(121) != 0 || !matches("GET",
         "https://rapid.route4me.com/street_data/121/?api_key=key%26value", Json::Value(), false)) return false;
     Json::Value recompute, recomputeQuery;
-    recompute["parameters"]["member_id"] = Json::UInt64(5000000000ULL);
+    recompute["parameters"]["member_id"] = Json::Int64(5000000000LL);
     recomputeQuery["recompute_directions"] = 1;
     const auto originalRecompute = recompute, originalQuery = recomputeQuery;
     response = R"({"route_id":"r","directions":[{"text":"Recomputed"}]})";
@@ -109,7 +109,7 @@ bool existingOperations(CRoute4Me& sdk)
         "?api_key=key%26value&recompute_directions=1&route_id=r%20%2F%26", recompute)) return false;
     Json::Value addressBody;
     addressBody["parameters"]["route_name"] = "Kept";
-    addressBody["addresses"][0]["route_destination_id"] = Json::UInt64(5000000000ULL);
+    addressBody["addresses"][0]["route_destination_id"] = Json::Int64(5000000000LL);
     addressBody["addresses"][0]["sequence_no"] = 2;
     const auto originalAddressBody = addressBody;
     if (sdk.update_address("r /&", "5000000000", addressBody) != 0 || addressBody != originalAddressBody ||
