@@ -817,6 +817,14 @@ Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
 `OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
 offline request/error/reuse fixtures and the example's no-argument usage.
 
+Download an OA member analysis report with
+`download_oa_analysis_report(member_id, from_ts, trim_ts, format)` or compare
+routes with `download_oa_routes_comparison_report(analyzed_route_id, format)`.
+Both accept CSV and XLS. Member reports also accept PDF. Pass lowercase format
+names and read the bytes with `get_raw_resp()`. With `ROUTE4ME_API_KEY` set,
+`OAAnalysisDownloads member MEMBER_ID FROM_TS TRIM_TS xls` and
+`OAAnalysisDownloads compare ANALYZED_ROUTE_ID csv` print the download size.
+
 `get_oa_system_algos()` lists system algorithms using GET
 `https://oa.route4me.com/api/v1/algos/` with the constructor API key in the query.
 This is the literal host and trailing-slash path from the pinned

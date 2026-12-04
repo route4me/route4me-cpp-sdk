@@ -4824,6 +4824,53 @@ int CRoute4Me::detect_oa_stops(const Json::Value& trace_data)
     return m_err_code;
 }
 
+int CRoute4Me::download_oa_analysis_report(Json::Int64 member_id, Json::Int64 from_ts, Json::Int64 trim_ts,
+                                         const std::string& format)
+{
+    Json::Value query(Json::objectValue);
+    query["member_id"] = std::to_string(member_id);
+    query["from_ts"] = std::to_string(from_ts);
+    query["trim_ts"] = std::to_string(trim_ts);
+    return download_oa_analysis(nullptr, format, query);
+}
+
+int CRoute4Me::download_oa_routes_comparison_report(const std::string& analyzed_route_id, const std::string& format)
+{
+    Json::Value query(Json::objectValue);
+    return download_oa_analysis(&analyzed_route_id, format, query);
+}
+
+int CRoute4Me::download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (!validate(query)) return m_err_code;
+    if (m_key.empty() || (route_id && route_id->empty())) {
+        m_err_msg = "supply an API key and, for comparisons, an analyzed route ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (format != "csv" && format != "xls" && (route_id || format != "pdf")) {
+        m_err_msg = "unsupported OA report download format";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string url("https://oa.route4me.com/api/v1/analysis/");
+    if (route_id) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, *route_id, encoded)) {
+            m_err_msg = "cannot encode analyzed route ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "routes_comparison/" + encoded + "/";
+        query["analyzed_route_id"] = *route_id;
+    }
+    url += "download/report";
+    query["api_key"] = m_key;
+    query["format"] = format;
+    Json::Value body;
+    perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr, false, JsonResponseMode::report_download);
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_system_algos()
 {
     m_json_resp = Json::Value();
@@ -6162,7 +6209,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
     const bool strict_json_response = mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count ||
                                       mode == JsonResponseMode::json_value;
-    const bool raw_response = mode == JsonResponseMode::raw;
+    const bool report_download = mode == JsonResponseMode::report_download;
+    const bool raw_response = mode == JsonResponseMode::raw || report_download;
     if (!m_curl) {
         m_err_code = ERR_CURL;
         m_err_msg = "cannot init curl lib";
@@ -6191,7 +6239,18 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         payload = Json::FastWriter().write(content);
 
     std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(nullptr, curl_slist_free_all);
-    if (json_headers) {
+    if (report_download) {
+        const std::string format = props["format"].asString();
+        const char* accept = "Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        if (format == "csv") accept = "Accept: text/csv";
+        if (format == "pdf") accept = "Accept: application/pdf";
+        headers.reset(curl_slist_append(nullptr, accept));
+        if (!headers) {
+            m_err_msg = curl_easy_strerror(CURLE_OUT_OF_MEMORY);
+            m_err_code = ERR_CURL;
+            return false;
+        }
+    } else if (json_headers) {
         // libcurl supplies the multipart Content-Type and boundary for MIME
         // forms. New form calls request a JSON response without overriding it.
         const char* content_type = form ? nullptr : encoded_form ?
