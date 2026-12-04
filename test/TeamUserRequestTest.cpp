@@ -10,9 +10,10 @@ namespace {
 using namespace simulated_curl;
 const std::string endpoint = "https://wh.route4me.com/modules/api/v5.0/team/users";
 
-bool matches(const std::string& method, const std::string& path = "", const Json::Value& body = Json::Value())
+bool matches(const std::string& method, const std::string& path = "", const Json::Value& body = Json::Value(),
+             const std::string& base = endpoint)
 {
-    if (captured.method != method || captured.url != endpoint + path + "?api_key=key%26value" || !detached() ||
+    if (captured.method != method || captured.url != base + path + "?api_key=key%26value" || !detached() ||
         usedHeaderCallback ||
         captured.headers != std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"})
         return false;
@@ -23,6 +24,48 @@ bool matches(const std::string& method, const std::string& path = "", const Json
     std::string errors;
     std::istringstream input(captured.payload);
     return Json::parseFromStream(reader, input, &decoded, &errors) && decoded == body;
+}
+
+bool v4MemberWrites(CRoute4Me& sdk)
+{
+    const std::string base = "https://api.route4me.com/api.v4/user.php";
+    Json::Value member(Json::objectValue);
+    member["member_first_name"] = "Synthetic member";
+    member["custom_data"]["extension"] = Json::Value();
+    member["is_readonly"] = false;
+    const auto original = member;
+    response = R"({"member_id":5000000000})";
+    if (sdk.create_user_v4(member) != 0 || !matches("POST", "", original, base) || member != original)
+        return false;
+    member["member_id"] = "00042";
+    const auto update = member;
+    if (sdk.update_user_v4(member) != 0 || !matches("PUT", "", update, base) || member != update)
+        return false;
+    Json::Value deletion(Json::objectValue);
+    deletion["member_id"] = Json::UInt64(5000000000ULL);
+    response = R"({"status":true,"extra":null})";
+    if (sdk.delete_user_v4(deletion["member_id"]) != 0 || !matches("DELETE", "", deletion, base) ||
+        !sdk.get_json_resp().isMember("extra"))
+        return false;
+    const auto before = transfers;
+    if (sdk.create_user_v4(Json::Value(Json::arrayValue)) != CRoute4Me::ERR_PARAM_TP ||
+        sdk.update_user_v4(original) != CRoute4Me::ERR_PARAM || sdk.delete_user_v4(false) != CRoute4Me::ERR_PARAM ||
+        sdk.delete_user_v4(-1) != CRoute4Me::ERR_PARAM || sdk.delete_user_v4("") != CRoute4Me::ERR_PARAM ||
+        transfers != before)
+        return false;
+    response = R"({"status":false})";
+    if (sdk.delete_user_v4("00042") != CRoute4Me::ERR_API) return false;
+    response = R"({"status":1})";
+    if (sdk.delete_user_v4("00042") != CRoute4Me::ERR_JSON) return false;
+    status = 403;
+    if (sdk.update_user_v4(member) != CRoute4Me::ERR_HTTP) return false;
+    status = 200;
+    response = "[] trailing";
+    if (sdk.create_user_v4(original) != CRoute4Me::ERR_JSON) return false;
+    response = R"({"status":true})";
+    deletion["member_id"] = "00042";
+    return sdk.delete_user_v4("00042") == 0 && matches("DELETE", "", deletion, base) &&
+        transfers == before + 5;
 }
 
 bool requests(CRoute4Me& sdk)
@@ -152,6 +195,7 @@ int main()
         if (!passed) std::cerr << "Team user request contract failed\n";
         if (passed) { passed = validation(sdk); if (!passed) std::cerr << "Team user validation failed\n"; }
         if (passed) { passed = errorsAndReuse(sdk); if (!passed) std::cerr << "Team user errors or reuse failed\n"; }
+        if (passed) { passed = v4MemberWrites(sdk); if (!passed) std::cerr << "V4 member write failed\n"; }
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
