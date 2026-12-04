@@ -792,6 +792,8 @@ public:
 
     /** Read the authenticated account profile. The returned object can include credentials. */
     int get_account_profile_v5();
+    /** Read the capability object for the constructor's API key. */
+    int get_member_capabilities_v4();
     /** Read the account owner's preferred_units using the profile's root_member_id.
     * On success, unit contains the string from the owner record. On error, unit is unchanged.
     */
@@ -902,6 +904,22 @@ public:
      * Uses /team/bulk-insert with constructor API-key query authentication.
      */
     int bulk_create_team_users(const Json::Value& users, const char* conflicts = nullptr);
+
+    /** Register an account with URL-encoded string form fields (wire names).
+     * Missing format defaults to json; other formats are rejected. No terms,
+     * password confirmation or plan is supplied automatically. Query options
+     * include string plan and integer member_type; the constructor key wins.
+     * Success requires boolean status=true; full response remains available.
+     */
+    int register_account(const Json::Value& fields);
+    int register_account(const Json::Value& fields, const Json::Value& options);
+
+    /** Register for a webinar with URL-encoded string form fields.
+     * Required wire names: email_address, first_name, last_name, phone_number,
+     * company_name, member_id and webiinar_date (the documented spelling).
+     * Success requires boolean status=true. No request is retried.
+     */
+    int register_for_webinar(const Json::Value& fields);
 
     /** \brief authentification of user
      * \param - structure with user credentials
@@ -1049,6 +1067,13 @@ public:
      * \return \c 0 if the response was successfully received, \c error code if an error occurred.
      */
     int get_subusers();
+
+    /** Create a v4 member with a JSON object of member fields. */
+    int create_user_v4(const Json::Value& member);
+    /** Update a v4 member. The JSON object must include member_id. */
+    int update_user_v4(const Json::Value& member);
+    /** Delete one v4 member. Accepts a positive integer or a nonempty string ID. */
+    int delete_user_v4(const Json::Value& member_id);
 
     /**
      * \brief Validate session
@@ -1311,7 +1336,9 @@ protected:
 private:
     int request_location_type_v5(ReqType method, const char* location_type_id,
                                  const Json::Value& data, bool collection = false);
+    int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
+    int write_user_v4(ReqType method, const Json::Value& member);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
@@ -1350,7 +1377,8 @@ private:
                       JsonResponseMode mode = JsonResponseMode::normal);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
-                         JsonResponseMode mode = JsonResponseMode::normal);
+                         JsonResponseMode mode = JsonResponseMode::normal,
+                         const std::string* encoded_form = nullptr);
 
 public:
     static key2tp get_route_q_req[], set_gps_req[], get_route_address_req[],\

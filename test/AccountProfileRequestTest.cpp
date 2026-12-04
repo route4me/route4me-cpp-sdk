@@ -93,6 +93,16 @@ bool sessionStatus(CRoute4Me& sdk)
 
 bool check(CRoute4Me& sdk)
 {
+    const std::string capabilities = "https://api.route4me.com/api/member/capabilities.php?api_key=test%26key";
+    const std::string fields = R"({"avoid":["tolls"],"features":{"commercial":false},"extension":null})";
+    plan({{capabilities, fields}});
+    if (sdk.get_member_capabilities_v4() != 0 || !complete() || sdk.get_raw_resp() != fields ||
+        !sdk.get_json_resp().isMember("extension") || sdk.get_json_resp()["features"]["commercial"] != false)
+        return false;
+    plan({{capabilities, "[]"}});
+    if (sdk.get_member_capabilities_v4() != CRoute4Me::ERR_JSON || !complete()) return false;
+    plan({{capabilities, "{}", 403}});
+    if (sdk.get_member_capabilities_v4() != CRoute4Me::ERR_HTTP || !complete()) return false;
     plan({{profile, account}});
     if (sdk.get_account_profile_v5() != 0 || !complete() || sdk.get_raw_resp() != account ||
         sdk.get_json_resp()["extra"] != false)
