@@ -3095,6 +3095,122 @@ int CRoute4Me::get_hybrid_optimization(const char* target_date_string, int timez
     return m_err_code;
 }
 
+int CRoute4Me::create_pod_workflow(const Json::Value& data)
+{
+    return request_pod_workflow(REQ_POST, nullptr, data);
+}
+
+int CRoute4Me::get_pod_workflows()
+{
+    return get_pod_workflows(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_pod_workflows(const Json::Value& options)
+{
+    return request_pod_workflow(REQ_GET, nullptr, options);
+}
+
+int CRoute4Me::get_pod_workflow(const std::string& workflow_guid)
+{
+    return request_pod_workflow(REQ_GET, &workflow_guid, Json::Value());
+}
+
+int CRoute4Me::update_pod_workflow(const std::string& workflow_guid, const Json::Value& data)
+{
+    return request_pod_workflow(REQ_PUT, &workflow_guid, data);
+}
+
+int CRoute4Me::delete_pod_workflow(const std::string& workflow_guid)
+{
+    return request_pod_workflow(REQ_DELETE, &workflow_guid, Json::Value());
+}
+
+int CRoute4Me::request_pod_workflow(ReqType method, const std::string* workflow_guid, const Json::Value& values)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty() || (workflow_guid && workflow_guid->empty())) {
+        m_err_msg = "an API key and a nonempty GUID for item operations are required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body;
+    const bool list = method == REQ_GET && !workflow_guid;
+    if (list) {
+        if (!values.isObject()) {
+            m_err_msg = "expect a POD workflow options object";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        for (auto it = values.begin(); it != values.end(); ++it) {
+            const auto name = it.name();
+            if (name == "api_key") continue;
+            if (name == "per_page") {
+                if (it->type() != Json::intValue && it->type() != Json::uintValue) {
+                    m_err_msg = "POD per_page must be a JSON integer";
+                    return m_err_code = ERR_PARAM_TP;
+                }
+                query[name] = it->asString();
+            } else if (name == "cursor" || name == "search_query") {
+                if (!it->isString()) {
+                    m_err_msg = "POD cursor and search_query must be strings";
+                    return m_err_code = ERR_PARAM_TP;
+                }
+                query[name] = *it;
+            } else if (name == "order_by") {
+                if (!it->isArray()) {
+                    m_err_msg = "POD order_by must be an array of string pairs";
+                    return m_err_code = ERR_PARAM_TP;
+                }
+                for (Json::ArrayIndex index = 0; index < it->size(); ++index) {
+                    const auto& pair = (*it)[index];
+                    if (!pair.isArray() || pair.size() != 2 || !pair[0].isString() || !pair[1].isString()) {
+                        m_err_msg = "POD order_by entries must be two-string arrays";
+                        return m_err_code = ERR_PARAM_TP;
+                    }
+                    const auto prefix = "order_by[" + std::to_string(index) + "]";
+                    query[prefix + "[0]"] = pair[0];
+                    query[prefix + "[1]"] = pair[1];
+                }
+            } else {
+                m_err_msg = "unsupported POD workflow list option";
+                return m_err_code = ERR_PARAM;
+            }
+        }
+    } else if (method == REQ_POST || method == REQ_PUT) {
+        if (!values.isObject()) {
+            m_err_msg = "expect a POD workflow object";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        body = values;
+    }
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url = "https://wh.route4me.com/modules/api/v5.0/workflows";
+    if (workflow_guid) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, *workflow_guid, encoded)) {
+            m_err_msg = "cannot encode POD workflow GUID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    }
+    if (!request_json(method, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (method == REQ_DELETE) {
+        if (!reply.isObject() || !reply["status"].isBool()) {
+            m_err_msg = "expect a POD deletion object with boolean status";
+            return m_err_code = ERR_JSON;
+        }
+        if (!reply["status"].asBool()) {
+            m_err_msg = "POD workflow deletion failed";
+            return m_err_code = ERR_API;
+        }
+    } else if (!reply.isObject() || (list ? !reply["data"].isArray() : !reply["data"].isObject())) {
+        m_err_msg = "unexpected POD workflow data envelope";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::request_optimization_profile_v5(ReqType method, const char* profile_id,
                                               const Json::Value& data, const char* collection_path)
 {
