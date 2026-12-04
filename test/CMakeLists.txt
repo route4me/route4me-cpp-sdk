@@ -172,6 +172,12 @@ if(BUILD_TESTING)
             target_link_options(SaveGeocodedRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME SaveGeocodedRequestTest COMMAND SaveGeocodedRequestTest)
+
+            add_executable(DestinationStatusVariantsRequestTest DestinationStatusVariantsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DestinationStatusVariantsRequestTest PRIVATE route4me)
+            target_link_options(DestinationStatusVariantsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DestinationStatusVariantsRequestTest COMMAND DestinationStatusVariantsRequestTest)
         endif()
     endif()
 endif()
@@ -234,6 +240,13 @@ endif()
 
 ADD_EXECUTABLE(AddressBook AddressBook.cpp)
 TARGET_LINK_LIBRARIES(AddressBook route4me)
+
+add_executable(DestinationStatusVariants DestinationStatusVariants.cpp)
+target_link_libraries(DestinationStatusVariants PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DestinationStatusVariantsUsage COMMAND DestinationStatusVariants)
+    set_tests_properties(DestinationStatusVariantsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DestinationStatusVariants ")
+endif()
 
 ADD_EXECUTABLE(AddressBookOperations AddressBookOperations.cpp)
 TARGET_LINK_LIBRARIES(AddressBookOperations route4me)
