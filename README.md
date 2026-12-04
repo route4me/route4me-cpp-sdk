@@ -2158,6 +2158,56 @@ replacement of existing breaks. The example prints only status, and without
 arguments only usage. Hosted offline fixtures cover every listed type, response
 errors and request reuse with dummy credentials and simulated transport.
 
+### Route filtering and insertion lookup
+
+`get_routes_by_filter_v51(body)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.1/routes`. Put filters, timezone,
+ordering and pagination in the object. The complete object response with its
+`data` array, page links, metadata and route IDs is retained. This is distinct
+from the v5.0 route collection/list and webapi endpoints.
+
+`lookup_routes_for_new_destination_v5(body)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.0/routes/lookup-for-new-destination`.
+It returns a candidate array with predicted insertion metrics. It does not
+insert a destination or choose a candidate automatically. Supply the location,
+insertion mode and ranking options, using a scheduled date or explicit route
+IDs as appropriate. Both methods copy the whole object unchanged, add only the
+constructor key in the query, and leave field/range validation to the service.
+No defaults, automatic pagination or follow-up writes are added.
+
+The pinned [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs)
+and [request models](https://github.com/route4me/route4me-net-core/tree/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5)
+define these two distinct operations. Java's timezone route search and dynamic
+insertion lookup use the same respective paths. Official cURL
+[filter](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/get_routes_by_timezone.sh)
+and [lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/lookup_route_for_new_destination.sh)
+requests confirm JSON bodies and API-key query authentication.
+
+`RouteFilterLookup` prints usage without arguments. To explicitly submit a query,
+set `ROUTE4ME_API_KEY` and select one action:
+
+```sh
+./build/test/RouteFilterLookup filter FILTER.json
+./build/test/RouteFilterLookup lookup LOOKUP.json
+```
+
+For example, `FILTER.json` can contain:
+
+```json
+{"filters":{"schedule_date":["2030-01-01","2030-01-31"]},"timezone":"UTC","page":1,"per_page":30,"order_by":[["route_created_unix","desc"]]}
+```
+
+And `LOOKUP.json` can contain:
+
+```json
+{"route_info_server":"v5","scheduled_for":"2030-01-01","lat":39.96,"lng":-83.01,"insert_mode":"optimal_anywhere","recommend_by":"duration","lookup_results_limit":5}
+```
+
+Both calls use strict HTTP/JSON handling, preserve complete raw/parsed replies,
+and reject an unexpected response shape. `RouteFilterLookupRequestTest` uses
+the shared simulated transport for request/body preservation, errors and reuse;
+hosted checks also build the example and exercise its usage without a key.
+
 ### V5 route lists and datatables
 
 Two further listing contracts are exposed explicitly:
