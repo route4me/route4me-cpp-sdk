@@ -1067,6 +1067,19 @@ public:
      */
     int get_oa_depot(const std::string& depot_id);
 
+    /** List detected routes for an integer member ID. timestamps must contain
+     * integer timestamp_from and timestamp_to. Uses the constructor query key
+     * and preserves the full response object with its data array.
+     */
+    int get_oa_detected_routes(const Json::Value& member_id, const Json::Value& timestamps);
+    /** Read a detected route using its nonempty internal ID as one encoded path
+     * component. The published example uses a text ID. Timestamps are optional;
+     * when supplied, timestamp_from and timestamp_to must be JSON integers.
+     */
+    int get_oa_detected_route(const Json::Value& member_id, const std::string& internal_route_id);
+    int get_oa_detected_route(const Json::Value& member_id, const std::string& internal_route_id,
+                              const Json::Value& timestamps);
+
     /** Read the OA activity feed with an unchanged filter object.
     * Supported filters: integer from_ts and trim_ts (Unix seconds), nonnegative
     * integer offset and limit, string type, and boolean hidden. Unknown filters
@@ -1726,6 +1739,7 @@ private:
                                         const Json::Value& data, const char* collection_path = nullptr);
     int request_optimization_profile_entities_v5(const char* path, const Json::Value& data);
     int get_automatic_territories_job(const char* operation, const char* job_id);
+    int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download };
@@ -1746,7 +1760,8 @@ private:
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
-    int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
+    int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
+                                   const Json::Value& timestamps, bool single);
     int request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
