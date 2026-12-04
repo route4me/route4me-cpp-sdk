@@ -1108,6 +1108,23 @@ public:
      */
     int get_oa_depot(const std::string& depot_id);
 
+    /** List OA member devices with optional documented search, integer time and
+    * pagination filters. The all-members collection also accepts member_id.
+    * An empty search string is omitted. Preserves the complete data-array
+    * envelope and any metadata without fetching further pages.
+    */
+    int get_oa_user_member_devices(const Json::Value& filters = Json::Value(Json::objectValue));
+
+    /** List devices for one integer member ID, with the same optional filters
+    * except member_id. The constructor API key is used in the query.
+    */
+    int get_oa_member_devices(Json::Int64 member_id, const Json::Value& filters = Json::Value(Json::objectValue));
+
+    /** Read a device track as a complete JSON array. The nonempty device ID is
+    * encoded as one path component; no timestamp filters or follow-up calls are added.
+    */
+    int get_oa_member_device_track(const std::string& device_id);
+
     /** Read planned, actual or combined data from the OA route-data proxy.
      * Planned data uses a route ID; actual/combined use an analyzed-route ID.
      * IDs must be nonempty and are encoded as one path component. Complete
@@ -1818,6 +1835,8 @@ private:
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
+    enum class OADeviceRead { all_devices, member_devices, track };
+    int request_oa_device_read(OADeviceRead operation, std::string identifier, const Json::Value& filters);
     int request_oa_route_data(const char* kind, const std::string& id);
     int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
                                    const Json::Value& timestamps, bool single);

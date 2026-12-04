@@ -1073,6 +1073,39 @@ The example reports only completion or an error code, since gateway responses ca
 contain credentials. CI runs only its no-argument usage path; offline request tests use
 synthetic tokens and never contact Route4Me or a telematics provider.
 
+## OA member devices
+
+These methods read devices and track points with the constructor's API key.
+Each call makes one GET request to `https://oa.route4me.com/api/v1/user/`.
+
+| Method | Path | JSON result |
+| --- | --- | --- |
+| `get_oa_user_member_devices(filters)` | `members/devices` | Object with a `data` array |
+| `get_oa_member_devices(member_id, filters)` | `members/{member_id}/devices` | Object with a `data` array |
+| `get_oa_member_device_track(device_id)` | `members/devices/{device_id}/track` | Array of track points |
+
+Both lists accept an optional JSON object. Use `search` for a device alias or
+external ID. An empty string omits the search filter. Use integer `offset` and
+`limit` for pagination. Timestamp filters
+use integer Unix seconds. The supported pairs are `created_time_from_ts` and
+`created_time_trim_ts`, `last_moved_at_from_ts` and `last_moved_at_trim_ts`,
+and `last_position_received_from_ts` and `last_position_received_trim_ts`.
+The all-members list also accepts an integer `member_id` filter. The scoped
+list takes its member ID as a signed 64-bit argument. A track lookup takes a
+nonempty string device ID. Read the full result with `get_json_resp()`.
+[All-member filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_members_devices.json),
+[member filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_devices.json),
+[track request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_track.sh).
+
+Set `ROUTE4ME_API_KEY` and use one of the following commands. The example
+prints the number of devices or track points returned.
+
+```text
+OAMemberDevices list [FILTERS.json]
+OAMemberDevices member MEMBER_ID [FILTERS.json]
+OAMemberDevices track DEVICE_ID
+```
+
 ## Vendor catalogs
 
 The vendor catalog methods use `https://telematics.route4me.com/api/vendors.php`:
