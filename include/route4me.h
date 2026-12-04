@@ -1419,6 +1419,8 @@ public:
      * \return \c 0 if the response was successfully received, \c error code if an error occurred.
      */
     int validate_session(const char* session_id, const char* member_id, const char* format = "json");
+    /** Expire the supplied member session and read the JSON reply through get_json_resp(). */
+    int expire_member_session(const std::string& session_guid, const std::string& user_id);
 
     /** \brief Get configuration data
      * \param key - get all configuration data if NULL

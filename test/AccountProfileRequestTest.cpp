@@ -103,6 +103,26 @@ bool sessionStatus(CRoute4Me& sdk)
     return true;
 }
 
+bool expireSession(CRoute4Me& sdk)
+{
+    const std::string url = "https://api.route4me.com/datafeed/session/expire_session.php"
+        "?api_key=test%26key&format=json&session_guid=sample%20%26%2F&user_id=0005";
+    plan({});
+    if (sdk.expire_member_session("", "0005") != CRoute4Me::ERR_PARAM ||
+        sdk.expire_member_session("sample", "") != CRoute4Me::ERR_PARAM || !complete()) return false;
+    for (const char* value : {"true", R"({"extra":null})"}) {
+        plan({{url, value}});
+        if (sdk.expire_member_session("sample &/", "0005") != 0 || sdk.get_raw_resp() != value ||
+            usedVerbose || !complete()) return false;
+    }
+    plan({{url, "invalid JSON"}});
+    if (sdk.expire_member_session("sample &/", "0005") != CRoute4Me::ERR_JSON || !complete()) return false;
+    plan({{url, "{}", 403}});
+    if (sdk.expire_member_session("sample &/", "0005") != CRoute4Me::ERR_HTTP || !complete()) return false;
+    plan({{url, "[]"}});
+    return sdk.expire_member_session("sample &/", "0005") == 0 && sdk.get_json_resp().isArray() && complete();
+}
+
 bool check(CRoute4Me& sdk)
 {
     const std::string settings = "https://wh.route4me.com/modules/api/v5.0/member-configuration-settings?api_key=test%26key";
@@ -182,7 +202,8 @@ int main()
     {
         CRoute4Me sdk("test&key");
         simulated_curl::onRequest = reply;
-        passed = check(sdk) && memberReads(sdk) && sessionStatus(sdk);
+        CRoute4Me verboseSdk("test&key", true);
+        passed = check(sdk) && memberReads(sdk) && sessionStatus(sdk) && expireSession(verboseSdk);
         simulated_curl::onRequest = nullptr;
     }
     CRoute4Me::cleanup();
