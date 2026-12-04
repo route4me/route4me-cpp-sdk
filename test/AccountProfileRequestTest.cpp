@@ -77,6 +77,20 @@ bool memberReads(CRoute4Me& sdk)
     return sdk.get_subusers() == 0 && complete();
 }
 
+bool sessionStatus(CRoute4Me& sdk)
+{
+    const std::string url = "https://www.route4me.com/datafeed/session/validate_session.php"
+        "?api_key=test%26key&format=json&member_id=005&session_guid=session%20%26%2F%2B";
+    for (bool authenticated : {true, false}) {
+        const std::string response = authenticated ? R"({"authenticated":true})" : R"({"authenticated":false})";
+        plan({{url, response, 200, CURLE_OK, false}});
+        if (sdk.validate_session("session &/+", "005") != 0 || !complete() ||
+            sdk.get_json_resp()["authenticated"] != authenticated)
+            return false;
+    }
+    return true;
+}
+
 bool check(CRoute4Me& sdk)
 {
     plan({{profile, account}});
@@ -120,7 +134,7 @@ int main()
     {
         CRoute4Me sdk("test&key");
         simulated_curl::onRequest = reply;
-        passed = check(sdk) && memberReads(sdk);
+        passed = check(sdk) && memberReads(sdk) && sessionStatus(sdk);
         simulated_curl::onRequest = nullptr;
     }
     CRoute4Me::cleanup();

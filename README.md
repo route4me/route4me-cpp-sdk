@@ -1041,6 +1041,12 @@ Set `ROUTE4ME_API_KEY` and run `MemberReads get MEMBER_ID`,
 `MemberReads page 10 5` or `MemberReads subusers`. The example prints
 the response size or member ID.
 
+`validate_session(session_guid, member_id)` uses the session-validation endpoint
+at `/datafeed/session/validate_session.php`. A successful request can return
+`"authenticated": false`. Check the boolean before treating the session as valid.
+With `ROUTE4ME_API_KEY` and `ROUTE4ME_SESSION_GUID` set, run
+`MemberReads session MEMBER_ID` to print the authentication result.
+
 ## Account profile and preferred unit
 
 `get_account_profile_v5()` reads `GET /modules/api/v5.0/profile-api` and returns
