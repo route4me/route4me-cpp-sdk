@@ -2262,6 +2262,13 @@ without creating routes at the provider.
 
 ### More examples
 
+To list the account's v5 custom note types, use `get_custom_note_types_v5()`
+or run `CustomNoteTypes list`. To create one, pass an object such as
+`{"type":"Delivery outcome","values":["Received","Left at desk"]}` to
+`create_custom_note_type_v5(definition)` or run `CustomNoteTypes create DEFINITION.json`.
+Both use `/modules/api/v5.0/custom-note-type` and return the server JSON through
+`get_json_resp()`. The example reads the account key from `ROUTE4ME_API_KEY`.
+
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run
 `./build/test/VerifyDeviceLicense DEVICE_ID DEVICE_TYPE` with the device's
 identifier and type (for example, `ipad`). The service can create a device
