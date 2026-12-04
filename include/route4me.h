@@ -1001,6 +1001,13 @@ public:
      */
     int create_master_route(const Json::Value& data);
     int create_route_schedule(const Json::Value& data);
+    /** List or create recurring schedule definitions. Responses include the data array. */
+    int get_schedules();
+    int create_schedule(const Json::Value& data);
+    /** Delete one schedule. Set with_routes explicitly to also delete its associated routes. */
+    int delete_schedule(const char* schedule_uid, bool with_routes = false);
+    /** Read generated route copies using route_id, schedule_id and route_date in a JSON object. */
+    int get_scheduled_route_copies(const Json::Value& selection);
     /** Check whether a route is a scheduled copy. Returns zero for either
      * boolean answer; read get_json_resp()["status"] for true/false. IDs are
      * nonempty and encoded as one path component. Malformed replies are errors.

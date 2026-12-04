@@ -96,6 +96,38 @@ bool requests(CRoute4Me& sdk)
     return true;
 }
 
+bool scheduleDefinitions(CRoute4Me& sdk)
+{
+    response = R"({"data":[{"schedule_uid":"one"}],"extension":null})";
+    CHECK(sdk.get_schedules() == 0 && matches("GET", "/schedules"));
+    CHECK(sdk.get_json_resp()["data"][0]["schedule_uid"] == "one" && sdk.get_json_resp().isMember("extension"));
+    Json::Value data(Json::objectValue);
+    data["schedule"] = R"({"mode":"daily"})";
+    data["schedule_blacklist"].append("2027-01-01");
+    const auto original = data;
+    CHECK(sdk.create_schedule(data) == 0 && matches("POST", "/schedules", data) && data == original);
+    CHECK(sdk.delete_schedule("id /&") == 0 && matches("DELETE", "/schedules/id%20%2F%26", {}, "&with_routes=false"));
+    CHECK(sdk.delete_schedule("id", true) == 0 && matches("DELETE", "/schedules/id", {}, "&with_routes=true"));
+    Json::Value selection(Json::objectValue);
+    selection["route_id"] = "route";
+    selection["schedule_id"] = "schedule";
+    selection["route_date"] = "2027-01-02";
+    response = R"({"parent_route_id":"route","scheduled_routes":["copy"],"extra":false})";
+    CHECK(sdk.get_scheduled_route_copies(selection) == 0 &&
+          matches("POST", "/scheduled-routes/get-copies", selection));
+    CHECK(sdk.get_json_resp()["scheduled_routes"][0] == "copy" && sdk.get_json_resp()["extra"] == false);
+    const auto before = transfers;
+    CHECK(sdk.delete_schedule(nullptr) == CRoute4Me::ERR_PARAM && sdk.delete_schedule("") == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.create_schedule(Json::Value()) == CRoute4Me::ERR_PARAM_TP &&
+          sdk.get_scheduled_route_copies(Json::Value(Json::arrayValue)) == CRoute4Me::ERR_PARAM_TP && transfers == before);
+    status = 403;
+    CHECK(sdk.delete_schedule("id") == CRoute4Me::ERR_HTTP && detached());
+    status = 200;
+    response = R"({"data":[]})";
+    CHECK(sdk.get_schedules() == 0 && sdk.get_json_resp()["data"].empty() && detached());
+    return true;
+}
+
 bool validation(CRoute4Me& sdk)
 {
     const auto before = transfers;
@@ -181,7 +213,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk);
+        passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk) && scheduleDefinitions(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;

@@ -2332,9 +2332,21 @@ Set `ROUTE4ME_API_KEY` and select one explicit operation:
 
 ```text
 ./build/test/MasterRouteSchedules master MASTER_ROUTE.json
+./build/test/MasterRouteSchedules list-definitions
+./build/test/MasterRouteSchedules create-definition SCHEDULE.json
+./build/test/MasterRouteSchedules delete-definition SCHEDULE_ID keep-routes
+./build/test/MasterRouteSchedules get-copies SELECTION.json
 ./build/test/MasterRouteSchedules schedule ROUTE_SCHEDULE.json
 ./build/test/MasterRouteSchedules is-copy ROUTE_ID
 ```
+
+Schedule definitions use the `/recurring-routes/schedules` collection.
+`get_schedules()` returns the unpaginated list and `create_schedule(data)`
+sends the supplied definition. `delete_schedule(id)` keeps associated routes.
+Pass `true` as its second argument or select `delete-routes` in the example
+to request their deletion as well. For `get_scheduled_route_copies(selection)`,
+supply `route_id`, `schedule_id` and `route_date` in the JSON object and read
+`parent_route_id` and `scheduled_routes` from the reply.
 
 A route-schedule file can contain `{"route_id":"ROUTE_ID","schedule_uid":"SCHEDULE_UID"}`.
 The example prints the request outcome or boolean copy answer. Hosted CI builds

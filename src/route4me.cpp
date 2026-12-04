@@ -3151,6 +3151,38 @@ int CRoute4Me::check_scheduled_route_copy(const char* route_id)
     return m_err_code;
 }
 
+int CRoute4Me::get_schedules()
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, R5_SCHEDULES_HOST, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::create_schedule(const Json::Value& data)
+{
+    return request_recurring_schedule(REQ_POST, R5_SCHEDULES_HOST, nullptr,
+                                      data, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::delete_schedule(const char* schedule_uid, bool with_routes)
+{
+    Json::Value options(Json::objectValue);
+    options["with_routes"] = with_routes ? "true" : "false";
+    return request_recurring_schedule(REQ_DELETE, R5_SCHEDULES_HOST, schedule_uid,
+                                      Json::Value(), options);
+}
+
+int CRoute4Me::get_scheduled_route_copies(const Json::Value& selection)
+{
+    return request_recurring_schedule(REQ_POST,
+        "https://wh.route4me.com/modules/api/v5.0/recurring-routes/scheduled-routes/get-copies",
+        nullptr, selection, Json::Value(Json::objectValue));
+}
+
 int CRoute4Me::get_schedule(const char* schedule_uid)
 {
     return request_recurring_schedule(REQ_GET, R5_SCHEDULES_HOST, schedule_uid,
