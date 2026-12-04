@@ -1057,6 +1057,19 @@ public:
     /** Read the v5 vehicle/profile information for a nonempty license plate. */
     int get_vehicle_profile_by_license_plate(const char* license_plate);
 
+    /** Temporarily assign a v5 vehicle using an unchanged JSON object.
+     * Fields normally include assigned_member_id, expires_at, a vehicle ID or
+     * license plate, and optional force-assignment. The service validates fields.
+     * The response is the server's assignment array, without a job envelope.
+     */
+    int assign_vehicle_v5(const Json::Value& data);
+    /** Execute a vehicle order using an unchanged JSON object containing
+     * vehicle_id, lat and lng. Returns the server JSON, including order_id.
+     * Both operations use constructor API-key query authentication and report
+     * HTTP, empty-body, JSON and API errors without polling or retrying.
+     */
+    int execute_vehicle_order_v5(const Json::Value& data);
+
     /** Submit an asynchronous v5 lifecycle action for explicit vehicle IDs.
      * IDs must be a nonempty JSON array of nonempty strings, left unchanged.
      * Read the job envelope {status, jobId, location, data} with get_json_resp().
