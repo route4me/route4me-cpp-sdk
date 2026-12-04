@@ -281,6 +281,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME MasterRouteScheduleRequestTest COMMAND MasterRouteScheduleRequestTest)
 
+            add_executable(RouteExportRequestTest RouteExportRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteExportRequestTest PRIVATE route4me)
+            target_link_options(RouteExportRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteExportRequestTest COMMAND RouteExportRequestTest)
+
             add_executable(RouteListV5RequestTest RouteListV5RequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteListV5RequestTest PRIVATE route4me)
             target_link_options(RouteListV5RequestTest PRIVATE "${curl_wrap_flags}"
@@ -508,6 +514,13 @@ TARGET_LINK_LIBRARIES(TerritoryOperations route4me)
 
 ADD_EXECUTABLE(GetAllRoutes GetMultipleRoutes.cpp)
 TARGET_LINK_LIBRARIES(GetAllRoutes route4me)
+
+add_executable(RouteExport RouteExport.cpp)
+target_link_libraries(RouteExport PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteExportUsage COMMAND RouteExport)
+    set_tests_properties(RouteExportUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteExport")
+endif()
 
 add_executable(RouteListsV5 RouteListsV5.cpp)
 target_link_libraries(RouteListsV5 PRIVATE route4me)

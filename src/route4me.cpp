@@ -3337,6 +3337,39 @@ int CRoute4Me::get_routes_list_v5(const Json::Value& data, const Json::Value& op
     return request_route_collection_v5(REQ_POST, "/list", data, options);
 }
 
+int CRoute4Me::export_route_v5(const std::string& route_id, const std::string& format,
+                              bool all_custom_fields, const std::vector<std::string>& columns)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if (route_id.empty() || format.empty()) {
+        m_err_msg = "expect a route ID and export format";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string id, value;
+    if (!encode_path_segment(m_curl, route_id, id) || !encode_url_component(m_curl, format, value)) {
+        m_err_msg = "cannot encode route export parameters";
+        return m_err_code = ERR_CURL;
+    }
+    const std::string url = "https://wh.route4me.com/modules/api/v5.0/route-export/" + id + "/export";
+    std::string form = "format=" + value;
+    form += all_custom_fields ? "&all_custom_fields=True" : "&all_custom_fields=False";
+    for (const auto& column : columns) {
+        if (!encode_url_component(m_curl, column, value)) {
+            m_err_msg = "cannot encode export column";
+            return m_err_code = ERR_CURL;
+        }
+        form += "&columns=";
+        form += value;
+    }
+    Json::Value body;
+    // POSTFIELDS supplies the default URL-encoded form content type.
+    perform_request(REQ_POST, url.c_str(), query, body, nullptr, nullptr, false, JsonResponseMode::raw, &form);
+    return m_err_code;
+}
+
 int CRoute4Me::get_routes_web_v5(const Json::Value& options)
 {
     if (!options.isObject()) {

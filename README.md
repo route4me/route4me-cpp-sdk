@@ -2284,6 +2284,12 @@ without creating routes at the provider.
 
 ### More examples
 
+`export_route_v5(route_id, format, all_custom_fields, columns)` returns a
+synchronous route export in `get_raw_resp()`. The defaults request CSV with
+all custom fields. Columns are optional and retain their supplied order. To
+write the returned bytes to a file, set `ROUTE4ME_API_KEY` and run
+`RouteExport ROUTE_ID route.csv csv false address city`.
+
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run
 `./build/test/VerifyDeviceLicense DEVICE_ID DEVICE_TYPE` with the device's
 identifier and type (for example, `ipad`). The service can create a device
