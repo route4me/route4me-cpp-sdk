@@ -119,6 +119,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME TeamUserRequestTest COMMAND TeamUserRequestTest)
 
+            add_executable(BulkTeamUserRequestTest BulkTeamUserRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(BulkTeamUserRequestTest PRIVATE route4me)
+            target_link_options(BulkTeamUserRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME BulkTeamUserRequestTest COMMAND BulkTeamUserRequestTest)
+
             add_executable(OrdersV5RequestTest OrdersV5RequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrdersV5RequestTest PRIVATE route4me)
             target_link_options(OrdersV5RequestTest PRIVATE "${curl_wrap_flags}"
@@ -504,6 +510,13 @@ TARGET_LINK_LIBRARIES(Vendors route4me)
 
 ADD_EXECUTABLE(VehicleProfiles VehicleProfiles.cpp)
 TARGET_LINK_LIBRARIES(VehicleProfiles route4me)
+
+add_executable(BulkTeamUsers BulkTeamUsers.cpp)
+target_link_libraries(BulkTeamUsers PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME BulkTeamUsersUsage COMMAND BulkTeamUsers)
+    set_tests_properties(BulkTeamUsersUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: BulkTeamUsers ")
+endif()
 
 add_executable(TeamUsers TeamUsers.cpp)
 target_link_libraries(TeamUsers PRIVATE route4me)

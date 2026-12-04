@@ -1407,6 +1407,36 @@ code without echoing user records. Hosted CI builds it, checks no-argument usage
 and runs deterministic request regressions with simulated transport and dummy
 credentials. It makes no live account or permission changes during testing.
 
+`bulk_create_team_users(users, conflicts)` sends one POST to
+`https://wh.route4me.com/modules/api/v5.0/team/bulk-insert`. Supply a nonempty
+JSON array of objects; the request body is `{"users":[...]}`. All user fields,
+array order and duplicates are preserved. The optional `conflicts` argument
+accepts `"fail"`, `"overwrite"` or `"skip"`. Omit it (or pass `nullptr`) to leave
+the service default in effect. The constructor API key remains the only
+authentication query value. The service validates each user's fields and
+permissions.
+
+The [Node bulk method](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/team-management.js#L212),
+[official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/team-management.json)
+and [cURL bulk-create request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/API_5/Windows/TeamManagement/bulk_create_members.bat)
+establish `/team/bulk-insert`. The conflicting `/team/users/bulk-insert` path
+in a newer example is not used by this method. The documented response is JSON
+(HTTP 200); its full shape is retained through `get_json_resp()`. Empty replies,
+including empty HTTP 202, are reported as errors; no asynchronous job response
+is inferred. The method does not retry, split the users into batches or poll.
+
+With `ROUTE4ME_API_KEY` set, run one explicit write:
+
+```text
+./build/test/BulkTeamUsers insert USERS.json
+./build/test/BulkTeamUsers insert USERS.json skip
+```
+
+The file contains a JSON array of the desired user objects. This example prints
+only request success or an SDK error code. Hosted CI builds it and runs its
+no-argument usage check and simulated-transport regressions without live user
+creation.
+
 ### More examples
 
 To submit a device license verification, set `ROUTE4ME_API_KEY` and run

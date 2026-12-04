@@ -2665,6 +2665,41 @@ int CRoute4Me::delete_team_user(const char* user_id)
     return request_team_user(REQ_DELETE, user_id, Json::Value());
 }
 
+int CRoute4Me::bulk_create_team_users(const Json::Value& users, const char* conflicts)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query))
+        return m_err_code;
+    if (!users.isArray()) {
+        m_err_msg = "expect team users as a JSON array";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (users.empty()) {
+        m_err_msg = "expect at least one team user";
+        return m_err_code = ERR_PARAM;
+    }
+    for (const auto& user : users) {
+        if (!user.isObject()) {
+            m_err_msg = "expect each team user as a JSON object";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    if (conflicts) {
+        const std::string rule(conflicts);
+        if (rule != "fail" && rule != "overwrite" && rule != "skip") {
+            m_err_msg = "expect conflicts to be fail, overwrite or skip";
+            return m_err_code = ERR_PARAM;
+        }
+        query["conflicts"] = rule;
+    }
+    Json::Value body(Json::objectValue);
+    body["users"] = users;
+    request_json(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/team/bulk-insert",
+                 query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::get_users()
 {
     Json::Value props(Json::objectValue);

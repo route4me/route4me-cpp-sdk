@@ -878,6 +878,13 @@ public:
     /** Delete one v5 team user by its nonempty ID. */
     int delete_team_user(const char* user_id);
 
+    /** Insert a nonempty array of team-user JSON objects in one request.
+     * Preserves each object and array order. Optional conflicts is fail, overwrite
+     * or skip; nullptr omits it. Read the service JSON with get_json_resp().
+     * Uses /team/bulk-insert with constructor API-key query authentication.
+     */
+    int bulk_create_team_users(const Json::Value& users, const char* conflicts = nullptr);
+
     /** \brief authentification of user
      * \param - structure with user credentials
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
