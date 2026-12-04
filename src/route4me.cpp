@@ -4144,6 +4144,59 @@ int CRoute4Me::get_oa_system_algos()
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_depots(const std::string& member_id, const std::string& algo_id)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (member_id.empty()) {
+        m_err_msg = "a member ID is required for the OA depot list";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["member_id"] = member_id;
+    if (!algo_id.empty()) query["algo_id"] = algo_id;
+    return request_oa_depots("", query);
+}
+
+int CRoute4Me::get_oa_depot(const std::string& depot_id)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (depot_id.empty()) {
+        m_err_msg = "a depot ID is required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    return request_oa_depots(depot_id, query);
+}
+
+int CRoute4Me::request_oa_depots(const std::string& depot_id, Json::Value& query)
+{
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for OA depots";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://oa.route4me.com/api/v1/depot/");
+    if (!depot_id.empty()) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, depot_id, encoded)) {
+            m_err_msg = "cannot encode OA depot ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += encoded;
+    }
+    Json::Value body;
+    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || (depot_id.empty() ? !reply["data"].isArray() : !reply["data"].isObject())) {
+        m_err_msg = "unexpected OA depot response envelope";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 template <class T> void CRoute4Me::append_url(std::string& url, T arg) const
 {
     std::stringstream ss;
