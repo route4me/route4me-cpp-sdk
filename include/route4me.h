@@ -255,6 +255,18 @@ public:
      */
     int get_routes_web_v5(const Json::Value& options = Json::Value(Json::objectValue));
 
+    /** Dedicated v5 route custom-data endpoints. GET/PUT return a dictionary of
+     * string or null values. PUT replaces the complete dictionary, preserving
+     * the supplied keys and values without a custom_data wrapper.
+     */
+    int get_route_custom_data_v5(const char* route_id);
+    int update_route_custom_data_v5(const char* route_id, const Json::Value& data);
+    /** Read multiple routes in one request. IDs are a nonempty string array;
+     * the complete response, including object/array data variants, is retained.
+     */
+    int get_bulk_route_custom_data_v5(const Json::Value& route_ids);
+    int get_route_custom_data_keys_v5();
+
     /** Retrieve a synchronous export from the v5 route-export service. Each column
      * becomes one form field in the supplied order. get_raw_resp() contains the file bytes.
      */
@@ -1540,6 +1552,13 @@ public:
     */
     int get_telematics_gateway_connections(const char* api_token);
 
+    /** Read vehicle information with the telematics API token. Lists and tracks
+     * return arrays, and the individual vehicle read returns an object.
+     */
+    int get_telematics_info_vehicles(const char* api_token);
+    int get_telematics_info_vehicle(const char* api_token, const char* vehicle_id);
+    int get_telematics_info_vehicle_track(const char* api_token, const char* vehicle_id);
+
     /** Read a connection's vehicles or locations from the production gateway.
      * Both arguments must be nonempty; the connection token is encoded as one
      * path segment. Only api_token is sent in the query, without a constructor
@@ -1649,6 +1668,8 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    enum class VehicleInfoRead { list, vehicle, track };
+    int request_telematics_info(VehicleInfoRead operation, const char* api_token, const char* vehicle_id);
     int request_telematics_gateway_vehicles(const char* api_token, const char* connection_token,
                                             const char* suffix);
     int request_location_type_v5(ReqType method, const char* location_type_id,
@@ -1705,7 +1726,9 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary };
+    int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
+                                      const char* collection_path = nullptr);
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
                                const char* address_id, const char* field, bool value,
                                const Json::Value& member_id, JsonResponseMode mode);

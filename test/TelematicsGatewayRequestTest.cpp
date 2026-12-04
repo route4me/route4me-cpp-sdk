@@ -54,6 +54,35 @@ bool requests(CRoute4Me& sdk)
     return captured.method == "GET" && captured.payload.empty() && sdk.get_json_resp().isArray();
 }
 
+bool infoReads(CRoute4Me& sdk)
+{
+    const char* api = "info &";
+    const std::string host = "https://production-api-telematics.route4me.com/api/info/";
+    const std::string auth = "?api_token=info%20%26";
+    response = R"([{"vehicle_id":"001","extra":null}])";
+    CHECK(sdk.get_telematics_info_vehicles(api) == 0 && captured.url == host + "vehicles" + auth);
+    CHECK(captured.method == "GET" && captured.payload.empty() && sdk.get_json_resp()[0]["vehicle_id"] == "001");
+    response = R"({"vehicle_id":"001","custom_data":{"flag":false}})";
+    CHECK(sdk.get_telematics_info_vehicle(api, "v /&") == 0 && captured.url == host + "vehicle/v%20%2F%26" + auth);
+    CHECK(sdk.get_json_resp()["custom_data"]["flag"] == false && detached());
+    response = R"([{"speed":0,"timestamp":5000000000}])";
+    CHECK(sdk.get_telematics_info_vehicle_track(api, "..") == 0 && captured.url == host + "vehicle/%2E%2E/track" + auth);
+    CHECK(sdk.get_json_resp()[0]["timestamp"].asInt64() == 5000000000LL && !usedMime && detached());
+    const auto before = transfers;
+    CHECK(sdk.get_telematics_info_vehicles(nullptr) == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.get_telematics_info_vehicle(api, nullptr) == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.get_telematics_info_vehicle_track(api, "") == CRoute4Me::ERR_PARAM && transfers == before);
+    response = "{}";
+    CHECK(sdk.get_telematics_info_vehicles(api) == CRoute4Me::ERR_JSON);
+    CHECK(sdk.get_telematics_info_vehicle_track(api, "v") == CRoute4Me::ERR_JSON);
+    response = "[]";
+    CHECK(sdk.get_telematics_info_vehicle(api, "v") == CRoute4Me::ERR_JSON);
+    status = 403;
+    CHECK(sdk.get_telematics_info_vehicle(api, "v") == CRoute4Me::ERR_HTTP && detached());
+    status = 200;
+    return sdk.get_telematics_info_vehicle_track(api, "v") == 0 && sdk.get_json_resp().empty() && detached();
+}
+
 bool validation(CRoute4Me& sdk)
 {
     const auto before = transfers;
@@ -133,7 +162,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("constructor&key");
-        passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk);
+        passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk) && infoReads(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
