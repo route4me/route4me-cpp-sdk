@@ -199,6 +199,41 @@ Update, resequence and delete actions change account data. Without arguments,
 the example only prints usage. Hosted tests use simulated transport and dummy
 credentials to verify the new operations and existing request behavior.
 
+### Moving and deleting destinations with multipart forms
+
+`move_route_destination(to_route_id, destination_id, after_destination_id)`
+posts `to_route_id`, `route_destination_id` and the optional
+`after_destination_id` to
+`https://api.route4me.com/actions/route/move_route_destination.php`.
+Omit the last argument to leave placement to the service. IDs are nonempty
+strings, so full-width destination IDs do not need conversion through `int`.
+
+`delete_route_destinations(ids)` posts a comma-separated `route_destination_ids`
+field to `https://api.route4me.com/actions/route/delete_route_destination.php`
+with `format=json` in the query. Supply a nonempty JSON array of positive
+integers or positive decimal strings. Floating-point values, zero, negatives,
+embedded separators and invalid entries reject the entire request before any
+transfer. Input order, repeated IDs and decimal string spelling are preserved.
+
+Both methods use the multipart variant in the
+[public PHP request definitions](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Address.php#L199).
+The constructor API key remains in the query. libcurl supplies the multipart
+boundary, and `Accept: application/json` requests a JSON response. These calls
+reject HTTP failures, empty replies and invalid/ambiguous JSON; received result
+fields remain available unchanged through `get_json_resp()`. Existing form
+operations and their response behavior remain unchanged.
+
+Set `ROUTE4ME_API_KEY` and choose one action. Both change route destinations:
+
+```text
+DestinationForms move TO_ROUTE_ID DESTINATION_ID [AFTER_DESTINATION_ID]
+DestinationForms delete IDS.json
+```
+
+For example, `IDS.json` can contain `[12345,"5000000000"]`. Running without
+arguments prints usage. Hosted offline tests capture MIME fields and verify
+form/header cleanup on success and failure, without contacting Route4Me.
+
 ## Optimization operations
 
 The existing `get_optimization(id)`, `get_optimizations(states, limit, offset)`,
