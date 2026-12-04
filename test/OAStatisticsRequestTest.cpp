@@ -32,6 +32,10 @@ bool check(CRoute4Me& sdk)
         CHECK(captured.method == "GET" && captured.payload.empty() && filters == original && detached());
         CHECK(sdk.get_json_resp()["data"][0]["counter"].asInt64() == 5000000000LL && sdk.get_json_resp().isMember("ext"));
     }
+    response = R"({"data":[],"next_filters":{"group_period":"6h"}})";
+    CHECK(sdk.get_oa_gps_track_statistics(1, 2) == 0);
+    CHECK(sdk.get_oa_gps_track_statistics(1, 2, sdk.get_json_resp()["next_filters"]) == 0);
+    CHECK(captured.url == base + "gps-track/received/count-grouped?api_key=a%26b&from_ts=1&group_period=6h&trim_ts=2");
     filters = Json::Value(Json::objectValue);
     filters["distinct"] = "false";
     filters["group_field"] = "";

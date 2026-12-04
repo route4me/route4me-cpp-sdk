@@ -5366,15 +5366,15 @@ int CRoute4Me::get_oa_telematics_connection_statistics(Json::Int64 from_ts, Json
 int CRoute4Me::get_oa_grouped_statistics(const char* resource, Json::Int64 from_ts, Json::Int64 trim_ts,
                                          const Json::Value& filters, std::initializer_list<const char*> extra_fields)
 {
+    Json::Value query(filters);
     m_raw_resp.clear();
     m_json_resp = Json::Value();
-    if (!validate(filters)) return m_err_code;
+    if (!validate(query)) return m_err_code;
     if (m_key.empty()) {
         m_err_msg = "an API key is required for OA statistics";
         return m_err_code = ERR_PARAM;
     }
-    Json::Value query(Json::objectValue);
-    for (auto it = filters.begin(); it != filters.end(); ++it) {
+    for (auto it = query.begin(); it != query.end(); ++it) {
         const auto name = it.name();
         if (name != "group_period" && name != "filter_name" && name != "filter_value" &&
             std::find(extra_fields.begin(), extra_fields.end(), name) == extra_fields.end()) {
@@ -5385,7 +5385,6 @@ int CRoute4Me::get_oa_grouped_statistics(const char* resource, Json::Int64 from_
             m_err_msg = "OA statistics filters must be strings";
             return m_err_code = ERR_PARAM_TP;
         }
-        query[name] = *it;
     }
     query["api_key"] = m_key;
     query["from_ts"] = std::to_string(from_ts);
