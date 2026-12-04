@@ -125,6 +125,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME BulkTeamUserRequestTest COMMAND BulkTeamUserRequestTest)
 
+            add_executable(RegistrationRequestTest RegistrationRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RegistrationRequestTest PRIVATE route4me)
+            target_link_options(RegistrationRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RegistrationRequestTest COMMAND RegistrationRequestTest)
+
             add_executable(OrdersV5RequestTest OrdersV5RequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrdersV5RequestTest PRIVATE route4me)
             target_link_options(OrdersV5RequestTest PRIVATE "${curl_wrap_flags}"
@@ -560,6 +566,13 @@ TARGET_LINK_LIBRARIES(Vendors route4me)
 
 ADD_EXECUTABLE(VehicleProfiles VehicleProfiles.cpp)
 TARGET_LINK_LIBRARIES(VehicleProfiles route4me)
+
+add_executable(Registration Registration.cpp)
+target_link_libraries(Registration PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RegistrationUsage COMMAND Registration)
+    set_tests_properties(RegistrationUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: Registration ")
+endif()
 
 add_executable(BulkTeamUsers BulkTeamUsers.cpp)
 target_link_libraries(BulkTeamUsers PRIVATE route4me)
