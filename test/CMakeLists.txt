@@ -94,6 +94,18 @@ if(BUILD_TESTING)
             target_link_options(OrdersV5RequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OrdersV5RequestTest COMMAND OrdersV5RequestTest)
+
+            add_executable(VehicleLifecycleRequestTest VehicleLifecycleRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(VehicleLifecycleRequestTest PRIVATE route4me)
+            target_link_options(VehicleLifecycleRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME VehicleLifecycleRequestTest COMMAND VehicleLifecycleRequestTest)
+
+            add_executable(RouteOperationsRequestTest RouteOperationsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteOperationsRequestTest PRIVATE route4me)
+            target_link_options(RouteOperationsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteOperationsRequestTest COMMAND RouteOperationsRequestTest)
         endif()
     endif()
 endif()
@@ -129,6 +141,13 @@ TARGET_LINK_LIBRARIES(GetRouteByText route4me)
 
 ADD_EXECUTABLE(UpdateRoute UpdateRoute.cpp)
 TARGET_LINK_LIBRARIES(UpdateRoute route4me)
+
+add_executable(RouteOperations RouteOperations.cpp)
+target_link_libraries(RouteOperations PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteOperationsUsage COMMAND RouteOperations)
+    set_tests_properties(RouteOperationsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteOperations ")
+endif()
 
 ADD_EXECUTABLE(RouteDestinations RouteDestinations.cpp)
 TARGET_LINK_LIBRARIES(RouteDestinations route4me)
@@ -370,6 +389,13 @@ TARGET_LINK_LIBRARIES(GetConfig route4me)
 
 ADD_EXECUTABLE(GetVehicles GetVehicles.cpp)
 TARGET_LINK_LIBRARIES(GetVehicles route4me)
+
+add_executable(VehicleLifecycle VehicleLifecycle.cpp)
+target_link_libraries(VehicleLifecycle PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME VehicleLifecycleUsage COMMAND VehicleLifecycle)
+    set_tests_properties(VehicleLifecycleUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: VehicleLifecycle ")
+endif()
 
 ADD_EXECUTABLE(Vendors Vendors.cpp)
 TARGET_LINK_LIBRARIES(Vendors route4me)

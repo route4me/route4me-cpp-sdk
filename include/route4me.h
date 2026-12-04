@@ -198,6 +198,17 @@ public:
     */
     int update_route(const char *route_id, const Json::Value& value);
 
+    /** Update a route with an unchanged JSON object and scalar query options.
+     * Options include reoptimize and remaining. The explicit route ID and the
+     * constructor API key take precedence. Existing overloads are unchanged.
+     */
+    int update_route(const char* route_id, const Json::Value& body, const Json::Value& options);
+
+    /** Reoptimize/resequence a route through the v3 GET endpoint. The optimize
+     * value is sent unchanged; disable_optimization is sent as 0 or 1.
+     */
+    int resequence_route(const char* route_id, const char* optimize, bool disable_optimization = false);
+
     /** \brief Clone the route
     * \param route id
     * \param to - redirect to page or return JSON for "none"
@@ -234,6 +245,11 @@ public:
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int get_address(const char* route_id, const char* destination_id);
+
+    /** Update a destination through PUT /api.v4/address.php. The JSON object
+     * is sent unchanged, including custom_fields when supplied by the caller.
+     */
+    int update_address(const char* route_id, const char* destination_id, const Json::Value& body);
 
     /** \brief Add route notes
     * \param route_id
@@ -405,6 +421,16 @@ public:
     int search_address_book_contacts_v5(const Json::Value& filters);
     /** Get v5 contacts by a nonempty JSON array of integer identifiers. */
     int get_address_book_contacts_by_ids_v5(const Json::Value& address_ids);
+    /** Create a nonempty array of contact objects and return the server JSON. */
+    int create_address_book_contacts_v5(const Json::Value& contacts);
+    /** Apply the same fields to every supplied ID. The explicit IDs take
+    * precedence over an address_ids field in changes. Inputs are preserved.
+    */
+    int update_address_book_contacts_by_ids_v5(const Json::Value& address_ids, const Json::Value& changes);
+    /** Submit an update with a nonempty area filter and a changes object.
+    * Returns the same job envelope as remove_address_book_contacts_by_ids_v5.
+    */
+    int update_address_book_contacts_by_areas_v5(const Json::Value& filter, const Json::Value& changes);
     /** Update one v5 contact. The identifier is encoded as one path component;
     * the supplied JSON object is sent without changing the caller's data.
     */
@@ -918,6 +944,32 @@ public:
     */
     int get_vehicles(int offset, int limit);
 
+    /** Read v5 vehicles by state: active, all, pending or deleted.
+     * An optional search_query filters the list. Read JSON with get_json_resp().
+     */
+    int get_vehicles_by_state(const char* state, const char* search_query = nullptr);
+
+    /** Submit an asynchronous v5 lifecycle action for explicit vehicle IDs.
+     * IDs must be a nonempty JSON array of nonempty strings, left unchanged.
+     * Read the job envelope {status, jobId, location, data} with get_json_resp().
+     */
+    int bulk_activate_vehicles(const Json::Value& vehicle_ids);
+    int bulk_deactivate_vehicles(const Json::Value& vehicle_ids);
+    int bulk_restore_vehicles(const Json::Value& vehicle_ids);
+    int bulk_delete_vehicles(const Json::Value& vehicle_ids);
+
+    /** Submit a nonempty array of vehicle objects, each with a nonempty string
+     * vehicle_id, as {vehicles: [...]}. All supplied fields are preserved.
+     * The response uses the lifecycle job envelope described above.
+     */
+    int bulk_update_vehicles(const Json::Value& vehicles);
+
+    /** Read a v5 vehicle job using a nonempty ID encoded as one path component.
+     * Returns the job envelope; does not follow Location or poll automatically.
+     */
+    int get_vehicle_job_status(const char* job_id);
+    int get_vehicle_job_result(const char* job_id);
+
     /** \brief Create a v5 vehicle profile.
     * \param data Profile fields as a JSON object, sent without changing the caller's data.
     * \return 0 on success; ERR_PARAM_TP for a non-object, or a request error.
@@ -1051,6 +1103,7 @@ private:
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
     int request_orders_v5(ReqType method, const char* path, const char* field_uuid, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
+    bool validate_address_book_ids_v5(const Json::Value& address_ids);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,
                                      const Json::Value& data, bool single_connection);
     int set_member_destination_flag(const char* endpoint, const char* route_id, const char* address_id,
@@ -1065,6 +1118,8 @@ private:
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     enum class JsonResponseMode { normal, strict, job, raw, job_status };
+    int request_vehicle_lifecycle(const char* action, const Json::Value& vehicle_ids);
+    int request_vehicle_job(const char* kind, const char* job_id);
     int request_device_history(const Json::Value& filters, bool raw);
     int get_address_book_job_v5(const char* job_id, JsonResponseMode mode);
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,

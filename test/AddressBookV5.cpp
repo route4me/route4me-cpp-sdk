@@ -5,21 +5,36 @@
 #include <route4me.h>
 #include "AddressBookSearchRemoval.h"
 
+static bool readJson(const char* path, Json::ValueType type, Json::Value& value)
+{
+    std::ifstream input(path);
+    Json::CharReaderBuilder reader;
+    reader["failIfExtra"] = true;
+    std::string errors;
+    if (input && Json::parseFromStream(reader, input, &value, &errors) && value.type() == type)
+        return true;
+    std::cerr << "Expected a JSON " << (type == Json::arrayValue ? "array" : "object") << " in " << path << '\n';
+    return false;
+}
+
 int main(int argc, char** argv)
 {
     const std::string action = argc > 1 ? argv[1] : "";
     const bool readById = action == "get" || action == "job-status" || action == "job-result";
     const bool fileAction = action == "get-many" || action == "delete-many" || action == "delete-areas" ||
-                            action == "search" || action == "delete-searched";
+                            action == "search" || action == "delete-searched" || action == "create-many";
+    const bool batchUpdate = action == "update-many" || action == "update-areas";
     const bool valid = ((readById || fileAction) && argc == 3) || (action == "update" && argc == 4) ||
-                       (action == "depots" && argc == 2);
+                       (batchUpdate && argc == 4) || (action == "depots" && argc == 2);
     if (!valid) {
         std::cout << "Usage: AddressBookV5 get ID | get-many IDS.json | update ID CONTACT.json |\n"
+                  << "  create-many CONTACTS.json | update-many IDS.json CHANGES.json |\n"
+                  << "  update-areas FILTER.json CHANGES.json |\n"
                   << "  delete-many IDS.json | delete-areas FILTER.json | search FILTERS.json |\n"
                   << "  delete-searched FILTERS.json | depots | job-status JOB_ID | job-result JOB_ID\n"
                   << "Search actions require explicit offset and positive limit; only that page is processed.\n"
-                  << "Set ROUTE4ME_API_KEY. Update and delete actions change stored contacts.\n"
-                  << "A deletion status of 202 means queued, not completed.\n";
+                  << "Set ROUTE4ME_API_KEY. Create, update and delete actions change stored contacts.\n"
+                  << "HTTP 202 means the job was queued.\n";
         return argc == 1 ? 0 : 1;
     }
     if ((readById || action == "update") && !*argv[2]) {
@@ -27,17 +42,15 @@ int main(int argc, char** argv)
         return 1;
     }
     Json::Value data;
+    Json::Value selection;
     if (fileAction || action == "update") {
-        std::ifstream input(argv[argc - 1]);
-        Json::CharReaderBuilder reader;
-        reader["failIfExtra"] = true;
-        std::string errors;
-        const bool ids = action == "get-many" || action == "delete-many";
-        if (!input || !Json::parseFromStream(reader, input, &data, &errors) ||
-            (ids ? !data.isArray() : !data.isObject())) {
-            std::cerr << "Supply a JSON ID array for get-many/delete-many, or an object for other actions.\n";
+        const bool array = action == "get-many" || action == "delete-many" || action == "create-many";
+        if (!readJson(argv[argc - 1], array ? Json::arrayValue : Json::objectValue, data))
             return 1;
-        }
+    } else if (batchUpdate) {
+        if (!readJson(argv[2], action == "update-many" ? Json::arrayValue : Json::objectValue, selection) ||
+            !readJson(argv[3], Json::objectValue, data))
+            return 1;
     }
     const char* key = std::getenv("ROUTE4ME_API_KEY");
     if (!key || !*key) {
@@ -61,6 +74,12 @@ int main(int argc, char** argv)
             result = sdk.get_address_book_contacts_by_ids_v5(data);
         else if (action == "update")
             result = sdk.update_address_book_contact_v5(argv[2], data);
+        else if (action == "create-many")
+            result = sdk.create_address_book_contacts_v5(data);
+        else if (action == "update-many")
+            result = sdk.update_address_book_contacts_by_ids_v5(selection, data);
+        else if (action == "update-areas")
+            result = sdk.update_address_book_contacts_by_areas_v5(selection, data);
         else if (action == "delete-many")
             result = sdk.remove_address_book_contacts_by_ids_v5(data);
         else if (action == "search")
