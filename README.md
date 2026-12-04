@@ -1813,6 +1813,44 @@ creation.
 
 ### V5 route lists and datatables
 
+Two further listing contracts are exposed explicitly:
+
+| Method | Request |
+| --- | --- |
+| `get_routes_web_v5(options)` | GET `https://wh.route4me.com/modules/webapi/v5.0/routes` |
+| `get_routes_list_v5(data, options)` | POST `https://wh.route4me.com/modules/api/v5.0/routes/list` |
+
+The web GET is documented by the [official schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/addon-routes.json)
+and [cURL request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/API_5/Windows/AddonRoutes/view_routes.bat).
+Its query options include `limit`/`offset`, comma-separated `route_id`, integer
+`start_date`/`end_date`, `query`, boolean `directions`/`notes`, and
+`route_path_output` (`Points`, `Encoded` or `None`). The API POST is the distinct
+[.NET GetRoutesList request](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs#L113),
+also shown in the [cURL list request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/get_routes_list.sh).
+Put its route selection in the JSON body, for example
+`{"filters":{"route_id":"ROUTE_A,ROUTE_B"}}`. Body fields are preserved exactly;
+query `route_id` is not moved into the body or used to replace an explicit filter.
+
+Both methods copy their inputs, accept non-null scalar query values, encode
+names/values, preserve full-width numeric values, and use the constructor API
+key in the query. The complete JSON response, including `data`, `links`, `meta`
+and additional fields, remains available through `get_json_resp()`; the raw
+reply is available through `get_raw_resp()`. Non-2xx, empty, malformed and API
+error replies use the existing strict error handling. Each method makes one
+request without following pagination links or substituting another endpoint.
+
+With `ROUTE4ME_API_KEY` set, select one read explicitly:
+
+```text
+./build/test/RouteListingEndpoints web QUERY.json
+./build/test/RouteListingEndpoints api BODY.json QUERY.json
+```
+
+For example, `QUERY.json` can contain `{"limit":10,"offset":0}` and `BODY.json`
+can contain the `filters` object above or `{}`. Running without arguments only
+prints usage. Hosted offline tests simulate both contracts with dummy
+credentials, preserving response metadata and checking errors and request reuse.
+
 These methods use `https://wh.route4me.com/modules/api/v5.0/routes`:
 
 | Method | Request |

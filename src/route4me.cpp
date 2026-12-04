@@ -3319,6 +3319,33 @@ int CRoute4Me::get_routes_v5(const Json::Value& data, const Json::Value& options
     return request_route_collection_v5(REQ_POST, "", data, options);
 }
 
+int CRoute4Me::get_routes_list_v5(const Json::Value& data, const Json::Value& options)
+{
+    return request_route_collection_v5(REQ_POST, "/list", data, options);
+}
+
+int CRoute4Me::get_routes_web_v5(const Json::Value& options)
+{
+    if (!options.isObject()) {
+        m_err_msg = "expect web route query object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isObject() || it->isArray()) {
+            m_err_msg = "expect scalar web route query param: " + it.name();
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (it->isNumeric()) *it = it->asString();
+    }
+    if (!validate(query)) return m_err_code;
+    Json::Value body;
+    request_json(REQ_GET, "https://wh.route4me.com/modules/webapi/v5.0/routes",
+                 query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::get_routes_paginated_v5(const Json::Value& options)
 {
     return request_route_collection_v5(REQ_GET, "/paginate", Json::Value(), options);

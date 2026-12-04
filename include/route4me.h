@@ -227,6 +227,18 @@ public:
     int get_routes_v5(const Json::Value& data = Json::Value(Json::objectValue),
                        const Json::Value& options = Json::Value(Json::objectValue));
 
+    /** Read the distinct POST /modules/api/v5.0/routes/list endpoint. Put route
+     * selection in data.filters (for example filters.route_id); the object is
+     * sent unchanged. The full data/links/meta response is retained.
+     */
+    int get_routes_list_v5(const Json::Value& data = Json::Value(Json::objectValue),
+                          const Json::Value& options = Json::Value(Json::objectValue));
+
+    /** Read GET /modules/webapi/v5.0/routes with scalar query options. This is
+     * a separate endpoint from the API collection/list/pagination methods.
+     */
+    int get_routes_web_v5(const Json::Value& options = Json::Value(Json::objectValue));
+
     /** Read the distinct v5 pagination and fallback endpoints. Query options
      * are non-null scalars; page/per_page and other numeric values retain their
      * full width. No additional pages or fallback requests are made implicitly.
