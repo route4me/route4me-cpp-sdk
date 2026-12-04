@@ -665,11 +665,6 @@ int CRoute4Me::search_address_book_contacts(const Json::Value& filters)
 {
     if (!validate(filters))
         return m_err_code;
-    return get_address_book_query_v5("/index/all", filters);
-}
-
-int CRoute4Me::get_address_book_query_v5(const char* path, const Json::Value& filters)
-{
     for (const char* field : {"query", "fields", "display"}) {
         if (filters.isMember(field) && !filters[field].isString()) {
             m_err_code = ERR_PARAM_TP;
@@ -893,6 +888,11 @@ int CRoute4Me::search_address_book_contacts_v5(const Json::Value& filters)
             return m_err_code;
         }
     }
+    return get_address_book_query_v5("/index/all", filters);
+}
+
+int CRoute4Me::get_address_book_query_v5(const char* path, const Json::Value& filters)
+{
     for (const char* field : {"query", "fields", "display"}) {
         if (filters.isMember(field) && !filters[field].isString()) {
             m_err_code = ERR_PARAM_TP;
