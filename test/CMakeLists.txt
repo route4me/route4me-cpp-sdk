@@ -149,6 +149,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME TeamUserRequestTest COMMAND TeamUserRequestTest)
 
+            add_executable(DriverSkillsRequestTest DriverSkillsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DriverSkillsRequestTest PRIVATE route4me)
+            target_link_options(DriverSkillsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DriverSkillsRequestTest COMMAND DriverSkillsRequestTest)
+
             add_executable(BulkTeamUserRequestTest BulkTeamUserRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(BulkTeamUserRequestTest PRIVATE route4me)
             target_link_options(BulkTeamUserRequestTest PRIVATE "${curl_wrap_flags}"
@@ -677,6 +683,13 @@ target_link_libraries(TeamUsers PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME TeamUsersUsage COMMAND TeamUsers)
     set_tests_properties(TeamUsersUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: TeamUsers ")
+endif()
+
+add_executable(DriverSkills DriverSkills.cpp)
+target_link_libraries(DriverSkills PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DriverSkillsUsage COMMAND DriverSkills)
+    set_tests_properties(DriverSkillsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DriverSkills ")
 endif()
 
 add_executable(VehicleCapacityProfiles VehicleCapacityProfiles.cpp)

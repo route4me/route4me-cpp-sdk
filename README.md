@@ -1667,6 +1667,25 @@ no-argument usage and runs offline transport fixtures with dummy credentials.
 
 ### V5 team users
 
+`add_driver_skills(user_id, skills)` reuses `update_team_user` to send one PATCH
+to `https://wh.route4me.com/modules/api/v5.0/team/users/{user_id}`. Supply a
+nonempty JSON array of strings, for example `["Forklift","First aid"]`. The
+request body is `{"custom_data":{"driver_skills":"Forklift,First aid"}}`.
+This follows the pinned [.NET helper](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/TeamManagementManagerV5.cs#L447)
+and production [cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/TeamManagement/add_driver_skills.sh).
+It sends the supplied field without reading or appending existing skills. Order,
+duplicates, whitespace and individual empty strings are preserved. Commas inside
+strings remain literal commas; there is no additional delimiter escaping.
+Non-string entries and an empty array are rejected before any request. Existing
+`update_team_user` remains available for a caller-prepared custom-data object.
+The service's full JSON and raw response remain accessible through the usual
+response accessors, with the same strict errors as `update_team_user`.
+
+Set `ROUTE4ME_API_KEY` and use `DriverSkills set USER_ID SKILLS.json` for this
+explicit write. The example reports success or an error code without printing
+team-user records. Hosted CI runs offline request fixtures and only the example's
+no-argument usage; it does not send live API requests.
+
 Five additive methods use `https://wh.route4me.com/modules/api/v5.0/team/users`
 with the constructor API key in the query:
 
