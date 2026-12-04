@@ -2614,6 +2614,46 @@ int CRoute4Me::update_optimization(const char* optimization_problem_id, const Js
     return m_err_code;
 }
 
+int CRoute4Me::add_hybrid_optimization_depots(const std::string& optimization_id, const Json::Value& depots,
+                                             bool delete_old_depots)
+{
+    if (optimization_id.empty()) {
+        m_err_msg = "expect a nonempty optimization ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!depots.isArray()) {
+        m_err_msg = "expect an array of depot addresses";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    for (const auto& depot : depots) {
+        if (!depot.isObject()) {
+            m_err_msg = "expect each depot address to be a JSON object";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["optimization_problem_id"] = optimization_id;
+    if (!validate(query)) return m_err_code;
+    Json::Value body(Json::objectValue);
+    body["optimization_problem_id"] = optimization_id;
+    body["delete_old_depots"] = delete_old_depots;
+    body["new_depots"] = depots;
+    if (!request_json(REQ_POST, "https://api.route4me.com/api/change_hybrid_optimization_depot.php",
+                      query, body, JsonResponseMode::strict))
+        return m_err_code;
+    const auto& reply = m_json_resp;
+    if (!reply.isObject() || !reply["status"].isBool()) {
+        m_err_msg = "expect a boolean hybrid depot status";
+        return m_err_code = ERR_JSON;
+    }
+    if (!reply["status"].asBool()) {
+        m_err_msg = "hybrid depot change was rejected";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_hybrid_optimization(const char* target_date_string, int timezone_offset_minutes)
 {
     if (!target_date_string || !*target_date_string) {

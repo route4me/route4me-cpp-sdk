@@ -110,6 +110,44 @@ bool checkUpdates(CRoute4Me& sdk)
         matches("PUT", endpoint + "?api_key=key%26value&optimization_problem_id=opt", Json::Value(Json::objectValue));
 }
 
+bool checkHybridDepots(CRoute4Me& sdk)
+{
+    const std::string url = "https://api.route4me.com/api/change_hybrid_optimization_depot.php"
+                            "?api_key=key%26value&optimization_problem_id=one%20%26%20two";
+    Json::Value depot(Json::objectValue);
+    depot["address"] = "Depot";
+    depot["lat"] = 0.25;
+    depot["lng"] = -0.5;
+    depot["extra"] = Json::Value();
+    Json::Value selected(Json::arrayValue);
+    selected.append(depot);
+    selected.append(depot);
+    const auto original = selected;
+    Json::Value expected(Json::objectValue);
+    expected["optimization_problem_id"] = "one & two";
+    expected["new_depots"] = selected;
+    for (bool replace : {false, true}) {
+        prepare(R"({"status":true,"extra":12})");
+        expected["delete_old_depots"] = replace;
+        const int result = replace ? sdk.add_hybrid_optimization_depots("one & two", selected, true)
+                                   : sdk.add_hybrid_optimization_depots("one & two", selected);
+        if (result != 0 || original != selected || !matches("POST", url, expected) || sdk.get_json_resp()["extra"] != 12)
+            return false;
+    }
+    prepare();
+    Json::Value invalid(Json::arrayValue);
+    invalid.append(false);
+    if (sdk.add_hybrid_optimization_depots("", selected) != CRoute4Me::ERR_PARAM ||
+        sdk.add_hybrid_optimization_depots("id", invalid) != CRoute4Me::ERR_PARAM_TP || transfers != 0)
+        return false;
+    prepare(R"({"status":false})");
+    if (sdk.add_hybrid_optimization_depots("id", selected) != CRoute4Me::ERR_API) return false;
+    prepare("{}");
+    if (sdk.add_hybrid_optimization_depots("id", selected) != CRoute4Me::ERR_JSON) return false;
+    responseStatus = 403;
+    return sdk.add_hybrid_optimization_depots("id", selected) == CRoute4Me::ERR_HTTP;
+}
+
 bool checkPredictionAndHybrid(CRoute4Me& sdk)
 {
     Json::Value body(Json::objectValue);
@@ -326,7 +364,7 @@ int main()
     {
         CRoute4Me sdk("key&value");
         passed = checkUpdates(sdk) && checkPredictionAndHybrid(sdk) && checkRouteId(sdk) &&
-                 checkLegacy(sdk) && checkFailures(sdk) && checkStrictResponses(sdk);
+                 checkLegacy(sdk) && checkFailures(sdk) && checkStrictResponses(sdk) && checkHybridDepots(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed) std::cerr << "Optimization operation or compatibility contract failed\n";

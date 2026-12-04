@@ -428,6 +428,11 @@ public:
     * a local timezone offset in minutes. The date must be nonempty.
     */
     int get_hybrid_optimization(const char* target_date_string, int timezone_offset_minutes);
+    /** Add depot address objects to one hybrid optimization. Setting delete_old_depots
+     * to true requests removal of the existing depots before adding the new ones.
+     */
+    int add_hybrid_optimization_depots(const std::string& optimization_id, const Json::Value& depots,
+                                       bool delete_old_depots = false);
 
     /** Predict optimization time from a JSON object, normally containing
     * parameters and addresses. The body is sent unchanged and the server
