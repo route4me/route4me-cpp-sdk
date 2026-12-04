@@ -11,6 +11,7 @@ static void usage()
     std::cout << "Usage: Telematics register MEMBER_ID\n"
               << "       Telematics list|gateway-list|get|delete|vendors-info\n"
               << "       Telematics errors PAGE LIMIT\n"
+              << "       Telematics info-vehicles | info-vehicle VEHICLE_ID | info-track VEHICLE_ID\n"
               << "       Telematics gateway-vehicles|gateway-locations|gateway-resync\n"
               << "       Telematics create|update|sync JSON_FILE\n"
               << "Register and sync use ROUTE4ME_API_KEY. Other modes use ROUTE4ME_TELEMATICS_API_TOKEN.\n"
@@ -25,8 +26,11 @@ int main(int argc, char** argv)
     const bool gatewayVehicle = operation == "gateway-vehicles" || operation == "gateway-locations" || operation == "gateway-resync";
     const bool needsConnection = operation == "get" || operation == "update" || operation == "delete" || gatewayVehicle;
     const bool needsKey = operation == "register" || operation == "sync";
+    const bool infoList = operation == "info-vehicles" && argc == 2;
+    const bool infoItem = (operation == "info-vehicle" || operation == "info-track") && argc == 3 && *argv[2];
     if (!(((operation == "list" || operation == "gateway-list" || operation == "get" || operation == "delete" || operation == "vendors-info" || gatewayVehicle) && argc == 2) ||
-          ((operation == "register" || hasBody) && argc == 3) || (operation == "errors" && argc == 4))) {
+          ((operation == "register" || hasBody) && argc == 3) || (operation == "errors" && argc == 4) ||
+          infoList || infoItem)) {
         usage();
         return argc == 1 ? 0 : 1;
     }
@@ -82,6 +86,12 @@ int main(int argc, char** argv)
             result = sdk.get_telematics_connections(token);
         else if (operation == "gateway-list")
             result = sdk.get_telematics_gateway_connections(token);
+        else if (infoList)
+            result = sdk.get_telematics_info_vehicles(token);
+        else if (operation == "info-vehicle")
+            result = sdk.get_telematics_info_vehicle(token, argv[2]);
+        else if (operation == "info-track")
+            result = sdk.get_telematics_info_vehicle_track(token, argv[2]);
         else if (operation == "gateway-vehicles")
             result = sdk.get_telematics_connection_vehicles(token, connection);
         else if (operation == "gateway-locations")
