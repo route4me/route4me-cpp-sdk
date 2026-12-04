@@ -3299,6 +3299,30 @@ int CRoute4Me::get_vehicle_profile_by_license_plate(const char* license_plate)
     return m_err_code;
 }
 
+int CRoute4Me::assign_vehicle_v5(const Json::Value& data)
+{
+    if (!validate(data))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    const std::string url = std::string(vehicles_v5) + "/assign";
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::execute_vehicle_order_v5(const Json::Value& data)
+{
+    if (!validate(data))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(data);
+    const std::string url = std::string(vehicles_v5) + "/execute";
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::request_vehicle_lifecycle(const char* action, const Json::Value& vehicle_ids)
 {
     Json::Value query(Json::objectValue);

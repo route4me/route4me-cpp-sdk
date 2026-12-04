@@ -1310,6 +1310,43 @@ Create, update and delete modify records. Running the example without arguments
 only prints usage. Hosted CI builds it and runs offline request/response tests
 without provider calls.
 
+## Temporary vehicle assignment and execution
+
+`assign_vehicle_v5(data)` sends POST to
+`https://wh.route4me.com/modules/api/v5.0/vehicles/assign`.
+`execute_vehicle_order_v5(data)` sends POST to `/vehicles/execute` on the same
+production host. Both use the constructor's API key in the query, send JSON
+headers and preserve the supplied JSON object without inserting defaults.
+These calls change assignments or execute a vehicle order.
+
+For assignment, the documented fields include `assigned_member_id`, `expires_at`
+(Unix timestamp), a `vehicle_id` or `vehicle_license_plate`, and optional boolean
+`force-assignment`. The schema uses integers for member and expiry values;
+official cURL examples also send strings. The wrapper leaves values unchanged
+and lets the service validate fields. Execution uses `vehicle_id`, `lat` and
+`lng`, including signed coordinates.
+
+Read the unmodified server response through `get_json_resp()` or `get_raw_resp()`.
+Assignment returns its JSON array, while execution returns vehicle/order data.
+These synchronous responses use no job envelope or automatic polling. HTTP
+failures, empty responses, malformed/ambiguous JSON and API `errors` return SDK
+errors. Existing vehicle and asynchronous lifecycle methods retain their behavior.
+
+Set `ROUTE4ME_API_KEY` and explicitly select an action:
+
+```text
+VehicleAssignment assign DATA.json
+VehicleAssignment execute DATA.json
+```
+
+For assignment, an object can contain
+`{"vehicle_id":"VEHICLE_ID","assigned_member_id":1,"expires_at":1893456000,"force-assignment":false}`.
+For execution, use the intended vehicle and location, for example
+`{"vehicle_id":"VEHICLE_ID","lat":40.777213,"lng":-73.9669}`.
+The example reads one JSON object from the supplied file; running without
+arguments only prints usage. Hosted CI builds it and runs offline regression
+fixtures with synthetic credentials and no provider calls.
+
 ## Vehicle lifecycle
 
 The v5 lifecycle methods use `https://wh.route4me.com/modules/api/v5.0/vehicles`
