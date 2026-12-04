@@ -196,6 +196,14 @@ public:
      */
     int delete_route_destinations(const Json::Value& destination_ids);
 
+    /** V5 destination writes. PUT sends an unchanged object to the collection
+     * (the documented visited example includes route_id, route_destination_id,
+     * is_visited, lat and lng). DELETE encodes one destination ID in the path.
+     * Both preserve the returned destination object and enforce HTTP/JSON errors.
+     */
+    int update_route_destination_v5(const Json::Value& data);
+    int delete_route_destination_v5(const char* destination_id);
+
     /** \brief Update route with JSON data
     * \param route id
     * \param destination id
@@ -355,6 +363,25 @@ public:
      */
     int update_address(const char* route_id, const char* destination_id, const Json::Value& body);
 
+    /** V5 destination queries. IDs are encoded path components; label/configuration
+     * selectors are encoded query values. Complete response objects are retained.
+     */
+    int get_route_destination_v5(const std::string& destination_id);
+    int get_route_destination_by_label_v5(const std::string& label_code);
+    int get_route_destinations_by_order_v5(const std::string& order_uuid);
+    int get_route_destination_columns_v5(const std::string& columns_configurator_key);
+    int get_route_destination_fields_v5();
+    /** Send one list request with an unchanged object containing filters.
+     * Pagination, field selection and ordering stay in the body. No auto paging.
+     */
+    int get_route_destinations_list_v5(const Json::Value& data);
+    /** Calculate an index sequence from an unchanged coordinates array of lat/lng
+     * objects. This returns optimized_sequence without applying it to a route.
+     */
+    int get_route_destination_sequence_v5(const Json::Value& data);
+    /** Save columns_configurator_key and an ordered string array named order. */
+    int update_route_destination_columns_v5(const Json::Value& data);
+
     /** \brief Add route notes
     * \param route_id
     * \param destination_id
@@ -473,6 +500,20 @@ public:
     * response remains available through the usual response accessors.
     */
     int predict_optimization_time(const Json::Value& body);
+
+    /** Manage proof-of-delivery workflows at v5 /workflows. Create/update send
+     * the supplied object unchanged. Item GUIDs are nonempty encoded strings.
+     * List options: integer per_page, string cursor/search_query, and order_by
+     * as an array of two-string pairs, encoded with explicit indices.
+     * Reads and writes preserve their complete data envelopes; DELETE expects
+     * a boolean status, with false returning ERR_API. No retries or pagination.
+     */
+    int create_pod_workflow(const Json::Value& data);
+    int get_pod_workflows();
+    int get_pod_workflows(const Json::Value& options);
+    int get_pod_workflow(const std::string& workflow_guid);
+    int update_pod_workflow(const std::string& workflow_guid, const Json::Value& data);
+    int delete_pod_workflow(const std::string& workflow_guid);
 
     /** Manage v5 optimization profiles. List reads /data-list without filters.
     * Item IDs must be nonempty and are encoded as one path component.
@@ -1042,6 +1083,11 @@ public:
      * JSON object with its data array and applies strict HTTP/JSON errors.
      */
     int get_oa_system_algos();
+    /** Download an OA member analysis report (csv, xls or pdf). Use get_raw_resp() for its bytes. */
+    int download_oa_analysis_report(Json::Int64 member_id, Json::Int64 from_ts, Json::Int64 trim_ts,
+                                    const std::string& format);
+    /** Download a comparison for an analyzed route (csv or xls). */
+    int download_oa_routes_comparison_report(const std::string& analyzed_route_id, const std::string& format);
     /** Submit an OA vehicle trace and read the returned stops array. */
     int detect_oa_stops(const Json::Value& trace_data);
 
@@ -1077,6 +1123,15 @@ public:
      * Preserves the full object/data-object response and metadata.
      */
     int get_oa_depot(const std::string& depot_id);
+
+    /** Read planned, actual or combined data from the OA route-data proxy.
+     * Planned data uses a route ID; actual/combined use an analyzed-route ID.
+     * IDs must be nonempty and are encoded as one path component. Complete
+     * objects and raw replies are retained; returned links are not fetched.
+     */
+    int get_oa_route_data(const std::string& route_id);
+    int get_oa_actual_route_data(const std::string& analyzed_route_id);
+    int get_oa_combined_route_data(const std::string& analyzed_route_id);
 
     /** List detected routes for an integer member ID. timestamps must contain
      * integer timestamp_from and timestamp_to. Uses the constructor query key
@@ -1570,6 +1625,8 @@ public:
 
     /** \brief Register a member with the v4 telematics gateway using the constructor's API key. */
     int register_telematics_member(Json::Int64 member_id);
+    /** Register a vendor account on the production telematics gateway using the constructor API key. */
+    int register_telematics_vendor_account(Json::Int64 member_id, bool is_virtual);
 
     /** \brief List v4 connections using a nonempty gateway API token. */
     int get_telematics_connections(const char* api_token);
@@ -1738,6 +1795,9 @@ private:
     int request_custom_note_types(ReqType method, const char* url, const Json::Value& definition);
     int request_custom_note_types_v4(ReqType method, const Json::Value& definition);
     enum class NoteOperation { create, bulk_create, get, update, erase, by_route, by_destination, types, create_type };
+    enum class DestinationQuery { item, label, by_order, columns, fields, list, sequence, edit_columns };
+    int request_destination_query_v5(DestinationQuery operation, const std::string& selector, const Json::Value& data);
+    int request_route_destination_write_v5(ReqType method, const char* destination_id, const Json::Value& data);
     int request_note_v5(NoteOperation operation, const char* id, const Json::Value& data,
                         const Json::Value& options = Json::Value(Json::objectValue));
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
@@ -1751,10 +1811,12 @@ private:
     int request_optimization_profile_entities_v5(const char* path, const Json::Value& data);
     int get_oa_grouped_statistics(const char* resource, Json::Int64 from_ts, Json::Int64 trim_ts,
                                   const Json::Value& filters, std::initializer_list<const char*> extra_fields = {});
+    int request_pod_workflow(ReqType method, const std::string* workflow_guid, const Json::Value& values);
     int get_automatic_territories_job(const char* operation, const char* job_id);
+    int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download };
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
@@ -1772,6 +1834,7 @@ private:
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
+    int request_oa_route_data(const char* kind, const std::string& id);
     int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
                                    const Json::Value& timestamps, bool single);
     int request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body);

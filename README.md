@@ -782,6 +782,54 @@ replaces it. If the group was created solely for this lookup, delete it
 with `delete_address_book_group_v4` after consuming the results, including
 when the lookup fails. Keep the ID if deletion fails so the caller can retry.
 
+## Proof-of-delivery workflows
+
+These methods use `https://wh.route4me.com/modules/api/v5.0/workflows`
+with the constructor API key in the query:
+
+| Method | Request |
+| --- | --- |
+| `create_pod_workflow(data)` | POST collection with the supplied JSON object |
+| `get_pod_workflows()` / `get_pod_workflows(options)` | GET one page from the collection |
+| `get_pod_workflow(guid)` | GET `/{guid}` |
+| `update_pod_workflow(guid, data)` | PUT `/{guid}` with the supplied JSON object |
+| `delete_pod_workflow(guid)` | DELETE `/{guid}` with no body |
+
+The [Node resource](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/proof-of-delivery-workflow.js),
+[PHP endpoint constant](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/Enum/Endpoint.php)
+and [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/PodWorkflowManagerV5.cs)
+agree on these five operations. The historical `/pod-workflows` and `/api.v5`
+catalog labels are not separate supported routes. Item GUIDs must be nonempty;
+they are encoded as one path component, preserving caller text.
+
+Create/update bodies are copied unchanged, including `workflow_id`,
+`root_member_id`, `is_enabled`, `is_default`, `title`, `done_actions`,
+`failed_actions`, nested action options and additional fields. The service
+validates workflow field requirements. The path GUID does not replace a
+`workflow_id` in the caller's body.
+
+List options are integer `per_page`, string `cursor` and `search_query`, and
+`order_by` as an array of two-string pairs such as
+`[["title","asc"],["last_updated_timestamp","desc"]]`. Sort pairs use indexed
+query names, preserving their order and duplicates. Full-width integers are
+not narrowed; the service validates limits and sort directions. Other option
+names are rejected, and an `api_key` option cannot override the constructor
+key. The SDK does not follow `next_page_cursor` automatically.
+
+Create/get/update preserve the full object with its `data` object; listing
+preserves its `data` array, cursor, counts and other fields. DELETE follows the
+.NET `StatusResponse` model: boolean `status: true` succeeds, false returns
+`ERR_API`, and missing or non-boolean status returns `ERR_JSON`. Complete
+responses remain available through the usual accessors. Empty replies, HTTP
+errors and malformed JSON remain failures; no empty-204 contract or automatic
+retry is inferred.
+
+Set `ROUTE4ME_API_KEY` and run `PodWorkflows list [OPTIONS.json]`, `get GUID`,
+`create WORKFLOW.json`, `update GUID WORKFLOW.json` or `delete GUID`.
+Writes require the corresponding explicit command; the example does not run a
+create/update/delete sequence automatically. No arguments print usage only.
+Hosted regressions use the shared offline transport, with no provider calls.
+
 ## Operational Assessment reads and API keys
 
 `detect_oa_stops(trace_data)` sends a vehicle trace to `POST /api/v1/stops/detect`
@@ -789,6 +837,43 @@ on the OA host. The JSON body accepts the `trace` array of point arrays and
 settings such as `max_distance` and `vehicle_median_int`. Retrieve the full
 response with `get_json_resp()`. `OAStopDetection TRACE.json` prints the
 number of detected stops and reads the account key from `ROUTE4ME_API_KEY`.
+
+The OA route-data proxy has three separate reads, all using GET with the
+constructor API key in the query:
+
+| Method | Literal URL |
+| --- | --- |
+| `get_oa_route_data(route_id)` | `https://oa.route4me.com/api/v1/route-data-proxy/{route_id}` |
+| `get_oa_actual_route_data(analyzed_route_id)` | `https://oa.route4me.com/api/v1/route-data-proxy/actual/{analyzed_route_id}` |
+| `get_oa_combined_route_data(analyzed_route_id)` | `https://oa.route4me.com/api/v1/route-data-proxy/combined/{analyzed_route_id}` |
+
+Identifiers and the constructor key must be nonempty. IDs remain strings and
+are encoded as one path component, including leading zeros and reserved bytes.
+The methods use the literal OA host and query authentication in the pinned
+[cURL scripts](https://github.com/route4me/route4me-curl/tree/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Route%20Data%20Proxy).
+The [request schemas](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/RD_proxy_route_get.json)
+also document query API keys, although their descriptions name `api.route4me.com`;
+the wrappers do not switch hosts or authentication forms.
+
+Planned and actual replies are complete objects. Their directions, addresses,
+vehicle information, coordinates, timestamps, raw tracks, costs, compressed
+paths and extension fields remain untouched. The combined reply preserves its
+`data` and `metadata` objects, including scenario-keyed routes, savings, depot
+polygons and links. Those two properties are optional in the
+[combined response schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/RD_proxy_combined_route_get_response.json);
+the SDK checks their object types only when present. It does not require every
+field from an example or infer units beyond the received values.
+
+Complete parsed and raw replies remain available. HTTP errors, empty bodies,
+malformed/ambiguous JSON, API `errors` and incorrect response shapes fail with
+existing SDK error codes. No links or storage URLs are followed, and no
+secondary requests or retries are added. These calls do not replace the
+existing v4 route or tracking-history methods.
+
+Set `ROUTE4ME_API_KEY`, then run `OARouteData planned ROUTE_ID`,
+`OARouteData actual ANALYZED_ROUTE_ID` or `OARouteData combined ANALYZED_ROUTE_ID`.
+No arguments print usage only. Hosted CI exercises synthetic offline request,
+response/error and reuse fixtures, including isolation from OA token calls.
 
 `get_oa_detected_routes(member_id, timestamps)` sends one GET to
 `https://oa.route4me.com/api/v1/audit/members/{member_id}/detected-routes`.
@@ -857,6 +942,14 @@ and telematics connections. Run it without arguments to list the resource names.
 Each SDK method accepts optional string filters `group_period`, `filter_name`
 and `filter_value`. Depot counts also accept `group_field` and `distinct`.
 Route creation accepts `algorithm_type`. The response retains the `data` array.
+
+Download an OA member analysis report with
+`download_oa_analysis_report(member_id, from_ts, trim_ts, format)` or compare
+routes with `download_oa_routes_comparison_report(analyzed_route_id, format)`.
+Both accept CSV and XLS. Member reports also accept PDF. Pass lowercase format
+names and read the bytes with `get_raw_resp()`. With `ROUTE4ME_API_KEY` set,
+`OAAnalysisDownloads member MEMBER_ID FROM_TS TRIM_TS xls` and
+`OAAnalysisDownloads compare ANALYZED_ROUTE_ID csv` print the download size.
 
 OA report settings use the constructor API key and the OA `/api/v1/report/settings/`
 endpoint. Run `OAReportSettings get USER_ID` to read settings, `create SETTINGS.json`
@@ -955,7 +1048,7 @@ constructor's API key. Supply `vehicle_alias`, `r4m_telematics_gateway_connectio
 and `r4m_telematics_gateway_vehicle_id` with any additional vehicle fields.
 
 The `Telematics` example prints usage with no arguments. To run one operation,
-set `ROUTE4ME_API_KEY` for `register` or `sync`, or
+set `ROUTE4ME_API_KEY` for `register`, `register-vendor` or `sync`, or
 `ROUTE4ME_TELEMATICS_API_TOKEN` for the other modes. The `get`, `update` and
 `delete`, `gateway-vehicles`, `gateway-locations` and `gateway-resync` modes also
 require `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`.
@@ -965,6 +1058,7 @@ and track return arrays. The single-vehicle read returns an object.
 
 ```text
 Telematics register MEMBER_ID
+Telematics register-vendor MEMBER_ID true|false
 Telematics list
 Telematics gateway-list
 Telematics info-vehicles
@@ -2668,6 +2762,87 @@ arguments only prints usage. Hosted offline regressions use simulated transfers
 and dummy credentials to exercise all requests, response shapes, errors and
 reuse with legacy notes and the separate custom-type endpoint.
 
+### V5 destination writes
+
+`update_route_destination_v5(data)` sends a JSON object unchanged using PUT
+`https://wh.route4me.com/modules/api/v5.0/route-destinations`.
+`delete_route_destination_v5(destination_id)` uses DELETE on the same endpoint
+with one encoded, nonempty ID path component. Both use the constructor API key
+in the query and preserve the returned destination object. They do not replace
+the existing v4 or multipart destination APIs.
+
+The [official update example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/mark_address_as_visited.bat)
+and [body](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/mark_address_as_visited_data.json)
+identify one destination with `route_id` and integer `route_destination_id`,
+then set `is_visited`, `lat` and `lng`. This is a single-destination object;
+no multi-destination array contract is inferred from the catalog's plural label.
+Fields and integer widths are retained and the service validates their values.
+The [delete example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/remove_route_destination.bat)
+and [OpenAPI DELETE definition](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-destinations.json)
+confirm a JSON destination response, not an empty success or boolean envelope.
+
+HTTP failures, empty responses (including 202/204), malformed/duplicate JSON,
+API errors and non-object replies return an error. The raw and parsed responses
+remain available. The methods do not retry or issue a read-before-write request.
+
+Set `ROUTE4ME_API_KEY`, then select one write explicitly:
+
+```text
+./build/test/RouteDestinationWrites update BODY.json
+./build/test/RouteDestinationWrites delete DESTINATION_ID
+```
+
+For example, `BODY.json` can contain
+`{"route_id":"ROUTE_ID","route_destination_id":123,"is_visited":true,"lat":38.1,"lng":-85.6}`.
+The example reports only the request outcome. Running without arguments prints
+usage without a request. Hosted offline tests use simulated transfers and dummy
+credentials to cover both writes, response preservation, errors and handle reuse.
+
+### Existing route query variants
+
+The existing `get_route_directions`, `get_route_path_points` and `get_route`
+methods cover the canonical v4 GET requests for directions, path points and
+compressed path points. For compression, pass `route_id`,
+`route_path_output:"Points"` and `compress_path_points:1` to `get_route`.
+The [Node route getter](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/routes.js)
+and [Python direction getter](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route.py)
+document those GET inputs. The existing SDK uses its v4 `www.route4me.com` host
+and returns the original JSON without decoding or normalizing path data.
+
+`get_street_address(int)` implements the integer-ID lookup at
+`https://rapid.route4me.com/street_data/{id}/`, as in
+[Node rapidGet](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/geocoding.js#L119).
+This is the rapid street-data lookup, separate from v4 destination lookup and
+single-address geocoding.
+
+With `ROUTE4ME_API_KEY` set, the read-only example selects one request:
+
+```text
+./build/test/RouteReadVariants directions ROUTE_ID
+./build/test/RouteReadVariants points ROUTE_ID
+./build/test/RouteReadVariants compressed ROUTE_ID
+./build/test/RouteReadVariants street 121
+```
+
+Two existing write interfaces also cover the documented variants:
+
+```text
+./build/test/RouteOperations update ROUTE_ID RECOMPUTE.json QUERY.json
+./build/test/RouteOperations update-address ROUTE_ID DESTINATION_ID ADDRESS.json
+```
+
+For recomputation, `QUERY.json` is `{"recompute_directions":1}` and
+`RECOMPUTE.json` contains the caller's parameters, for example
+`{"parameters":{"member_id":123}}`, matching the
+[official recompute request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/recompute_directions.sh).
+The three-argument `update_route` sends the flag in the query and keeps the body
+unchanged. `ADDRESS.json` may contain both `parameters` and an `addresses` array,
+as accepted by `update_address` and the
+[PHP reference](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Route.php#L659).
+These calls change account data. No defaults for member IDs or address values
+are supplied. Hosted offline checks verify these exact existing request variants;
+their public interfaces and response handling are unchanged.
+
 ### V5 route custom data
 
 Four methods use the dedicated production routes API at
@@ -2719,6 +2894,72 @@ Only `replace` writes data; it reports the outcome without printing custom
 values. Read actions print JSON. No arguments print usage without a request.
 Hosted offline tests use simulated transfers and dummy credentials to check
 all four operations, body preservation, errors and reuse with other endpoints.
+
+### V5 destination queries and columns
+
+These methods use `https://wh.route4me.com/modules/api/v5.0/route-destinations`
+with the constructor API key in the query:
+
+| Method | Request suffix | Response |
+| --- | --- | --- |
+| `get_route_destination_v5(id)` | GET `/{id}` | Destination object |
+| `get_route_destination_by_label_v5(code)` | GET `/sorting?label_code=...` | Destination context object |
+| `get_route_destinations_by_order_v5(order_uuid)` | GET `/order/{order_uuid}` | Object with `items` array |
+| `get_route_destination_columns_v5(key)` | GET `/columns?columns_configurator_key=...` | `categories`, `order`, `default_order` arrays |
+| `get_route_destination_fields_v5()` | GET `/list/fields` | Object with `fields` array |
+| `get_route_destinations_list_v5(data)` | POST `/list` | Object with `items` array |
+| `get_route_destination_sequence_v5(data)` | POST `/sequence` | Object with `optimized_sequence` integer array |
+| `update_route_destination_columns_v5(data)` | PUT `/columns` | Object with string-array `order` |
+
+The [pinned .NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteDestinationsManagerV5.cs)
+and [request/response models](https://github.com/route4me/route4me-net-core/tree/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/RouteDestinations)
+define these distinct operations. The
+[official cURL examples](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/RouteDestinations)
+corroborate production URLs, query-key authentication and JSON bodies.
+
+IDs and selectors are nonempty strings; each path ID or query value is encoded
+without narrowing numeric text. List requests require an object named `filters`.
+Other fields, including `fields`, `order_by`, `page`, `per_page`, `timezone` and
+nested `route` filters, remain in the copied JSON body. The service validates
+their detailed constraints. Each invocation reads one page without automatic
+pagination or fallback requests.
+
+Sequence requests contain a nonempty `coordinates` array of objects with
+numeric `lat` and `lng`. The response contains zero-based positions into that
+input array. The SDK preserves the array order and response without applying
+the result to a route. Column updates require string `columns_configurator_key`
+and a string array named `order`; order and duplicate entries are retained.
+
+All complete response objects and their additional fields remain accessible
+through `get_json_resp()` and `get_raw_resp()`. New calls enforce HTTP and strict
+JSON errors, required response shapes and empty-body failures, including empty
+202/204. There are no implicit retries or follow-up writes.
+
+With `ROUTE4ME_API_KEY` set, select one action:
+
+```text
+./build/test/RouteDestinationQueries get DESTINATION_ID
+./build/test/RouteDestinationQueries label "BOX 123 & fragile"
+./build/test/RouteDestinationQueries order ORDER_UUID
+./build/test/RouteDestinationQueries columns CONFIG_KEY
+./build/test/RouteDestinationQueries fields
+./build/test/RouteDestinationQueries list LIST.json
+./build/test/RouteDestinationQueries sequence COORDINATES.json
+./build/test/RouteDestinationQueries save-columns COLUMNS.json
+```
+
+Example request files:
+
+| File | JSON |
+| --- | --- |
+| `LIST.json` | `{"filters":{"route_id":"ROUTE_ID"},"fields":["route_destination_id","sequence_no"],"page":1,"per_page":100}` |
+| `COORDINATES.json` | `{"coordinates":[{"lat":50.4501,"lng":30.5234},{"lat":51.5074,"lng":-0.1278}]}` |
+| `COLUMNS.json` | `{"columns_configurator_key":"CONFIG_KEY","order":["destination_alias","sequence_no"]}` |
+
+Only `save-columns` changes saved data; it reports status instead of printing
+the response. Other actions print JSON. No arguments print usage without a
+request. Hosted offline fixtures exercise all eight operations and their error
+and reuse paths with simulated transfers and dummy credentials.
 
 ### More examples
 
