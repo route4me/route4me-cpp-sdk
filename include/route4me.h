@@ -452,6 +452,16 @@ public:
     * No additional pages are fetched. HTTP errors and malformed JSON are rejected.
     */
     int search_address_book_contacts_v5(const Json::Value& filters);
+    /** Read one v5 locations list using a JSON object with filters, page/per_page,
+    * ordering and field selection. Sends the object unchanged to the separate
+    * address-book/locations/list endpoint; no defaults or extra pages are added.
+    */
+    int get_locations_list_v5(const Json::Value& options);
+    /** Read one v5 customers list using an unchanged JSON object. Uses the
+    * separate customers/list resource; retains server items and metadata.
+    * Both list methods use the constructor key and strict JSON error handling.
+    */
+    int get_customers_list_v5(const Json::Value& options);
     /** Read v5 contacts with JSON fields, filters, ordering and optional offset/limit. */
     int search_address_book_contacts_by_payload_v5(const Json::Value& options);
     /** Read one page with optional page and per_page. GET uses scalar query

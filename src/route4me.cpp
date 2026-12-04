@@ -956,6 +956,30 @@ int CRoute4Me::search_address_book_contacts_v5(const Json::Value& filters)
     return get_address_book_query_v5("/index/all", filters);
 }
 
+int CRoute4Me::get_locations_list_v5(const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(options);
+    request_json(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/address-book/locations/list",
+                 query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_customers_list_v5(const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(options);
+    request_json(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/customers/list",
+                 query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::get_address_book_query_v5(const char* path, const Json::Value& filters)
 {
     for (const char* field : {"query", "fields", "display"}) {

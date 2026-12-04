@@ -89,6 +89,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME AddressBookExportRequestTest COMMAND AddressBookExportRequestTest)
 
+            add_executable(LocationCustomerListRequestTest LocationCustomerListRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(LocationCustomerListRequestTest PRIVATE route4me)
+            target_link_options(LocationCustomerListRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME LocationCustomerListRequestTest COMMAND LocationCustomerListRequestTest)
+
             add_executable(OrderCustomFieldRequestTest OrderCustomFieldRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrderCustomFieldRequestTest PRIVATE route4me)
             target_link_options(OrderCustomFieldRequestTest PRIVATE "${curl_wrap_flags}"
@@ -219,6 +225,13 @@ TARGET_LINK_LIBRARIES(AddressBookV5 route4me)
 if(BUILD_TESTING)
     add_test(NAME AddressBookV5Usage COMMAND AddressBookV5)
     set_tests_properties(AddressBookV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AddressBookV5 ")
+endif()
+
+add_executable(LocationCustomerLists LocationCustomerLists.cpp)
+target_link_libraries(LocationCustomerLists PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME LocationCustomerListsUsage COMMAND LocationCustomerLists)
+    set_tests_properties(LocationCustomerListsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: LocationCustomerLists ")
 endif()
 
 add_executable(AddressBookExports AddressBookExports.cpp)
