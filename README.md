@@ -752,6 +752,19 @@ For example, a search file can contain:
 
 ## Address book v4 operations
 
+`add_address_book_contacts(contact)` sends the contact object in the body of
+a POST to `/api.v4/address_book.php`. To include the contact owner's member
+ID, supply `member_id` as an integer in the contact:
+
+```cpp
+Json::Value contact(Json::objectValue);
+contact["address_1"] = "10 Main St";
+contact["cached_lat"] = 38.0;
+contact["cached_lng"] = -77.0;
+contact["member_id"] = Json::Int64(12345);
+int result = sdk.add_address_book_contacts(contact);
+```
+
 `search_address_book_contacts(filters)` accepts a JSON object with optional
 `query`, `fields` (comma-separated) and `display` strings, plus nonnegative
 integer `offset` and `limit`. Use `display` values `routed` or `unrouted` to

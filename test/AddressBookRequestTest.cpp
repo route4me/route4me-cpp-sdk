@@ -3,6 +3,22 @@
 #include <iostream>
 #include <route4me.h>
 
+static bool checkOwnedContact(CRoute4Me& sdk)
+{
+    Json::Value contact(Json::objectValue);
+    contact["address_1"] = "10 Main St";
+    contact["cached_lat"] = 38.25;
+    contact["cached_lng"] = -77.125;
+    contact["member_id"] = Json::Int64(5000000000LL);
+    const auto original = contact;
+    sdk.add_address_book_contacts(contact);
+    Json::Value body;
+    return capturedRequest.method == "POST" &&
+           capturedRequest.url == std::string(CRoute4Me::R4_ADDRESS_BOOK) + "?api_key=test" &&
+           Json::Reader().parse(capturedRequest.payload, body) &&
+           body == original && contact == original;
+}
+
 int main()
 {
     if (std::string(CRoute4Me::Tolls) != "Tolls" || std::string(CRoute4Me::Highways) != "Highways") {
@@ -13,11 +29,17 @@ int main()
     Json::Value changes(Json::objectValue);
     changes["address_alias"] = "Updated";
     CRoute4Me::init();
+    bool created;
     {
         CRoute4Me sdk("test");
+        created = checkOwnedContact(sdk);
         sdk.update_address_book_contacts("12345", changes);
     }
     CRoute4Me::cleanup();
+    if (!created) {
+        std::cerr << "Incorrect contact owner in address book creation request\n";
+        return 1;
+    }
 
     const std::string endpoint = std::string(CRoute4Me::R4_ADDRESS_BOOK) + "?";
     Json::Value body;
