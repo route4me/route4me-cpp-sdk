@@ -700,6 +700,17 @@ only prints usage. Hosted CI builds it and runs offline request tests with
 synthetic credentials, sharing the simulated transport with the order-field
 regressions. No provider calls are made by the tests.
 
+## Updating simulation depots and jobs
+
+`DepotUpdate depot ID FIELDS.json` and `DepotUpdate job ID FIELDS.json` send
+multipart PUT requests with `ROUTE4ME_API_KEY` in the form. Supply string
+values to preserve the spelling of amounts and rates. A depot update requires
+`name` and accepts `cost_per_driver_per_hour`, `cost_per_vehicle_per_hour`,
+`onetime_fee` and `recurring_fee`. A job update accepts `fuel_cost_per_gallon`,
+`annual_inflation` and `miles_per_gallon`. The SDK preserves successful response
+bytes in `get_raw_resp()`. The published service description gives HTTP 200 for
+both updates and leaves the success body unspecified.
+
 ## Address book groups
 
 `get_address_book_groups()` lists groups with a GET request to

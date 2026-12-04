@@ -474,6 +474,13 @@ if(BUILD_TESTING)
     set_tests_properties(AddressBookV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AddressBookV5 ")
 endif()
 
+add_executable(DepotUpdate DepotUpdate.cpp)
+target_link_libraries(DepotUpdate PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DepotUpdateUsage COMMAND DepotUpdate)
+    set_tests_properties(DepotUpdateUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DepotUpdate")
+endif()
+
 add_executable(AccountProfile AccountProfile.cpp)
 target_link_libraries(AccountProfile PRIVATE route4me)
 add_executable(MemberReads MemberReads.cpp)
