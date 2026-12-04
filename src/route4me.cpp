@@ -1606,7 +1606,11 @@ int CRoute4Me::filter_orders(const Json::Value& data, const Json::Value& options
         return m_err_code;
     }
     for (const char* name : {"limit", "offset"}) {
-        if (options.isMember(name) && !options[name].isUInt64()) {
+        if (!options.isMember(name))
+            continue;
+        const auto& value = options[name];
+        if ((value.type() != Json::intValue && value.type() != Json::uintValue) ||
+            (value.type() == Json::intValue && value.asInt64() < 0)) {
             m_err_code = ERR_PARAM_TP;
             m_err_msg = std::string("expect nonnegative integer order query param: ") + name;
             return m_err_code;
@@ -1624,7 +1628,8 @@ int CRoute4Me::get_order_updates(const Json::Value& options)
 {
     if (!validate(options))
         return m_err_code;
-    if (options.isMember("last_known_ts") && !options["last_known_ts"].isIntegral()) {
+    if (options.isMember("last_known_ts") && options["last_known_ts"].type() != Json::intValue &&
+        options["last_known_ts"].type() != Json::uintValue) {
         m_err_code = ERR_PARAM_TP;
         m_err_msg = "expect integer last_known_ts";
         return m_err_code;

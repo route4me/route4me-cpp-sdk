@@ -94,13 +94,13 @@ bool validation(CRoute4Me& sdk)
         CHECK(sdk.filter_orders(valid, bad) == CRoute4Me::ERR_SYNTAX);
         CHECK(sdk.get_order_updates(bad) == CRoute4Me::ERR_SYNTAX);
     }
-    for (const auto& bad : {Json::Value(), Json::Value("10"), Json::Value(true), Json::Value(-1), Json::Value(1.5), Json::Value(Json::arrayValue)}) {
+    for (const auto& bad : {Json::Value(), Json::Value("10"), Json::Value(true), Json::Value(-1), Json::Value(1.0), Json::Value(1.5), Json::Value(Json::arrayValue)}) {
         for (const char* name : {"limit", "offset"}) {
             Json::Value options(Json::objectValue);
             options[name] = bad;
             CHECK(sdk.filter_orders(valid, options) == CRoute4Me::ERR_PARAM_TP);
         }
-        if (!bad.isIntegral()) {
+        if (bad.type() != Json::intValue && bad.type() != Json::uintValue) {
             Json::Value options(Json::objectValue);
             options["last_known_ts"] = bad;
             CHECK(sdk.get_order_updates(options) == CRoute4Me::ERR_PARAM_TP);
