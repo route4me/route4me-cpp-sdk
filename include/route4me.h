@@ -247,6 +247,18 @@ public:
      */
     int get_routes_web_v5(const Json::Value& options = Json::Value(Json::objectValue));
 
+    /** Dedicated v5 route custom-data endpoints. GET/PUT return a dictionary of
+     * string or null values. PUT replaces the complete dictionary, preserving
+     * the supplied keys and values without a custom_data wrapper.
+     */
+    int get_route_custom_data_v5(const char* route_id);
+    int update_route_custom_data_v5(const char* route_id, const Json::Value& data);
+    /** Read multiple routes in one request. IDs are a nonempty string array;
+     * the complete response, including object/array data variants, is retained.
+     */
+    int get_bulk_route_custom_data_v5(const Json::Value& route_ids);
+    int get_route_custom_data_keys_v5();
+
     /** Retrieve a synchronous export from the v5 route-export service. Each column
      * becomes one form field in the supplied order. get_raw_resp() contains the file bytes.
      */
@@ -1033,6 +1045,12 @@ public:
     /** Submit an OA vehicle trace and read the returned stops array. */
     int detect_oa_stops(const Json::Value& trace_data);
 
+    /** Create OA report settings with the caller's JSON object. */
+    int create_oa_report_settings(const Json::Value& settings);
+    /** Read or delete settings for one OA user using the constructor API key. */
+    int get_oa_report_settings(const std::string& user_id);
+    int delete_oa_report_settings(const std::string& user_id);
+
     /** List OA depots for a nonempty string member ID. Empty algo_id omits
      * the optional algorithm filter. Uses the constructor API key in the query.
      * Preserves the full object/data-array response and nested metadata.
@@ -1714,7 +1732,9 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary };
+    int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
+                                      const char* collection_path = nullptr);
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
                                const char* address_id, const char* field, bool value,
                                const Json::Value& member_id, JsonResponseMode mode);
@@ -1731,6 +1751,7 @@ private:
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
     int request_oa_route_data(const char* kind, const std::string& id);
+    int request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
                          JsonResponseMode mode = JsonResponseMode::normal,

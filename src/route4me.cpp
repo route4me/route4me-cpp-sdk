@@ -2041,6 +2041,97 @@ int CRoute4Me::create_notes_custom_type_v5(const Json::Value& definition)
     return request_note_v5(NoteOperation::create_type, nullptr, definition);
 }
 
+int CRoute4Me::request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
+                                           const char* collection_path)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    const bool item = collection_path == nullptr;
+    if (m_key.empty() || (item && (!route_id || !*route_id))) {
+        m_err_msg = "expect API key and nonempty route identifier";
+        return m_err_code = ERR_PARAM;
+    }
+    const auto dictionary = [](const Json::Value& value) {
+        if (!value.isObject()) return false;
+        for (const auto& field : value)
+            if (!field.isString() && !field.isNull()) return false;
+        return true;
+    };
+    if (method == REQ_PUT && !dictionary(data)) {
+        m_err_msg = "expect route custom data as a dictionary of strings or nulls";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value body;
+    if (method == REQ_PUT) body = data;
+    if (method == REQ_POST) {
+        bool valid = data.isArray() && !data.empty();
+        if (valid) for (const auto& id : data) valid = valid && id.isString() && !id.asString().empty();
+        if (!valid) {
+            m_err_msg = "expect a nonempty array of nonempty route ID strings";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        body["route_ids"] = data;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://wh.route4me.com/modules/api/v5.0/routes/");
+    if (item) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, route_id, encoded)) {
+            m_err_msg = "cannot encode custom-data route identifier";
+            return m_err_code = ERR_CURL;
+        }
+        url += encoded + "/custom-data";
+    } else {
+        url += "custom-data/";
+        url += collection_path;
+    }
+    // A user-defined dictionary key named "errors" is ordinary custom data.
+    // Only these two endpoints opt out of the generic top-level error check.
+    if (!request_json(method, url.c_str(), query, body,
+                      item ? JsonResponseMode::dictionary : JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    bool valid = false;
+    if (item) {
+        valid = dictionary(reply);
+        if (!valid && reply.isObject() && reply.isMember("errors")) {
+            m_err_msg = "route4me API errors in custom-data response";
+            return m_err_code = ERR_API;
+        }
+    } else if (method == REQ_POST) {
+        valid = reply.isObject() && (reply["data"].isObject() || reply["data"].isArray());
+    } else {
+        valid = reply.isArray();
+        if (valid) for (const auto& key : reply) valid = valid && key.isString();
+    }
+    if (!valid) {
+        m_err_msg = "unexpected route custom-data response shape";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_route_custom_data_v5(const char* route_id)
+{
+    return request_route_custom_data_v5(REQ_GET, route_id, Json::Value());
+}
+
+int CRoute4Me::update_route_custom_data_v5(const char* route_id, const Json::Value& data)
+{
+    return request_route_custom_data_v5(REQ_PUT, route_id, data);
+}
+
+int CRoute4Me::get_bulk_route_custom_data_v5(const Json::Value& route_ids)
+{
+    return request_route_custom_data_v5(REQ_POST, nullptr, route_ids, "bulk");
+}
+
+int CRoute4Me::get_route_custom_data_keys_v5()
+{
+    return request_route_custom_data_v5(REQ_GET, nullptr, Json::Value(), "keys");
+}
+
 int CRoute4Me::get_route_notes(const char* route_id, const char* route_destination_id)
 {
     Json::Value props(Json::objectValue);
@@ -4824,6 +4915,61 @@ int CRoute4Me::detect_oa_stops(const Json::Value& trace_data)
     return m_err_code;
 }
 
+int CRoute4Me::create_oa_report_settings(const Json::Value& settings)
+{
+    Json::Value body(settings);
+    return request_oa_report_settings(REQ_POST, "", body);
+}
+
+int CRoute4Me::get_oa_report_settings(const std::string& user_id)
+{
+    Json::Value body;
+    return request_oa_report_settings(REQ_GET, user_id, body);
+}
+
+int CRoute4Me::delete_oa_report_settings(const std::string& user_id)
+{
+    Json::Value body;
+    return request_oa_report_settings(REQ_DELETE, user_id, body);
+}
+
+int CRoute4Me::request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for OA report settings";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    if (method == REQ_POST) {
+        const Json::Value& input = body;
+        if (!input.isObject() || (input.isMember("user_id") && !input["user_id"].isString()) ||
+            (input.isMember("settings") && !input["settings"].isObject())) {
+            m_err_msg = "expect an object with a string user_id and object settings when supplied";
+            return m_err_code = ERR_PARAM;
+        }
+    } else {
+        if (user_id.empty()) {
+            m_err_msg = "an OA user ID is required";
+            return m_err_code = ERR_PARAM;
+        }
+        query["user_id"] = user_id;
+    }
+    if (!request_json(method, "https://oa.route4me.com/api/v1/report/settings/", query, body, JsonResponseMode::strict))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() ||
+        (method == REQ_DELETE && reply.isMember("message") && !reply["message"].isString()) ||
+        (method != REQ_DELETE && reply.isMember("settings") && !reply["settings"].isObject())) {
+        m_err_msg = "unexpected OA report settings response";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_system_algos()
 {
     m_json_resp = Json::Value();
@@ -6204,7 +6350,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
     const bool strict_json_response = mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count ||
-                                      mode == JsonResponseMode::json_value;
+                                      mode == JsonResponseMode::json_value || mode == JsonResponseMode::dictionary;
     const bool raw_response = mode == JsonResponseMode::raw;
     if (!m_curl) {
         m_err_code = ERR_CURL;
@@ -6377,7 +6523,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
                 m_err_msg = job_response ? "invalid JSON job response" : "invalid JSON response";
                 return false;
             }
-            if (data.isObject() && data.isMember("errors")) {
+            if (mode != JsonResponseMode::dictionary && data.isObject() && data.isMember("errors")) {
                 m_json_resp = data;
                 m_err_code = ERR_API;
                 m_err_msg = job_response ? "route4me API errors in job response" : "route4me API errors in response";
