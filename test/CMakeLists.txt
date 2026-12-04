@@ -113,6 +113,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME LocationTypeRequestTest COMMAND LocationTypeRequestTest)
 
+            add_executable(OptimizationProfileRequestTest OptimizationProfileRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OptimizationProfileRequestTest PRIVATE route4me)
+            target_link_options(OptimizationProfileRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OptimizationProfileRequestTest COMMAND OptimizationProfileRequestTest)
+
             add_executable(OrderCustomFieldRequestTest OrderCustomFieldRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OrderCustomFieldRequestTest PRIVATE route4me)
             target_link_options(OrderCustomFieldRequestTest PRIVATE "${curl_wrap_flags}"
@@ -297,6 +303,13 @@ if(BUILD_TESTING)
     set_tests_properties(AccountProfileUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AccountProfile")
     add_test(NAME MemberReadsUsage COMMAND MemberReads)
     set_tests_properties(MemberReadsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: MemberReads")
+endif()
+
+add_executable(OptimizationProfiles OptimizationProfiles.cpp)
+target_link_libraries(OptimizationProfiles PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OptimizationProfilesUsage COMMAND OptimizationProfiles)
+    set_tests_properties(OptimizationProfilesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OptimizationProfiles ")
 endif()
 
 add_executable(LocationTypes LocationTypes.cpp)
