@@ -98,6 +98,22 @@ bool validation(CRoute4Me& sdk)
     return transfers == before && detached();
 }
 
+bool registerVendor(CRoute4Me& sdk)
+{
+    const std::string base = "https://production-api-telematics.route4me.com/api?api_key=constructor%26key&is_virtual=";
+    response = R"({"api_token":"fixture","id":7,"extra":null})";
+    CHECK(sdk.register_telematics_vendor_account(5000000000LL, true) == 0);
+    CHECK(captured.url == base + "true&member_id=5000000000" && captured.method == "GET" && captured.payload.empty());
+    CHECK(sdk.get_json_resp()["id"] == 7 && sdk.get_json_resp().isMember("extra") && detached());
+    response = "{}";
+    CHECK(sdk.register_telematics_vendor_account(1, false) == CRoute4Me::ERR_JSON && captured.url == base + "false&member_id=1");
+    status = 403;
+    CHECK(sdk.register_telematics_vendor_account(1, true) == CRoute4Me::ERR_HTTP && detached());
+    status = 200;
+    response = R"({"api_token":"fixture"})";
+    return sdk.register_telematics_vendor_account(1, false) == 0 && detached();
+}
+
 bool errorsAndReuse(CRoute4Me& sdk)
 {
     for (int operation = 0; operation < 3; ++operation) {
@@ -162,7 +178,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("constructor&key");
-        passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk) && infoReads(sdk);
+        passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk) && infoReads(sdk) && registerVendor(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
