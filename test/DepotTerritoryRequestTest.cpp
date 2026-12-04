@@ -26,19 +26,22 @@ bool requests(CRoute4Me& sdk)
         CHECK(sdk.get_raw_resp() == bytes && sdk.get_json_resp().isNull());
     }
     response = "opaque";
+    CHECK(sdk.get_depot_territory(0) == 0 && matches("0"));
+    CHECK(sdk.get_depot_territory(-1) == 0 && matches("-1"));
+    CHECK(sdk.get_depot_territory(std::numeric_limits<Json::Int64>::min()) == 0 && matches("-9223372036854775808"));
     CHECK(sdk.get_depot_territory(5000000000LL) == 0 && matches("5000000000"));
     CHECK(sdk.get_depot_territory(std::numeric_limits<Json::Int64>::max()) == 0 && matches("9223372036854775807"));
     return true;
 }
 
-bool validation(CRoute4Me& sdk)
+bool validation()
 {
     const auto before = transfers;
-    for (Json::Int64 page : {Json::Int64(0), Json::Int64(-1), std::numeric_limits<Json::Int64>::min()}) {
-        CHECK(sdk.get_depot_territory(page) == CRoute4Me::ERR_PARAM);
-        CHECK(sdk.get_json_resp().isNull() && sdk.get_raw_resp().empty());
-    }
     CRoute4Me emptyKey(""), badKey("escape-failure");
+    for (Json::Int64 page : {Json::Int64(0), Json::Int64(-1), std::numeric_limits<Json::Int64>::min()}) {
+        CHECK(emptyKey.get_depot_territory(page) == CRoute4Me::ERR_PARAM);
+        CHECK(emptyKey.get_json_resp().isNull() && emptyKey.get_raw_resp().empty());
+    }
     CHECK(emptyKey.get_depot_territory(1) == CRoute4Me::ERR_PARAM);
     CHECK(badKey.get_depot_territory(1) == CRoute4Me::ERR_CURL);
     return transfers == before && detached();
@@ -65,7 +68,7 @@ bool errorsAndReuse(CRoute4Me& sdk)
         response = scalar; CHECK(sdk.get_device_tracking_history_v5("vehicle") == 0);
         CHECK(sdk.get_depot_territory(2) == 0 && sdk.get_raw_resp() == scalar && sdk.get_json_resp().isNull());
         response = scalar; CHECK(sdk.get_device_tracking_history_v5("vehicle") == 0);
-        CHECK(sdk.get_depot_territory(0) == CRoute4Me::ERR_PARAM && sdk.get_json_resp().isNull());
+        CHECK(sdk.get_depot_territory(0) == 0 && matches("0") && sdk.get_json_resp().isNull());
     }
     Json::Value ids(Json::arrayValue); ids.append("vehicle");
     status = 202; response.clear(); responseHeaders = "HTTP/1.1 202 Accepted\r\nX-Job-Id: prior\r\nLocation: prior\r\n\r\n";
@@ -91,7 +94,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk);
+        passed = requests(sdk) && validation() && errorsAndReuse(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;

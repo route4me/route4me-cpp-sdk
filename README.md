@@ -1523,12 +1523,13 @@ runs offline request/response regressions using synthetic credentials.
 
 `get_depot_territory(page)` sends one GET to
 `https://apps.route4me.com/depots/territory/api/v1.0/territory/` with the
-constructor API key and a positive signed 64-bit `page` in the query. It retains
+constructor API key and the supplied signed 64-bit `page` in the query. It retains
 the trailing slash, sends no body or JSON-specific headers, and does not follow
 links or fetch additional pages. This is the literal request in the
 [official depot territory example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Depot%20API/get_territory.bat#L2-L11).
-The positive-page requirement is this wrapper's input policy; the example uses
-page 1 and does not publish a server-side minimum or maximum.
+The example uses page 1 and does not publish a server-side minimum or maximum.
+The wrapper forwards zero and negative values too, leaving range validation to
+the service.
 
 That example has no saved response or published response schema. The method
 therefore preserves the complete response bytes, including empty bodies and
@@ -1544,7 +1545,8 @@ not implement territory creation, whose example omits its stated required
 `stores` field and supplies no success response.
 
 Set `ROUTE4ME_API_KEY`, then explicitly run `DepotTerritory get 1`. The example
-validates the page before making a request and writes the raw response to stdout.
+checks that the page is a signed 64-bit integer before making a request and
+writes the raw response to stdout.
 No arguments print usage only. The offline fixture uses synthetic bytes to verify
 the exact request, full-width pagination, response preservation, failures and
 reuse; those synthetic bytes are not a claimed provider response format.

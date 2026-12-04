@@ -1109,7 +1109,8 @@ public:
     int get_oa_depot(const std::string& depot_id);
 
     /** Read one depot territory page from the separate apps-host endpoint.
-    * page must be positive. Preserves uncharacterized response bytes in
+    * The signed 64-bit page is passed through without a local range limit.
+    * Preserves uncharacterized response bytes in
     * get_raw_resp(); get_json_resp() stays null. Success means HTTP 2xx,
     * not a decoded application status. No further pages or links are fetched.
     */

@@ -5204,8 +5204,8 @@ int CRoute4Me::get_depot_territory(Json::Int64 page)
     m_raw_resp.clear();
     m_err_code = 0;
     m_err_msg.clear();
-    if (m_key.empty() || page <= 0) {
-        m_err_msg = "expect an API key and positive territory page";
+    if (m_key.empty()) {
+        m_err_msg = "expect an API key";
         return m_err_code = ERR_PARAM;
     }
     Json::Value query(Json::objectValue), body;
