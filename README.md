@@ -985,7 +985,7 @@ constructor's API key. Supply `vehicle_alias`, `r4m_telematics_gateway_connectio
 and `r4m_telematics_gateway_vehicle_id` with any additional vehicle fields.
 
 The `Telematics` example prints usage with no arguments. To run one operation,
-set `ROUTE4ME_API_KEY` for `register` or `sync`, or
+set `ROUTE4ME_API_KEY` for `register`, `register-vendor` or `sync`, or
 `ROUTE4ME_TELEMATICS_API_TOKEN` for the other modes. The `get`, `update` and
 `delete`, `gateway-vehicles`, `gateway-locations` and `gateway-resync` modes also
 require `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`.
@@ -995,6 +995,7 @@ and track return arrays. The single-vehicle read returns an object.
 
 ```text
 Telematics register MEMBER_ID
+Telematics register-vendor MEMBER_ID true|false
 Telematics list
 Telematics gateway-list
 Telematics info-vehicles

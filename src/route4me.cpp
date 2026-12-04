@@ -5751,6 +5751,30 @@ int CRoute4Me::register_telematics_member(Json::Int64 member_id)
     return m_err_code;
 }
 
+int CRoute4Me::register_telematics_vendor_account(Json::Int64 member_id, bool is_virtual)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "a Route4Me API key is required for vendor registration";
+        return m_err_code = ERR_PARAM;
+    }
+    query["api_key"] = m_key;
+    query["member_id"] = std::to_string(member_id);
+    query["is_virtual"] = is_virtual ? "true" : "false";
+    Json::Value body;
+    if (!request_json(REQ_GET, "https://production-api-telematics.route4me.com/api", query, body,
+                      JsonResponseMode::strict)) return m_err_code;
+    const auto& reply = m_json_resp;
+    if (!reply.isObject() || !reply["api_token"].isString()) {
+        m_err_msg = "expected a telematics vendor account response with an API token";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::request_telematics_connection(ReqType method, const char* api_token,
                                             const char* connection_token, const Json::Value& data,
                                             bool single_connection)

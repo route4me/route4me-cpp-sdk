@@ -1571,6 +1571,8 @@ public:
 
     /** \brief Register a member with the v4 telematics gateway using the constructor's API key. */
     int register_telematics_member(Json::Int64 member_id);
+    /** Register a vendor account on the production telematics gateway using the constructor API key. */
+    int register_telematics_vendor_account(Json::Int64 member_id, bool is_virtual);
 
     /** \brief List v4 connections using a nonempty gateway API token. */
     int get_telematics_connections(const char* api_token);
