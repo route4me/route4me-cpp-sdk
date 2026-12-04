@@ -2132,6 +2132,50 @@ int CRoute4Me::get_route_custom_data_keys_v5()
     return request_route_custom_data_v5(REQ_GET, nullptr, Json::Value(), "keys");
 }
 
+int CRoute4Me::request_route_destination_write_v5(ReqType method, const char* destination_id, const Json::Value& data)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    const bool remove = method == REQ_DELETE;
+    if (m_key.empty() || (remove && (!destination_id || !*destination_id))) {
+        m_err_msg = "expect API key and nonempty destination ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!remove && !data.isObject()) {
+        m_err_msg = "expect a destination update object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://wh.route4me.com/modules/api/v5.0/route-destinations");
+    if (remove) {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, destination_id, encoded)) {
+            m_err_msg = "cannot encode route destination ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "/" + encoded;
+    }
+    Json::Value body(data);
+    if (!request_json(method, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    if (!m_json_resp.isObject()) {
+        m_err_msg = "expect a route destination response object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::update_route_destination_v5(const Json::Value& data)
+{
+    return request_route_destination_write_v5(REQ_PUT, nullptr, data);
+}
+
+int CRoute4Me::delete_route_destination_v5(const char* destination_id)
+{
+    return request_route_destination_write_v5(REQ_DELETE, destination_id, Json::Value());
+}
+
 int CRoute4Me::get_route_notes(const char* route_id, const char* route_destination_id)
 {
     Json::Value props(Json::objectValue);
@@ -4986,6 +5030,76 @@ int CRoute4Me::get_oa_system_algos()
     const Json::Value& reply = m_json_resp;
     if (!reply.isObject() || !reply["data"].isArray()) {
         m_err_msg = "expect an OA algorithms object with a data array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_oa_detected_routes(const Json::Value& member_id, const Json::Value& timestamps)
+{
+    return request_oa_detected_routes(member_id, "", timestamps, false);
+}
+
+int CRoute4Me::get_oa_detected_route(const Json::Value& member_id, const std::string& internal_route_id)
+{
+    return get_oa_detected_route(member_id, internal_route_id, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_oa_detected_route(const Json::Value& member_id, const std::string& internal_route_id,
+                                   const Json::Value& timestamps)
+{
+    return request_oa_detected_routes(member_id, internal_route_id, timestamps, true);
+}
+
+int CRoute4Me::request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
+                                        const Json::Value& timestamps, bool single)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty() || (single && internal_route_id.empty())) {
+        m_err_msg = "an API key and, for an item read, an internal route ID are required";
+        return m_err_code = ERR_PARAM;
+    }
+    if (member_id.type() != Json::intValue && member_id.type() != Json::uintValue) {
+        m_err_msg = "expect an integer member ID";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (!timestamps.isObject()) {
+        m_err_msg = "expect a timestamp options object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (!single && (!timestamps.isMember("timestamp_from") || !timestamps.isMember("timestamp_to"))) {
+        m_err_msg = "the detected-route list requires timestamp_from and timestamp_to";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body;
+    for (auto it = timestamps.begin(); it != timestamps.end(); ++it) {
+        const std::string name = it.name();
+        if (name == "api_key") continue;
+        if (name != "timestamp_from" && name != "timestamp_to") {
+            m_err_msg = "unsupported detected-route query option";
+            return m_err_code = ERR_PARAM;
+        }
+        if (it->type() != Json::intValue && it->type() != Json::uintValue) {
+            m_err_msg = "detected-route timestamps must be JSON integers";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        query[name] = it->asString();
+    }
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string member, route;
+    if (!encode_path_segment(m_curl, member_id.asString(), member) ||
+        (single && !encode_path_segment(m_curl, internal_route_id, route))) {
+        m_err_msg = "cannot encode detected-route path";
+        return m_err_code = ERR_CURL;
+    }
+    const std::string url = "https://oa.route4me.com/api/v1/audit/members/" + member +
+        "/detected-routes" + (single ? "/" + route : "");
+    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isArray()) {
+        m_err_msg = "expect a detected-route response object with a data array";
         return m_err_code = ERR_JSON;
     }
     return m_err_code;

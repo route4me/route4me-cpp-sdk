@@ -790,6 +790,40 @@ settings such as `max_distance` and `vehicle_median_int`. Retrieve the full
 response with `get_json_resp()`. `OAStopDetection TRACE.json` prints the
 number of detected stops and reads the account key from `ROUTE4ME_API_KEY`.
 
+`get_oa_detected_routes(member_id, timestamps)` sends one GET to
+`https://oa.route4me.com/api/v1/audit/members/{member_id}/detected-routes`.
+The member ID is a JSON integer; the options object must contain integer
+`timestamp_from` and `timestamp_to`. Signed and unsigned 64-bit values are
+preserved without floating-point conversion. No positivity or interval-order
+restriction is inferred from the published schema.
+
+`get_oa_detected_route(member_id, internal_route_id)` reads the item path below
+that collection. Its overload with a timestamp object permits either timestamp
+or both to be omitted. The internal route ID is a nonempty string encoded as
+one path component. The [published item example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Audit/Audit_members_detected_route_get.sh)
+uses a hexadecimal text ID, although the request schema labels it an integer;
+numeric text is also accepted. The response schema likewise describes that ID
+as a string. The literal OA host and query API key follow the executable
+examples, rather than inferring an alias from the schemas' api.route4me.com
+descriptions.
+
+Both methods use the nonempty constructor API key; an `api_key` option cannot
+override it. Other than the two timestamps, query options are rejected. Inputs
+are unchanged. Both the [list example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Audit/Audit_members_detected_routes_get.sh)
+and the saved item response return an object containing a `data` array, including
+an empty array when applicable. The full object, records, ordering, duplicates,
+metadata and unknown fields are preserved. Strict HTTP, JSON and API errors
+remain errors; a missing or non-array `data` returns `ERR_JSON` while retaining
+the parsed reply. These reads do not retry or fetch additional results.
+
+The pinned [list request schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/Audit_members_detected_routes_get.json)
+requires both timestamps; the [item request schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/Audit_members_detected_route_get.json)
+has no required timestamp list. Set `ROUTE4ME_API_KEY`, then run
+`OADetectedRoutes list MEMBER_ID FROM TO` or
+`OADetectedRoutes get MEMBER_ID INTERNAL_ROUTE_ID [FROM TO]`.
+No arguments print usage only. Hosted regressions use the shared offline
+transport and synthetic response records; no provider request is made.
+
 `get_oa_depots(member_id, algo_id)` lists OA depots with a required nonempty
 string member ID and an optional string algorithm ID. Omitting `algo_id`, or
 passing an empty string, omits that filter. `get_oa_depot(depot_id)` reads one
@@ -2626,6 +2660,87 @@ example reports write status and prints JSON for reads. Running without
 arguments only prints usage. Hosted offline regressions use simulated transfers
 and dummy credentials to exercise all requests, response shapes, errors and
 reuse with legacy notes and the separate custom-type endpoint.
+
+### V5 destination writes
+
+`update_route_destination_v5(data)` sends a JSON object unchanged using PUT
+`https://wh.route4me.com/modules/api/v5.0/route-destinations`.
+`delete_route_destination_v5(destination_id)` uses DELETE on the same endpoint
+with one encoded, nonempty ID path component. Both use the constructor API key
+in the query and preserve the returned destination object. They do not replace
+the existing v4 or multipart destination APIs.
+
+The [official update example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/mark_address_as_visited.bat)
+and [body](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/mark_address_as_visited_data.json)
+identify one destination with `route_id` and integer `route_destination_id`,
+then set `is_visited`, `lat` and `lng`. This is a single-destination object;
+no multi-destination array contract is inferred from the catalog's plural label.
+Fields and integer widths are retained and the service validates their values.
+The [delete example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Windows/RouteDestinations/remove_route_destination.bat)
+and [OpenAPI DELETE definition](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/route-destinations.json)
+confirm a JSON destination response, not an empty success or boolean envelope.
+
+HTTP failures, empty responses (including 202/204), malformed/duplicate JSON,
+API errors and non-object replies return an error. The raw and parsed responses
+remain available. The methods do not retry or issue a read-before-write request.
+
+Set `ROUTE4ME_API_KEY`, then select one write explicitly:
+
+```text
+./build/test/RouteDestinationWrites update BODY.json
+./build/test/RouteDestinationWrites delete DESTINATION_ID
+```
+
+For example, `BODY.json` can contain
+`{"route_id":"ROUTE_ID","route_destination_id":123,"is_visited":true,"lat":38.1,"lng":-85.6}`.
+The example reports only the request outcome. Running without arguments prints
+usage without a request. Hosted offline tests use simulated transfers and dummy
+credentials to cover both writes, response preservation, errors and handle reuse.
+
+### Existing route query variants
+
+The existing `get_route_directions`, `get_route_path_points` and `get_route`
+methods cover the canonical v4 GET requests for directions, path points and
+compressed path points. For compression, pass `route_id`,
+`route_path_output:"Points"` and `compress_path_points:1` to `get_route`.
+The [Node route getter](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/routes.js)
+and [Python direction getter](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route.py)
+document those GET inputs. The existing SDK uses its v4 `www.route4me.com` host
+and returns the original JSON without decoding or normalizing path data.
+
+`get_street_address(int)` implements the integer-ID lookup at
+`https://rapid.route4me.com/street_data/{id}/`, as in
+[Node rapidGet](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/geocoding.js#L119).
+This is the rapid street-data lookup, separate from v4 destination lookup and
+single-address geocoding.
+
+With `ROUTE4ME_API_KEY` set, the read-only example selects one request:
+
+```text
+./build/test/RouteReadVariants directions ROUTE_ID
+./build/test/RouteReadVariants points ROUTE_ID
+./build/test/RouteReadVariants compressed ROUTE_ID
+./build/test/RouteReadVariants street 121
+```
+
+Two existing write interfaces also cover the documented variants:
+
+```text
+./build/test/RouteOperations update ROUTE_ID RECOMPUTE.json QUERY.json
+./build/test/RouteOperations update-address ROUTE_ID DESTINATION_ID ADDRESS.json
+```
+
+For recomputation, `QUERY.json` is `{"recompute_directions":1}` and
+`RECOMPUTE.json` contains the caller's parameters, for example
+`{"parameters":{"member_id":123}}`, matching the
+[official recompute request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/recompute_directions.sh).
+The three-argument `update_route` sends the flag in the query and keeps the body
+unchanged. `ADDRESS.json` may contain both `parameters` and an `addresses` array,
+as accepted by `update_address` and the
+[PHP reference](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Route.php#L659).
+These calls change account data. No defaults for member IDs or address values
+are supplied. Hosted offline checks verify these exact existing request variants;
+their public interfaces and response handling are unchanged.
 
 ### V5 route custom data
 
