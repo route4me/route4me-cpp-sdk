@@ -14,9 +14,11 @@ bool failInfo = false, failSetopt = false;
 bool usedMime = false;
 curl_mime* attachedMime = nullptr;
 bool usedHeaderCallback = false;
+bool usedVerbose = false;
 unsigned transfers = 0;
 namespace {
 CapturedRequest pending;
+bool pendingVerbose = false;
 std::string customMethod;
 curl_write_callback receiver = nullptr;
 void* receiverData = nullptr;
@@ -31,6 +33,7 @@ extern "C" void __wrap_curl_easy_reset(CURL* handle)
 {
     using namespace simulated_curl;
     pending = {};
+    pendingVerbose = false;
     customMethod.clear();
     receiver = nullptr;
     receiverData = nullptr;
@@ -49,6 +52,8 @@ extern "C" CURLcode __wrap_curl_easy_setopt(CURL*, CURLoption option, ...)
     va_start(args, option);
     if (option == CURLOPT_URL)
         pending.url = va_arg(args, const char*);
+    else if (option == CURLOPT_VERBOSE)
+        pendingVerbose = va_arg(args, long) != 0;
     else if (option == CURLOPT_CUSTOMREQUEST)
         customMethod = va_arg(args, const char*);
     else if (option == CURLOPT_HTTPGET && va_arg(args, long))
@@ -82,6 +87,7 @@ extern "C" CURLcode __wrap_curl_easy_perform(CURL*)
     using namespace simulated_curl;
     ++transfers;
     captured = pending;
+    usedVerbose = pendingVerbose;
     usedMime = attachedMime != nullptr;
     usedHeaderCallback = headerReceiver != nullptr;
     if (!customMethod.empty())

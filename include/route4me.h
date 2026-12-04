@@ -862,6 +862,11 @@ public:
     /** Read the OA activity feed without filters. */
     int get_oa_activity_feed();
 
+    /** List OA API keys using an OA administrator's session token. -1 omits a pagination field. */
+    int get_oa_api_keys(const std::string& auth_token, int offset = -1, int limit = -1);
+    /** Create an OA API key for user_id using an OA administrator's session token. */
+    int create_oa_api_key(const std::string& auth_token, const std::string& user_id);
+
     /** Read the OA activity feed with an unchanged filter object.
     * Supported filters: integer from_ts and trim_ts (Unix seconds), nonnegative
     * integer offset and limit, string type, and boolean hidden. Unknown filters
@@ -1424,10 +1429,14 @@ private:
     int get_address_book_job_v5(const char* job_id, JsonResponseMode mode);
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                       JsonResponseMode mode = JsonResponseMode::normal);
+    int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
                          JsonResponseMode mode = JsonResponseMode::normal,
                          const std::string* encoded_form = nullptr);
+    bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
+                         curl_mime *form, curl_httppost *legacy_form, bool json_headers,
+                         JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header);
 
 public:
     static key2tp get_route_q_req[], set_gps_req[], get_route_address_req[],\
