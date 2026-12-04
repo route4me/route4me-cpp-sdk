@@ -936,6 +936,13 @@ Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
 `OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
 offline request/error/reuse fixtures and the example's no-argument usage.
 
+Use `OAStatistics RESOURCE FROM_TS TRIM_TS` to read grouped counts for GPS
+tracks, analysis sessions, detected depots, routes, destinations, detected stops
+and telematics connections. Run it without arguments to list the resource names.
+Each SDK method accepts optional string filters `group_period`, `filter_name`
+and `filter_value`. Depot counts also accept `group_field` and `distinct`.
+Route creation accepts `algorithm_type`. The response retains the `data` array.
+
 Download an OA member analysis report with
 `download_oa_analysis_report(member_id, from_ts, trim_ts, format)` or compare
 routes with `download_oa_routes_comparison_report(analyzed_route_id, format)`.
