@@ -778,6 +778,12 @@ when the lookup fails. Keep the ID if deletion fails so the caller can retry.
 
 ## Operational Assessment reads and API keys
 
+`detect_oa_stops(trace_data)` sends a vehicle trace to `POST /api/v1/stops/detect`
+on the OA host. The JSON body accepts the `trace` array of point arrays and
+settings such as `max_distance` and `vehicle_median_int`. Retrieve the full
+response with `get_json_resp()`. `OAStopDetection TRACE.json` prints the
+number of detected stops and reads the account key from `ROUTE4ME_API_KEY`.
+
 `get_oa_depots(member_id, algo_id)` lists OA depots with a required nonempty
 string member ID and an optional string algorithm ID. Omitting `algo_id`, or
 passing an empty string, omits that filter. `get_oa_depot(depot_id)` reads one
