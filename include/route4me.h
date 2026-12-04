@@ -604,6 +604,17 @@ public:
     /** Read the separate /order-custom-user-fields collection. */
     int get_order_custom_fields_v5();
 
+    /** POST v4 order filtering. Supply a JSON object with an object-valued
+     * "filter" member. The body is preserved; optional limit/offset are
+     * nonnegative integers in the query, with no inserted defaults. */
+    int filter_orders(const Json::Value& data);
+    int filter_orders(const Json::Value& data, const Json::Value& options);
+
+    /** GET /api.v4/orders/changes.php. Optional last_known_ts is integer Unix
+     * seconds. Other non-null scalar options are forwarded with URL encoding. */
+    int get_order_updates();
+    int get_order_updates(const Json::Value& options);
+
     /** \brief add order
     * \param new data as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -1113,6 +1124,7 @@ private:
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
     int request_orders_v5(ReqType method, const char* path, const char* field_uuid, const Json::Value& data);
+    int request_order_query_v4(ReqType method, const char* url, const Json::Value& options, const Json::Value& data);
     int request_address_book_ids_v5(ReqType method, const char* operation, const Json::Value& address_ids);
     bool validate_address_book_ids_v5(const Json::Value& address_ids);
     int request_telematics_connection(ReqType method, const char* api_token, const char* connection_token,

@@ -1513,6 +1513,68 @@ int CRoute4Me::get_order_custom_fields_v5()
     return request_orders_v5(REQ_GET, "order-custom-user-fields", nullptr, Json::Value());
 }
 
+int CRoute4Me::request_order_query_v4(ReqType method, const char* url,
+                                    const Json::Value& options, const Json::Value& data)
+{
+    if (!validate(options))
+        return m_err_code;
+    Json::Value query(options);
+    query["api_key"] = m_key;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it->isNull() || it->isArray() || it->isObject()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = "expect scalar order query param: " + it.name();
+            return m_err_code;
+        }
+        if (it->isNumeric() || it->isBool())
+            *it = it->asString();
+    }
+    Json::Value body(data);
+    request_json(method, url, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::filter_orders(const Json::Value& data)
+{
+    return filter_orders(data, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::filter_orders(const Json::Value& data, const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    if (!data.isObject() || !data["filter"].isObject()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect order filtering body with a JSON filter object";
+        return m_err_code;
+    }
+    for (const char* name : {"limit", "offset"}) {
+        if (options.isMember(name) && !options[name].isUInt64()) {
+            m_err_code = ERR_PARAM_TP;
+            m_err_msg = std::string("expect nonnegative integer order query param: ") + name;
+            return m_err_code;
+        }
+    }
+    return request_order_query_v4(REQ_POST, "https://api.route4me.com/api.v4/order.php", options, data);
+}
+
+int CRoute4Me::get_order_updates()
+{
+    return get_order_updates(Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_order_updates(const Json::Value& options)
+{
+    if (!validate(options))
+        return m_err_code;
+    if (options.isMember("last_known_ts") && !options["last_known_ts"].isIntegral()) {
+        m_err_code = ERR_PARAM_TP;
+        m_err_msg = "expect integer last_known_ts";
+        return m_err_code;
+    }
+    return request_order_query_v4(REQ_GET, "https://api.route4me.com/api.v4/orders/changes.php", options, Json::Value());
+}
+
 int CRoute4Me::add_order(Json::Value& body)
 {
     Json::Value props(Json::objectValue);
