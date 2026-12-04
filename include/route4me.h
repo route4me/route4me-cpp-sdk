@@ -1161,6 +1161,12 @@ public:
     /** Upload an array of address rows for batch geocoding in temporary storage. */
     int upload_geocoding_addresses(const Json::Value& rows);
 
+    /** Persist previously geocoded temporary addresses to the address book.
+     * Supply the nonempty temporary optimization problem ID as a string.
+     * Success requires a JSON response with boolean status=true; this does not
+     * upload or geocode addresses, retry, or poll. Response details remain available. */
+    int save_geocoded_addresses(const char* optimization_problem_id);
+
     /** Mark or clear a member's visit at a route address. */
     int mark_address_visited(const char* route_id, const char* address_id, bool visited, int member_id);
 

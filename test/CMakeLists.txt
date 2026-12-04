@@ -136,6 +136,12 @@ if(BUILD_TESTING)
             target_link_options(SingleAddressGeocodingRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME SingleAddressGeocodingRequestTest COMMAND SingleAddressGeocodingRequestTest)
+
+            add_executable(SaveGeocodedRequestTest SaveGeocodedRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(SaveGeocodedRequestTest PRIVATE route4me)
+            target_link_options(SaveGeocodedRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME SaveGeocodedRequestTest COMMAND SaveGeocodedRequestTest)
         endif()
     endif()
 endif()
@@ -483,3 +489,10 @@ TARGET_LINK_LIBRARIES(PreviewFile route4me)
 
 ADD_EXECUTABLE(UploadFile UploadFile.cpp)
 TARGET_LINK_LIBRARIES(UploadFile route4me)
+
+add_executable(SaveGeocodedAddresses SaveGeocodedAddresses.cpp)
+target_link_libraries(SaveGeocodedAddresses PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME SaveGeocodedAddressesUsage COMMAND SaveGeocodedAddresses)
+    set_tests_properties(SaveGeocodedAddressesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: SaveGeocodedAddresses save ")
+endif()
