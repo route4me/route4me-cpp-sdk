@@ -119,6 +119,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME LocationTypeRequestTest COMMAND LocationTypeRequestTest)
 
+            add_executable(FacilityRequestTest FacilityRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(FacilityRequestTest PRIVATE route4me)
+            target_link_options(FacilityRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME FacilityRequestTest COMMAND FacilityRequestTest)
+
             add_executable(OptimizationProfileRequestTest OptimizationProfileRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OptimizationProfileRequestTest PRIVATE route4me)
             target_link_options(OptimizationProfileRequestTest PRIVATE "${curl_wrap_flags}"
@@ -315,6 +321,13 @@ if(BUILD_TESTING)
     set_tests_properties(AccountProfileUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AccountProfile")
     add_test(NAME MemberReadsUsage COMMAND MemberReads)
     set_tests_properties(MemberReadsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: MemberReads")
+endif()
+
+add_executable(Facilities Facilities.cpp)
+target_link_libraries(Facilities PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME FacilitiesUsage COMMAND Facilities)
+    set_tests_properties(FacilitiesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: Facilities ")
 endif()
 
 add_executable(OptimizationProfiles OptimizationProfiles.cpp)
