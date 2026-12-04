@@ -33,7 +33,7 @@ bool requests(CRoute4Me& sdk)
         options["page"] = 1;
         options["per_page"] = 10;
         options["filters"]["search_query"] = "Caf\xc3\xa9 /&+?";
-        options["filters"]["root_member_id"].append(Json::UInt64(5000000000ULL));
+        options["filters"]["root_member_id"].append(Json::Int64(5000000000LL));
         options["filters"]["customer_id"].append("00123");
         if (operation == 0) {
             options["order_by"][0].append("address_alias");
