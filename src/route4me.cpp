@@ -735,6 +735,22 @@ int CRoute4Me::get_address_book_groups()
     return m_err_code;
 }
 
+int CRoute4Me::filter_address_book_groups_v5(const Json::Value& selection)
+{
+    if (!validate(selection))
+        return m_err_code;
+    if (!selection["rules"].isObject()) {
+        m_err_msg = "expect a group rules object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    Json::Value body(selection);
+    const std::string url = std::string(R5_ADDRESS_BOOK_GROUPS) + "/filter/all";
+    request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 int CRoute4Me::update_address_book_contacts(const char* address_id, Json::Value &body)
 {
     Json::Value props(Json::objectValue);

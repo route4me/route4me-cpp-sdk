@@ -18,11 +18,12 @@ int main(int argc, char** argv)
     const bool valid = (action == "--list" && argc == 2) ||
                        ((action == "--get-v4" || action == "--delete-v4" || action == "--create-v4") && argc == 3) ||
                        ((action == "--list-v4" || action == "--update-v4" || action == "--contacts-v4") && argc == 4) ||
-                       (action == "--search-v4" && (argc == 3 || argc == 4));
+                       (action == "--search-v4" && (argc == 3 || argc == 4)) ||
+                       (action == "--filter-v5" && argc == 3);
     if (!valid) {
         std::cout << "Usage: GetAddressBookGroups --list | --list-v4 OFFSET LIMIT | --get-v4 ID |\n"
                   << "  --create-v4 GROUP.json | --update-v4 ID CHANGES.json | --delete-v4 ID |\n"
-                  << "  --contacts-v4 ID FIELDS.json | --search-v4 SEARCH.json [APP_VERSION]\n";
+                  << "  --contacts-v4 ID FIELDS.json | --search-v4 SEARCH.json [APP_VERSION] | --filter-v5 RULES.json\n";
         return argc == 1 ? 0 : 1;
     }
     int offset = 0, limit = 0;
@@ -32,7 +33,8 @@ int main(int argc, char** argv)
         return 1;
     }
     Json::Value data;
-    if (action == "--create-v4" || action == "--update-v4" || action == "--contacts-v4" || action == "--search-v4") {
+    if (action == "--create-v4" || action == "--update-v4" || action == "--contacts-v4" || action == "--search-v4" ||
+        action == "--filter-v5") {
         std::ifstream input(action == "--search-v4" ? argv[2] : argv[argc - 1]);
         Json::CharReaderBuilder reader;
         Json::CharReaderBuilder::strictMode(&reader.settings_);
@@ -67,6 +69,8 @@ int main(int argc, char** argv)
             result = client.get_address_book_group_contacts_v4(argv[2], data);
         else if (action == "--search-v4")
             result = client.search_address_book_groups_v4(data, argc == 4 ? argv[3] : nullptr);
+        else if (action == "--filter-v5")
+            result = client.filter_address_book_groups_v5(data);
         else
             result = client.delete_address_book_group_v4(argv[2]);
         if (result == 0)

@@ -52,10 +52,10 @@ bool detached()
 }
 
 bool matches(const char* method, const std::string& path, const Json::Value& expectedBody = Json::Value(),
-             const std::string& query = "api_key=key%26value")
+             const std::string& query = "api_key=key%26value", const std::string& base = endpoint)
 {
     const std::vector<std::string> headers = {"Content-Type: application/json", "Accept: application/json"};
-    if (capturedRequest.method != method || capturedRequest.url != endpoint + path + "?" + query ||
+    if (capturedRequest.method != method || capturedRequest.url != base + path + "?" + query ||
         capturedRequest.headers != headers || !detached())
         return false;
     if (expectedBody.isNull())
@@ -386,6 +386,39 @@ bool checkDepotAndJobReads(CRoute4Me& sdk)
            requests.size() == 1 && detached();
 }
 
+bool checkGroupFilter(CRoute4Me& sdk)
+{
+    Json::Value selection(Json::objectValue);
+    selection["rules"]["condition"] = "AND";
+    selection["rules"]["valid"] = true;
+    auto& rule = selection["rules"]["rules"][0];
+    rule["id"] = "address_1";
+    rule["field"] = "address_1";
+    rule["type"] = "string";
+    rule["input"] = "text";
+    rule["operator"] = "contains";
+    rule["value"] = "Louisville";
+    selection["fields"].append("address_id");
+    selection["order_by"][0].append("address_id");
+    selection["order_by"][0].append("desc");
+    selection["bounding_box"] = Json::Value();
+    const auto original = selection;
+    respond({{R"({"results":[{"address_id":12}]})"}});
+    if (sdk.filter_address_book_groups_v5(selection) != 0 || selection != original ||
+        !matches("POST", "/filter/all", original, "api_key=key%26value",
+                 "https://wh.route4me.com/modules/api/v5.0/address-book/groups") ||
+        sdk.get_json_resp()["results"][0]["address_id"] != 12 || requests.size() != 1)
+        return false;
+    respond({});
+    if (sdk.filter_address_book_groups_v5(Json::Value(Json::arrayValue)) != CRoute4Me::ERR_SYNTAX ||
+        sdk.filter_address_book_groups_v5(Json::Value(Json::objectValue)) != CRoute4Me::ERR_PARAM_TP || !requests.empty())
+        return false;
+    respond({{"{}", 406}, {"invalid"}, {"[]"}});
+    return sdk.filter_address_book_groups_v5(selection) == CRoute4Me::ERR_HTTP && sdk.get_json_resp().isNull() &&
+           sdk.filter_address_book_groups_v5(selection) == CRoute4Me::ERR_JSON &&
+           sdk.get_address_book_depots_v5() == 0 && matches("GET", "/depots") && requests.size() == 3;
+}
+
 bool checkIndexReads(CRoute4Me& sdk)
 {
     Json::Value options(Json::objectValue);
@@ -685,7 +718,7 @@ int main()
         CRoute4Me sdk("key&value");
         passed = checkRequests(sdk) && checkJobs(sdk) && checkErrors(sdk) && checkValidation(sdk) &&
                  checkSearch(sdk) && checkSearchedRemoval(sdk) && checkDepotAndJobReads(sdk) && checkBatchWrites(sdk) &&
-                 checkIndexReads(sdk);
+                 checkIndexReads(sdk) && checkGroupFilter(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)
