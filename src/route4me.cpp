@@ -5075,6 +5075,9 @@ int CRoute4Me::get_oa_depots(const std::string& member_id, const std::string& al
     return request_oa_depots("", query);
 }
 
+static bool make_arg(CURL* curl, const char* url, const Json::Value& props, std::string& ret,
+                     bool include_empty_strings = false);
+
 int CRoute4Me::get_oa_gps_track_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
 {
     return get_oa_grouped_statistics("gps-track/received", from_ts, trim_ts, filters);
@@ -5138,8 +5141,13 @@ int CRoute4Me::get_oa_grouped_statistics(const char* resource, Json::Int64 from_
     query["from_ts"] = std::to_string(from_ts);
     query["trim_ts"] = std::to_string(trim_ts);
     const std::string url = std::string("https://oa.route4me.com/api/v1/statistics/") + resource + "/count-grouped";
-    Json::Value body;
-    if (!request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    std::string request_url;
+    if (!make_arg(m_curl, url.c_str(), query, request_url, true)) {
+        m_err_msg = "cannot encode OA statistics filters";
+        return m_err_code = ERR_CURL;
+    }
+    Json::Value body, no_query(Json::objectValue);
+    if (!request_json(REQ_GET, request_url.c_str(), no_query, body, JsonResponseMode::strict)) return m_err_code;
     const auto& reply = m_json_resp;
     if (!reply.isObject() || !reply["data"].isArray()) {
         m_err_msg = "expected grouped OA statistics with a data array";
@@ -6231,7 +6239,7 @@ void CRoute4Me::cleanup()
 }
 
 // make full URL from api entry point and parameters
-static bool make_arg(CURL *curl, const char *url, const Json::Value& props, std::string& ret)
+static bool make_arg(CURL *curl, const char *url, const Json::Value& props, std::string& ret, bool include_empty_strings)
 {
     ret = url;
     bool first = true;
@@ -6265,7 +6273,7 @@ static bool make_arg(CURL *curl, const char *url, const Json::Value& props, std:
             default:
                 val = "";
             }
-            if(val.length() > 0)
+            if (!val.empty() || (include_empty_strings && v.isString()))
             {
                 const char *end = nullptr;
                 const char *name = it.memberName(&end);
