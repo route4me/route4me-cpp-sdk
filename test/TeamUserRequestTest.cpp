@@ -28,6 +28,10 @@ bool matches(const std::string& method, const std::string& path = "", const Json
 
 bool v4MemberWrites(CRoute4Me& sdk)
 {
+    auto check = [&](bool passed, const char* step) {
+        if (!passed) std::cerr << step << " failed (SDK code " << sdk.get_err_code() << ")\n";
+        return passed;
+    };
     const std::string base = "https://api.route4me.com/api.v4/user.php";
     Json::Value member(Json::objectValue);
     member["member_first_name"] = "Synthetic member";
@@ -35,37 +39,39 @@ bool v4MemberWrites(CRoute4Me& sdk)
     member["is_readonly"] = false;
     const auto original = member;
     response = R"({"member_id":5000000000})";
-    if (sdk.create_user_v4(member) != 0 || !matches("POST", "", original, base) || member != original)
+    if (!check(sdk.create_user_v4(member) == 0 && matches("POST", "", original, base) && member == original,
+               "Create request"))
         return false;
     member["member_id"] = "00042";
     const auto update = member;
-    if (sdk.update_user_v4(member) != 0 || !matches("PUT", "", update, base) || member != update)
+    if (!check(sdk.update_user_v4(member) == 0 && matches("PUT", "", update, base) && member == update,
+               "Update request"))
         return false;
     Json::Value deletion(Json::objectValue);
-    deletion["member_id"] = Json::UInt64(5000000000ULL);
+    deletion["member_id"] = std::numeric_limits<Json::UInt64>::max();
     response = R"({"status":true,"extra":null})";
-    if (sdk.delete_user_v4(deletion["member_id"]) != 0 || !matches("DELETE", "", deletion, base) ||
-        !sdk.get_json_resp().isMember("extra"))
+    if (!check(sdk.delete_user_v4(deletion["member_id"]) == 0 && matches("DELETE", "", deletion, base) &&
+               sdk.get_json_resp().isMember("extra"), "Delete request with unsigned ID"))
         return false;
     const auto before = transfers;
-    if (sdk.create_user_v4(Json::Value(Json::arrayValue)) != CRoute4Me::ERR_PARAM_TP ||
-        sdk.update_user_v4(original) != CRoute4Me::ERR_PARAM || sdk.delete_user_v4(false) != CRoute4Me::ERR_PARAM ||
-        sdk.delete_user_v4(-1) != CRoute4Me::ERR_PARAM || sdk.delete_user_v4("") != CRoute4Me::ERR_PARAM ||
-        transfers != before)
+    if (!check(sdk.create_user_v4(Json::Value(Json::arrayValue)) == CRoute4Me::ERR_PARAM_TP &&
+        sdk.update_user_v4(original) == CRoute4Me::ERR_PARAM && sdk.delete_user_v4(false) == CRoute4Me::ERR_PARAM &&
+        sdk.delete_user_v4(-1) == CRoute4Me::ERR_PARAM && sdk.delete_user_v4("") == CRoute4Me::ERR_PARAM &&
+        transfers == before, "Local validation"))
         return false;
     response = R"({"status":false})";
-    if (sdk.delete_user_v4("00042") != CRoute4Me::ERR_API) return false;
+    if (!check(sdk.delete_user_v4("00042") == CRoute4Me::ERR_API, "Declined deletion")) return false;
     response = R"({"status":1})";
-    if (sdk.delete_user_v4("00042") != CRoute4Me::ERR_JSON) return false;
+    if (!check(sdk.delete_user_v4("00042") == CRoute4Me::ERR_JSON, "Invalid deletion status")) return false;
     status = 403;
-    if (sdk.update_user_v4(member) != CRoute4Me::ERR_HTTP) return false;
+    if (!check(sdk.update_user_v4(member) == CRoute4Me::ERR_HTTP, "HTTP failure")) return false;
     status = 200;
     response = "[] trailing";
-    if (sdk.create_user_v4(original) != CRoute4Me::ERR_JSON) return false;
+    if (!check(sdk.create_user_v4(original) == CRoute4Me::ERR_JSON, "Malformed response")) return false;
     response = R"({"status":true})";
     deletion["member_id"] = "00042";
-    return sdk.delete_user_v4("00042") == 0 && matches("DELETE", "", deletion, base) &&
-        transfers == before + 5;
+    return check(sdk.delete_user_v4("00042") == 0 && matches("DELETE", "", deletion, base) &&
+        transfers == before + 5, "Reuse after failures");
 }
 
 bool requests(CRoute4Me& sdk)
