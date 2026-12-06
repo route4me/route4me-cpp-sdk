@@ -1374,6 +1374,28 @@ member from `GET /modules/api/v5.0/member-configuration-settings`. Its
 `data` array retains the configuration keys, values and visibility flags
 returned by the service. `AccountProfile settings` prints the record count.
 
+## OA administrator and affiliate writes
+
+`create_oa_user_admin(fields)` sends a POST to `/api/v1/user/admins` on
+`https://oa.route4me.com`. To update an account, use
+`update_oa_user_admin(id, fields)` for `/api/v1/user/admins/{id}` or
+`update_oa_user_affiliate(id, fields)` for `/api/v1/user/affiliates/{id}`.
+Both send a PUT and encode the nonempty OA user ID as one path component.
+All three send the supplied JSON object and authenticate with the constructor's
+API key in the query. Read the full response, including its `data` object, with
+`get_json_resp()`. [Administrator creation](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admin_create.bat),
+[administrator update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admin_update.bat),
+[affiliate update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_affiliate_update.sh).
+
+With `ROUTE4ME_API_KEY` set, select one command. The example reads the fields
+from a JSON file and reports completion or a numeric SDK error.
+
+```text
+OAParticipantVendor admin create FIELDS.json
+OAParticipantVendor admin update USER_ID FIELDS.json
+OAParticipantVendor affiliate update USER_ID FIELDS.json
+```
+
 ## OA participant and vendor writes
 
 `create_oa_participant(fields)` and `create_oa_user_vendor(fields)` POST unchanged
