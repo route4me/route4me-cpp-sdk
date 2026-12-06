@@ -6613,6 +6613,50 @@ static CURLcode add_mime_part(curl_mime* form, const char* name, const char* val
     return file ? curl_mime_filedata(part, value) : curl_mime_data(part, value, size);
 }
 
+int CRoute4Me::upload_team_file(const std::string& file_path)
+{
+    return post_team_file(file_path, nullptr);
+}
+
+int CRoute4Me::upload_team_file(const std::string& file_path, const std::string& tags)
+{
+    return post_team_file(file_path, &tags);
+}
+
+int CRoute4Me::post_team_file(const std::string& file_path, const std::string* tags)
+{
+    auto fail = [&](int code, const char* message) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+        m_err_msg = message;
+        return m_err_code = code;
+    };
+    if (m_key.empty() || file_path.empty() || file_path.find('\0') != std::string::npos)
+        return fail(ERR_PARAM, "supply an API key and a nonempty file path without null bytes");
+    if (!m_curl) return fail(ERR_CURL, "cannot init curl lib");
+    std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
+    if (!form) return fail(ERR_CURL, "cannot allocate team upload form");
+
+    // libcurl copies the path and tags before the previous response or error is cleared.
+    CURLcode result = add_mime_part(form.get(), "upload_file", file_path.c_str(), file_path.size(), true);
+    if (result == CURLE_OK && tags)
+        result = add_mime_part(form.get(), "tags", tags->data(), tags->size(), false);
+    if (result != CURLE_OK) return fail(ERR_CURL, curl_easy_strerror(result));
+
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    m_err_code = 0;
+    m_err_msg.clear();
+    if (!perform_request(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/team/files", query, body,
+                         form.get(), nullptr, true, JsonResponseMode::json_value, nullptr, ""))
+        return m_err_code;
+    if (!m_json_resp.isString() && !m_json_resp.isObject()) {
+        m_err_msg = "expected a team file upload response with a JSON string or object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::update_simulation_depot(const std::string& depot_id, const Json::Value& fields)
 {
     return put_depot_form("depot", depot_id, fields,

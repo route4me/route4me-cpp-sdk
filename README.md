@@ -479,6 +479,17 @@ returned upload ID with `UploadFile preview UPLOAD_ID` to inspect it, then
 objects in a JSON file, use `UploadFile addresses rows.json` to upload the
 rows directly to temporary geocoding storage.
 
+Use `UploadFile team FILE [TAGS]` to upload a team file. The SDK method
+`upload_team_file(file_path)` sends the file contents as a multipart
+`upload_file` field to `POST /modules/api/v5.0/team/files`, using the
+constructor API key. The overload `upload_team_file(file_path, tags)`
+adds a text part named `tags`. An explicitly empty string sends an empty part.
+
+Read the complete reply with `get_json_resp()`. The published schema permits
+a JSON string, and the saved spreadsheet upload example returns a JSON object
+with file details. The command prints a completion message after a successful
+upload. [Team files schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/team-files.json) · [Spreadsheet upload example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/API_5/Windows/UploadFIles/upload_excel_file.bat)
+
 ## Activity feed
 
 `get_oa_activity_event(event_id)` reads one event from
