@@ -30,15 +30,20 @@ int list(CRoute4Me& sdk, unsigned operation, const Json::Value& filters)
     return operation == 0 ? sdk.get_oa_user_member_devices(filters) : sdk.get_oa_member_devices(7, filters);
 }
 
+bool matchesGet(const std::string& path, const std::string& query = "")
+{
+    CHECK(captured.method == "GET" && captured.payload.empty());
+    CHECK(captured.url == "https://oa.route4me.com/api/v1/user/" + path + "?api_key=key%26value" + query);
+    CHECK(captured.headers == (std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}));
+    return !usedVerbose && !usedHeaderCallback && !usedMime && detached();
+}
+
 bool matches(unsigned operation, const std::string& query = "", const std::string& encoded = "")
 {
     const std::string id = encoded.empty() ? (operation == 1 ? "7" : "id") : encoded;
     const std::string path = operation == 0 ? "members/devices" : operation == 1 ?
         "members/" + id + "/devices" : "members/devices/" + id + "/track";
-    CHECK(captured.method == "GET" && captured.payload.empty());
-    CHECK(captured.url == "https://oa.route4me.com/api/v1/user/" + path + "?api_key=key%26value" + query);
-    CHECK(captured.headers == (std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}));
-    return !usedVerbose && !usedHeaderCallback && !usedMime && detached();
+    return matchesGet(path, query);
 }
 
 bool requests(DeviceClient& sdk)
@@ -119,6 +124,74 @@ bool filtersAndAliases(CRoute4Me& sdk)
         CHECK(list(sdk, operation, sdk.get_json_resp()["filters"]) == 0 && matches(operation, "&limit=18446744073709551615"));
     }
     return true;
+}
+
+bool deviceLookup(DeviceClient& sdk)
+{
+    Json::Value filters(Json::objectValue);
+    filters["offset"] = 0;
+    filters["created_time_from_ts"] = std::numeric_limits<Json::Int64>::min();
+    filters["created_time_trim_ts"] = std::numeric_limits<Json::UInt64>::max();
+    filters["last_moved_at_from_ts"] = -2;
+    filters["last_moved_at_trim_ts"] = 4;
+    filters["last_position_received_from_ts"] = 1;
+    filters["last_position_received_trim_ts"] = 3;
+    const Json::Value original(filters);
+    response = listReply;
+    const auto before = transfers;
+    CHECK(sdk.get_oa_member_device("device /+", filters) == 0 && transfers == before + 1 && filters == original);
+    CHECK(matchesGet("members/devices/device%20%2F%2B", "&created_time_from_ts=-9223372036854775808&created_time_trim_ts=18446744073709551615"
+        "&last_moved_at_from_ts=-2&last_moved_at_trim_ts=4&last_position_received_from_ts=1&last_position_received_trim_ts=3&offset=0"));
+    CHECK(sdk.get_raw_resp() == response && sdk.get_json_resp()["data"].size() == 2 && sdk.get_json_resp().isMember("metadata"));
+    // Both the ID and nested filters can refer to the SDK's previous response.
+    response = R"({"f":{"offset":-1}})";
+    CHECK(sdk.get_subusers() == 0);
+    response = R"({"data":[]})";
+    CHECK(sdk.get_oa_member_device(sdk.raw_response_ref(), sdk.get_json_resp()["f"]) == 0);
+    CHECK(matchesGet("members/devices/%7B%22f%22%3A%7B%22offset%22%3A-1%7D%7D", "&offset=-1"));
+    const auto previous = transfers;
+    for (const char* key : {"limit", "search", "member_id", "unknown", "api_key"}) {
+        Json::Value invalid(Json::objectValue);
+        invalid[key] = 1;
+        CHECK(sdk.get_oa_member_device("id", invalid) == CRoute4Me::ERR_PARAM);
+    }
+    filters["offset"] = 1.0;
+    CHECK(sdk.get_oa_member_device("id", filters) == CRoute4Me::ERR_PARAM_TP);
+    CHECK(sdk.get_oa_member_device("") == CRoute4Me::ERR_PARAM && transfers == previous);
+    CHECK(sdk.get_raw_resp().empty() && sdk.get_json_resp().isNull());
+    response = R"({"data":{}})";
+    CHECK(sdk.get_oa_member_device("id") == CRoute4Me::ERR_JSON);
+    response = R"({"data":[]})";
+    return sdk.get_oa_member_device("..") == 0 && matchesGet("members/devices/%2E%2E");
+}
+
+bool stopLookup(DeviceClient& sdk)
+{
+    const std::string success = R"({"data":{"stop_timestamp":"0000123","extension":null},"metadata":{"extra":true}})";
+    response = success;
+    auto before = transfers;
+    CHECK(sdk.get_oa_member_device_stop("id/1", "0000123+04:00") == 0 && transfers == before + 1);
+    CHECK(matchesGet("members/devices/id%2F1/stops/0000123%2B04%3A00") && sdk.get_raw_resp() == success);
+    CHECK(sdk.get_json_resp()["data"].isMember("extension") && sdk.get_json_resp()["metadata"]["extra"] == true);
+    response = "..";
+    CHECK(sdk.export_tracking_history_v5(Json::Value(Json::objectValue)) == 0);
+    response = success;
+    CHECK(sdk.get_oa_member_device_stop(sdk.raw_response_ref(), sdk.raw_response_ref()) == 0);
+    CHECK(matchesGet("members/devices/%2E%2E/stops/%2E%2E"));
+    before = transfers;
+    CHECK(sdk.get_oa_member_device_stop("", "timestamp") == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.get_oa_member_device_stop("id", "") == CRoute4Me::ERR_PARAM && transfers == before);
+    CHECK(sdk.get_raw_resp().empty() && sdk.get_json_resp().isNull());
+    response = R"({"error":"unavailable","code":"missing","details":{"field":"stop_timestamp"}})";
+    CHECK(sdk.get_oa_member_device_stop("id", "timestamp") == CRoute4Me::ERR_API);
+    CHECK(sdk.get_raw_resp() == response && sdk.get_json_resp()["details"]["field"] == "stop_timestamp");
+    status = 403; before = transfers;
+    CHECK(sdk.get_oa_member_device_stop("id", "timestamp") == CRoute4Me::ERR_HTTP && transfers == before + 1);
+    CHECK(sdk.get_raw_resp() == response && matchesGet("members/devices/id/stops/timestamp"));
+    status = 200; response = R"({"data":[]})";
+    CHECK(sdk.get_oa_member_device_stop("id", "timestamp") == CRoute4Me::ERR_JSON);
+    response = success;
+    return sdk.get_oa_member_device_stop("id", "timestamp") == 0 && sdk.get_err_code() == 0 && matchesGet("members/devices/id/stops/timestamp");
 }
 
 bool validation(CRoute4Me& sdk)
@@ -217,7 +290,8 @@ int main()
     bool passed;
     {
         DeviceClient sdk("key&value", true);
-        passed = requests(sdk) && filtersAndAliases(sdk) && validation(sdk) && errorsAndReuse(sdk);
+        passed = requests(sdk) && filtersAndAliases(sdk) && deviceLookup(sdk) && stopLookup(sdk) &&
+                 validation(sdk) && errorsAndReuse(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
