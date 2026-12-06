@@ -131,6 +131,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAReportSettingsRequestTest COMMAND OAReportSettingsRequestTest)
 
+            add_executable(OAAccountDrawRequestTest OAAccountDrawRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAAccountDrawRequestTest PRIVATE route4me)
+            target_link_options(OAAccountDrawRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_mime_name,--wrap=curl_mime_data")
+            add_test(NAME OAAccountDrawRequestTest COMMAND OAAccountDrawRequestTest)
+
             add_executable(OASystemAlgosRequestTest OASystemAlgosRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OASystemAlgosRequestTest PRIVATE route4me)
             target_link_options(OASystemAlgosRequestTest PRIVATE "${curl_wrap_flags}"
@@ -896,6 +902,13 @@ target_link_libraries(OADetectedRoutes PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OADetectedRoutesUsage COMMAND OADetectedRoutes)
     set_tests_properties(OADetectedRoutesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OADetectedRoutes")
+endif()
+
+add_executable(OAAccountDraw OAAccountDraw.cpp)
+target_link_libraries(OAAccountDraw PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAAccountDrawUsage COMMAND OAAccountDraw)
+    set_tests_properties(OAAccountDrawUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAAccountDraw ")
 endif()
 
 ADD_EXECUTABLE(VerifyDeviceLicense VerifyDeviceLicense.cpp)
