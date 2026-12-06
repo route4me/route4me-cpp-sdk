@@ -4667,6 +4667,27 @@ int CRoute4Me::asset_tracking(const char *id)
     return m_err_code;
 }
 
+int CRoute4Me::find_asset_route_raw(const std::string& query)
+{
+    // The caller can pass a reference to the previous raw response or error.
+    const bool missing_input = m_key.empty() || query.empty();
+    Json::Value params(Json::objectValue);
+    params["query"] = query;
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    m_err_msg.clear();
+    if (missing_input) {
+        m_err_msg = "an API key and asset route query are required";
+        return m_err_code = ERR_PARAM;
+    }
+    params["api_key"] = m_key;
+    if (!validate(params)) return m_err_code;
+    Json::Value body;
+    perform_request(REQ_GET, "https://api.route4me.com/api/asset/find_route.php", params, body,
+                    nullptr, nullptr, false, JsonResponseMode::raw, nullptr, "");
+    return m_err_code;
+}
+
 int CRoute4Me::get_device_location(const char *route_id, int start_date, int end_date,
                                    const char *period, bool last_position, const char *format)
 {
