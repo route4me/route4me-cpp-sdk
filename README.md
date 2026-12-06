@@ -1394,6 +1394,31 @@ Set `ROUTE4ME_API_KEY` and select
 one role and supplying a JSON object file. Output contains only completion or
 a numeric SDK error, never IDs or response data. No arguments print usage only.
 
+## OA participant connection writes
+
+`create_oa_participant_telematics_connection(participant_id, fields)` sends the supplied JSON object.
+`rename_oa_participant_telematics_connection(participant_id, connection_id, name)`
+sends a JSON object containing only the string `name`, which may be empty.
+`delete_oa_participant_telematics_connection(participant_id, connection_id)`
+sends a DELETE without a body. All three use the constructor API key
+in the query on `https://oa.route4me.com`. The pinned
+[create request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_create.sh)
+uses `participant_user_id`, `name`, `vendor_id`, `validate_remote_credentials`,
+`api_key` and `vehicle_position_refresh_rate` in its JSON object. The JSON
+`api_key` is the provider credential, separate from the constructor key.
+Create and rename return a JSON envelope with an object in `data`.
+[Rename request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_tc_update_name.sh).
+The pinned [delete request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_delete.sh)
+has a [saved success response](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_delete_success__RESPONSE.json)
+with `data: null`. Read the complete response with `get_json_resp()`.
+
+Set `ROUTE4ME_API_KEY` and select
+`OAParticipantConnectionWrites create PARTICIPANT_ID FIELDS.json`,
+`OAParticipantConnectionWrites rename PARTICIPANT_ID CONNECTION_ID NAME` or
+`OAParticipantConnectionWrites delete PARTICIPANT_ID CONNECTION_ID`.
+IDs must be nonempty. Creation reads the JSON object from a file. Each command
+makes one request and prints a completion message or a numeric SDK error.
+
 ## V4 member changes
 
 `create_user_v4(member)` sends a JSON object to create a member.

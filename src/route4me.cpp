@@ -5476,22 +5476,33 @@ int CRoute4Me::write_oa_directory_user(const char* directory, const std::string*
         m_err_msg = "cannot encode OA user ID";
         return m_err_code = ERR_CURL;
     }
-    m_err_msg.clear();
-    Json::Value query(Json::objectValue);
-    query["api_key"] = m_key;
-    if (!validate(query)) return m_err_code;
     std::string url("https://oa.route4me.com/api/v1/user/");
     url += directory;
     if (id) {
         url += '/';
         url += encoded_id;
     }
-    if (!perform_request(id ? REQ_PUT : REQ_POST, url.c_str(), query, fields, nullptr, nullptr, true,
+    return send_oa_account_write(id ? REQ_PUT : REQ_POST, url, fields);
+}
+
+int CRoute4Me::send_oa_account_write(ReqType method, const std::string& url, Json::Value& fields)
+{
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    if (!perform_request(method, url.c_str(), query, fields, nullptr, nullptr, true,
                          JsonResponseMode::strict_no_redirect, nullptr, ""))
         return m_err_code;
     const Json::Value& reply = m_json_resp;
-    if (!reply.isObject() || !reply["data"].isObject()) {
-        m_err_msg = "expected an OA account response with a data object";
+    if (method == REQ_DELETE && reply.isObject() && reply["error"].isString()) {
+        m_err_msg = "OA connection deletion returned an error";
+        return m_err_code = ERR_API;
+    }
+    if (!reply.isObject() || !reply.isMember("data") ||
+        reply["data"].type() != (method == REQ_DELETE ? Json::nullValue : Json::objectValue)) {
+        m_err_msg = method == REQ_DELETE ? "expected an OA deletion response with null data" :
+                                          "expected an OA account response with a data object";
         return m_err_code = ERR_JSON;
     }
     return m_err_code;
@@ -6194,6 +6205,58 @@ int CRoute4Me::get_telematics_vehicle_locations(const char* api_token, const cha
 int CRoute4Me::resync_telematics_vehicles(const char* api_token, const char* connection_token)
 {
     return request_telematics_gateway_vehicles(api_token, connection_token, "/resync");
+}
+
+int CRoute4Me::create_oa_participant_telematics_connection(const std::string& participant_id,
+                                                          const Json::Value& fields)
+{
+    return write_oa_participant_connection(REQ_POST, participant_id, nullptr, fields);
+}
+
+int CRoute4Me::rename_oa_participant_telematics_connection(const std::string& participant_id,
+                                                          const std::string& connection_id, const std::string& name)
+{
+    Json::Value fields(Json::objectValue);
+    fields["name"] = name;
+    return write_oa_participant_connection(REQ_PUT, participant_id, &connection_id, std::move(fields));
+}
+
+int CRoute4Me::delete_oa_participant_telematics_connection(const std::string& participant_id,
+                                                          const std::string& connection_id)
+{
+    return write_oa_participant_connection(REQ_DELETE, participant_id, &connection_id, Json::Value());
+}
+
+int CRoute4Me::write_oa_participant_connection(ReqType method, const std::string& participant_id,
+                                               const std::string* connection_id, Json::Value fields)
+{
+    // IDs may refer to the previous raw response. Fields are already owned by this call.
+    const bool missing_input = m_key.empty() || participant_id.empty() || (connection_id && connection_id->empty());
+    std::string participant, connection;
+    const bool valid_fields = method == REQ_DELETE || fields.isObject();
+    const bool encoded = !missing_input && valid_fields && m_curl &&
+                         encode_path_segment(m_curl, participant_id, participant) &&
+                         (!connection_id || encode_path_segment(m_curl, *connection_id, connection));
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (missing_input) {
+        m_err_msg = "supply an API key, a participant ID and, for item requests, a connection ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!valid_fields) {
+        m_err_msg = "OA connection fields must be a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (!encoded) {
+        m_err_msg = "cannot encode OA participant or connection ID";
+        return m_err_code = ERR_CURL;
+    }
+    std::string url = "https://oa.route4me.com/api/v1/user/participants/" + participant + "/telematics-connection";
+    if (connection_id) {
+        url += '/';
+        url += connection;
+    }
+    return send_oa_account_write(method, url, fields);
 }
 
 int CRoute4Me::create_telematics_connection(const char* api_token, const Json::Value& data)
