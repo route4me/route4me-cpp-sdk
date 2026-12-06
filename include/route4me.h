@@ -1055,6 +1055,12 @@ public:
     */
     int get_account_preferred_unit_v5(std::string& unit);
 
+    /** Update account geofence settings with the supplied text values.
+     * On success, get_raw_resp() contains the service response, which may be empty.
+     */
+    int update_account_geofence_settings(const std::string& type, const std::string& size,
+                                         const std::string& time_on_site);
+
     /** \brief Get the v4 activity feed with query filters.
     * \param filters An object, left unchanged. String filters: route_id,
     * activity_type, device_id, team (e.g. "true"), activity_message. Integer

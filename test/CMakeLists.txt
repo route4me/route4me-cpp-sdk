@@ -101,6 +101,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME AccountProfileRequestTest COMMAND AccountProfileRequestTest)
 
+            add_executable(AccountGeofenceSettingsRequestTest AccountGeofenceSettingsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(AccountGeofenceSettingsRequestTest PRIVATE route4me)
+            target_link_options(AccountGeofenceSettingsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_mime_init,--wrap=curl_mime_name,--wrap=curl_mime_data")
+            add_test(NAME AccountGeofenceSettingsRequestTest COMMAND AccountGeofenceSettingsRequestTest)
+
             add_executable(UserLicensePurchaseRequestTest UserLicensePurchaseRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(UserLicensePurchaseRequestTest PRIVATE route4me)
             target_link_options(UserLicensePurchaseRequestTest PRIVATE "${curl_wrap_flags}"
@@ -483,9 +489,13 @@ endif()
 
 add_executable(AccountProfile AccountProfile.cpp)
 target_link_libraries(AccountProfile PRIVATE route4me)
+add_executable(AccountGeofenceSettings AccountGeofenceSettings.cpp)
+target_link_libraries(AccountGeofenceSettings PRIVATE route4me)
 add_executable(MemberReads MemberReads.cpp)
 target_link_libraries(MemberReads PRIVATE route4me)
 if(BUILD_TESTING)
+    add_test(NAME AccountGeofenceSettingsUsage COMMAND AccountGeofenceSettings)
+    set_tests_properties(AccountGeofenceSettingsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AccountGeofenceSettings set")
     add_test(NAME AccountProfileUsage COMMAND AccountProfile)
     set_tests_properties(AccountProfileUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AccountProfile")
     add_test(NAME MemberReadsUsage COMMAND MemberReads)
