@@ -1279,6 +1279,9 @@ public:
     */
     int authenticate_user(const Member* member);
 
+    /** Log in to OA using email and password. The response contains the user and token. */
+    int login_oa_user(const std::string& email, const std::string& password);
+
     /** \brief CRUD operations for member record
      * \param - Json structure with data to be added, edited or deleted
      * \param - http method to apply for this data
@@ -1448,6 +1451,8 @@ public:
      */
     int create_oa_participant(const Json::Value& fields);
     int update_oa_participant(const std::string& participant_id, const Json::Value& fields);
+    /** Register an OA participant using the client's API key and the supplied JSON fields. */
+    int register_oa_participant(const Json::Value& fields);
     int create_oa_user_vendor(const Json::Value& fields);
     int update_oa_user_vendor(const std::string& vendor_id, const Json::Value& fields);
 

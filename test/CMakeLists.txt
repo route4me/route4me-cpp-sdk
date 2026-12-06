@@ -197,6 +197,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAParticipantVendorRequestTest COMMAND OAParticipantVendorRequestTest)
 
+            add_executable(OALoginRegistrationRequestTest OALoginRegistrationRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OALoginRegistrationRequestTest PRIVATE route4me)
+            target_link_options(OALoginRegistrationRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OALoginRegistrationRequestTest COMMAND OALoginRegistrationRequestTest)
+
             add_executable(FacilityRequestTest FacilityRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(FacilityRequestTest PRIVATE route4me)
             target_link_options(FacilityRequestTest PRIVATE "${curl_wrap_flags}"
@@ -759,6 +765,13 @@ TARGET_LINK_LIBRARIES(Login route4me)
 if(BUILD_TESTING)
     add_test(NAME LoginUsage COMMAND Login)
     set_tests_properties(LoginUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: Login authenticate")
+endif()
+
+add_executable(OALoginRegistration OALoginRegistration.cpp)
+target_link_libraries(OALoginRegistration PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OALoginRegistrationUsage COMMAND OALoginRegistration)
+    set_tests_properties(OALoginRegistrationUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OALoginRegistration ")
 endif()
 
 ADD_EXECUTABLE(Register Register.cpp)

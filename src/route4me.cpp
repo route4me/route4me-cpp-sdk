@@ -4578,6 +4578,34 @@ int CRoute4Me::get_users()
     return m_err_code;
 }
 
+int CRoute4Me::login_oa_user(const std::string& email, const std::string& password)
+{
+    const bool missing_credentials = email.empty() || password.empty();
+    Json::Value fields(Json::objectValue);
+    if (!missing_credentials) {
+        fields["email"] = email;
+        fields["password"] = password;
+    }
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (missing_credentials) {
+        m_err_msg = "an email and password are required for OA login";
+        return m_err_code = ERR_PARAM;
+    }
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (!perform_request(REQ_POST, "https://oa.route4me.com/api/v1/user/login", query, fields, nullptr, nullptr, true,
+                         JsonResponseMode::strict_no_redirect, nullptr, ""))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["user"].isObject() || !reply["token"].isString()) {
+        m_err_msg = "expected an OA login response with a user object and token string";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::authenticate_user(const Member* pMember)
 {
     if (pMember == nullptr) {
@@ -5439,6 +5467,11 @@ int CRoute4Me::get_all_streets(int limit, int offset)
 int CRoute4Me::create_oa_participant(const Json::Value& fields)
 {
     return write_oa_directory_user("participants", nullptr, fields);
+}
+
+int CRoute4Me::register_oa_participant(const Json::Value& fields)
+{
+    return write_oa_directory_user("participants/register", nullptr, fields);
 }
 
 int CRoute4Me::update_oa_participant(const std::string& participant_id, const Json::Value& fields)

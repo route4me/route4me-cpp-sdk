@@ -1317,6 +1317,25 @@ Existing v4 lookup, search, update and deletion methods are unchanged. CI
 builds the example, checks its no-argument usage path and runs offline
 request/response fixtures without provider calls.
 
+## OA login and participant registration
+
+`login_oa_user(email, password)` sends the login fields to
+`POST https://oa.route4me.com/api/v1/user/login` without an API key.
+Read the complete JSON reply with `get_json_resp()`. A successful reply
+contains a `user` object and a `token` string. The caller can retain the
+token for operations that accept an OA session token.
+[OA login request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Login%20and%20Logout/User_login.sh).
+
+`register_oa_participant(fields)` sends the caller's JSON object to
+`POST https://oa.route4me.com/api/v1/user/participants/register` with the
+constructor API key in the query. The complete reply, including its `data`
+object, is available through `get_json_resp()`.
+[Participant registration request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_register.sh).
+
+Run `OALoginRegistration login` with `ROUTE4ME_OA_EMAIL` and
+`ROUTE4ME_OA_PASSWORD` set, or `OALoginRegistration register-participant FIELDS.json`
+with `ROUTE4ME_API_KEY` set. The example reports completion or a numeric SDK error.
+
 ## V4 member lookups
 
 Use `get_user_v4(member_id)` for a single member record or
