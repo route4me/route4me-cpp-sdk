@@ -11,6 +11,7 @@ extern CapturedRequest captured;
 extern void (*onRequest)(const CapturedRequest&);
 extern std::string response;
 extern std::string responseHeaders;
+extern std::string redirectUrl;
 extern long status;
 extern CURLcode transferResult;
 extern bool failInfo, failSetopt;
