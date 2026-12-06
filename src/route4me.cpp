@@ -5759,6 +5759,48 @@ int CRoute4Me::get_vehicle_track_v5(const char* vehicle_id, const Json::Value& o
     return m_err_code;
 }
 
+int CRoute4Me::get_latest_vehicle_locations_v5(const std::vector<std::string>& vehicle_ids)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for vehicle locations";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string encoded;
+    if (!encode_url_component(m_curl, m_key, encoded)) {
+        m_err_msg = "cannot encode vehicle locations API key";
+        return m_err_code = ERR_CURL;
+    }
+    // Build the repeated ids[] parameters in order; a JSON object cannot retain duplicate keys.
+    std::string url = std::string(vehicles_v5) + "/location?api_key=" + encoded;
+    for (const std::string& id : vehicle_ids) {
+        if (id.empty()) {
+            m_err_msg = "expect a nonempty vehicle ID";
+            return m_err_code = ERR_PARAM;
+        }
+        if (!encode_url_component(m_curl, id, encoded)) {
+            m_err_msg = "cannot encode vehicle ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "&ids%5B%5D=";
+        url += encoded;
+    }
+    Json::Value body;
+    if (!perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr, true,
+                         JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isArray()) {
+        m_err_msg = "expected a vehicle locations response with a data array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::search_vehicles_v5(const Json::Value& data)
 {
     if (!validate(data))
