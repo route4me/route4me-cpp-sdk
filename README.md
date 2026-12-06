@@ -1457,7 +1457,7 @@ LocationCustomerLists customers REQUEST.json
 Running without arguments only prints usage. Hosted CI builds the example and
 runs offline request/response regressions using synthetic credentials.
 
-## Location data, clustering and export-column reads (v5)
+## Location data, clustering and exports (v5)
 
 These methods send one unchanged JSON object with POST and the constructor API
 key in the query to `https://wh.route4me.com/modules/api/v5.0/address-book/locations/`:
@@ -1490,10 +1490,14 @@ adding defaults, requesting further pages or changing coordinates.
 Complete responses remain available through `get_json_resp()` and
 `get_raw_resp()`. Only the documented root object/array form is required; optional
 model fields are not synthesized. HTTP failures, empty bodies, malformed or
-ambiguous JSON and API `errors` return SDK errors. These calls read data or
-metadata; they do not start an export or follow returned links. The separate
-`locations/export` operation is not implemented here: its exact asynchronous
-response status/body contract still needs confirmation.
+ambiguous JSON and API `errors` return SDK errors.
+
+To submit an export, call `export_locations_v5(options)`. It sends one POST to
+`locations/export` with the supplied JSON object, including any format, filename,
+columns and filters. Read `status`, `jobId`, `location` and `data` through
+`get_json_resp()`. The SDK copies the final response's `X-Job-Id` and `Location`
+header values when present. A 202 response may have an empty body. The service
+generates the export in the background. [Production request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Locations/export_locations.sh) · [Export example](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Locations/ExportLocations.cs#L76-L92)
 
 Set `ROUTE4ME_API_KEY` and supply an object file, for example
 `{"filters":{"search_query":""},"page":1,"per_page":10}`:
@@ -1504,6 +1508,7 @@ LocationReads clusters REQUEST.json
 LocationReads heatmap REQUEST.json
 LocationReads territories REQUEST.json
 LocationReads export-columns REQUEST.json
+LocationReads start-export EXPORT_REQUEST.json
 ```
 
 No arguments prints usage only. Hosted CI builds the example and runs synthetic,

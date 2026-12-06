@@ -161,6 +161,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME LocationReadRequestTest COMMAND LocationReadRequestTest)
 
+            add_executable(LocationExportRequestTest LocationExportRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(LocationExportRequestTest PRIVATE route4me)
+            target_link_options(LocationExportRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME LocationExportRequestTest COMMAND LocationExportRequestTest)
+
             add_executable(CustomerRequestTest CustomerRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(CustomerRequestTest PRIVATE route4me)
             target_link_options(CustomerRequestTest PRIVATE "${curl_wrap_flags}"
