@@ -711,6 +711,15 @@ values to preserve the spelling of amounts and rates. A depot update requires
 bytes in `get_raw_resp()`. The published service description gives HTTP 200 for
 both updates and leaves the success body unspecified.
 
+## Submitting a depot simulation with CSV files
+
+Set `ROUTE4ME_API_KEY` and run `DepotSimulation DEPOTS.csv LOCATIONS.csv FIELDS.json`
+to submit the two CSV files in one multipart request. In `FIELDS.json`, use
+unprefixed names and string values, such as `{"name":"Weekday simulation","hours":"8"}`.
+The SDK sends those text fields as `simulation.name` and `simulation.hours`.
+Read the returned job identifier from `sdk.get_json_resp()["result"]["job"]`.
+The file formats and other simulation fields are shown in the [pinned CSV simulation example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Depot%20API/optimization_simulation_create.bat).
+
 ## Address book groups
 
 `get_address_book_groups()` lists groups with a GET request to

@@ -764,6 +764,12 @@ public:
     /** Retrieve depot addresses. On success get_json_resp() holds the server JSON. */
     int get_address_book_depots_v5();
 
+    /** Create a depot simulation from two CSV files and string-valued simulation fields.
+    * Supply unprefixed field names. Read the service's JSON reply with get_json_resp().
+    */
+    int create_depot_simulation(const std::string& depots_file, const std::string& locations_file,
+                                const Json::Value& fields);
+
     /** Update depot service form fields and retain the service reply in get_raw_resp(). */
     int update_simulation_depot(const std::string& depot_id, const Json::Value& fields);
     int update_depot_simulation_job(const std::string& job_id, const Json::Value& fields);

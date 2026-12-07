@@ -6613,6 +6613,57 @@ static CURLcode add_mime_part(curl_mime* form, const char* name, const char* val
     return file ? curl_mime_filedata(part, value) : curl_mime_data(part, value, size);
 }
 
+int CRoute4Me::create_depot_simulation(const std::string& depots_file, const std::string& locations_file,
+                                      const Json::Value& fields)
+{
+    auto fail = [&](int code, const char* message) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+        m_err_msg = message;
+        return m_err_code = code;
+    };
+    if (m_key.empty() || depots_file.empty() || locations_file.empty() ||
+        depots_file.find('\0') != std::string::npos || locations_file.find('\0') != std::string::npos)
+        return fail(ERR_PARAM, "supply an API key and two nonempty CSV file paths without null bytes");
+    if (!fields.isObject()) return fail(ERR_PARAM, "supply a simulation fields object");
+    if (!m_curl) return fail(ERR_CURL, "cannot init curl lib");
+
+    // A caller can reuse the preceding response for paths or fields. libcurl copies them before transfer.
+    std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
+    if (!form) return fail(ERR_CURL, "cannot allocate depot simulation form");
+    CURLcode result = add_mime_part(form.get(), "simulation.api_key", m_key.data(), m_key.size(), false);
+    if (result == CURLE_OK)
+        result = add_mime_part(form.get(), "simulation.depots", depots_file.c_str(), depots_file.size(), true);
+    if (result == CURLE_OK)
+        result = add_mime_part(form.get(), "simulation.locations", locations_file.c_str(), locations_file.size(), true);
+
+    static constexpr std::initializer_list<std::string_view> text_fields = {
+        "fuel", "miles", "work_days", "cost_per_vehicle_per_hour", "cost_per_driver_per_hour",
+        "labor_peak_season", "hours", "drivers", "avg_time", "peak_season_start", "peak_season_stop",
+        "vehicle_cost_per_time_period", "departure_day", "departure_time", "name"
+    };
+    for (auto it = fields.begin(); result == CURLE_OK && it != fields.end(); ++it) {
+        const auto name = it.name();
+        if (std::find(text_fields.begin(), text_fields.end(), name) == text_fields.end())
+            return fail(ERR_PARAM, "unknown depot simulation field");
+        if (!it->isString()) return fail(ERR_PARAM_TP, "depot simulation field values must be strings");
+        const char* begin = nullptr;
+        const char* end = nullptr;
+        const bool has_data = it->getString(&begin, &end);
+        const std::string wire_name = "simulation." + name;
+        result = add_mime_part(form.get(), wire_name.c_str(), has_data ? begin : "",
+                               has_data ? static_cast<size_t>(end - begin) : 0, false);
+    }
+    if (result != CURLE_OK) return fail(ERR_CURL, curl_easy_strerror(result));
+
+    m_err_code = 0;
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue), body;
+    perform_request(REQ_POST, "https://apps.route4me.com/depots/api/v0.1/optimization/", query, body,
+                    form.get(), nullptr, true, JsonResponseMode::json_value, nullptr, "");
+    return m_err_code;
+}
+
 int CRoute4Me::update_simulation_depot(const std::string& depot_id, const Json::Value& fields)
 {
     return put_depot_form("depot", depot_id, fields,
