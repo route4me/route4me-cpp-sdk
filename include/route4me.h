@@ -557,6 +557,11 @@ public:
     */
     int add_address_book_contacts(Json::Value& props);
 
+    /** \brief Create a v4 address book contact with its member_id in both the query and body.
+    * The contact must contain a positive integer member_id.
+    */
+    int create_address_book_contact_for_member_v4(const Json::Value& contact);
+
     /** \brief Get contacts from address book
     * \param text - search pattern
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
