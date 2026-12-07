@@ -568,6 +568,11 @@ int CRoute4Me::set_destination_status(ReqType method, const char* endpoint, cons
         }
         return m_err_code;
     }
+    return check_destination_status();
+}
+
+int CRoute4Me::check_destination_status()
+{
     if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
         m_err_msg = "expect boolean status in destination response";
         return m_err_code = ERR_JSON;
@@ -584,6 +589,33 @@ int CRoute4Me::mark_address_visited_action(const char* route_id, const char* add
 {
     return set_destination_status(REQ_PUT, "https://api.route4me.com/actions/address/update_address_visited.php",
                                   route_id, address_id, "is_visited", visited, Json::Value(member_id), JsonResponseMode::strict);
+}
+
+int CRoute4Me::mark_address_visited_put(const char* route_id, const char* address_id, Json::Int64 member_id)
+{
+    if (m_key.empty() || !route_id || !*route_id || !address_id || !*address_id || member_id < 0) {
+        m_json_resp = Json::Value();
+        m_raw_resp.clear();
+        m_err_msg = "supply an API key, route ID, address ID and a nonnegative member ID";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body(Json::objectValue);
+    query["route_id"] = route_id;
+    query["address_id"] = address_id;
+    query["api_key"] = m_key;
+    query["format"] = "json";
+    query["is_visited"] = 1;
+    if (member_id > 0) query["member_id"] = std::to_string(member_id);
+    m_err_msg.clear();
+    if (!validate(query)) {
+        m_json_resp = Json::Value();
+        m_raw_resp.clear();
+        return m_err_code;
+    }
+    if (!perform_request(REQ_PUT, "https://www.route4me.com/api/route/mark_address_visited.php", query, body,
+                         nullptr, nullptr, true, JsonResponseMode::strict_200, nullptr, ""))
+        return m_err_code;
+    return check_destination_status();
 }
 
 int CRoute4Me::mark_address_departed_get(const char* route_id, const char* address_id, bool departed)
@@ -6671,7 +6703,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
                                 JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header)
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
-    const bool strict_json_response = mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count ||
+    const bool strict_200 = mode == JsonResponseMode::strict_200;
+    const bool strict_json_response = strict_200 || mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count ||
                                       mode == JsonResponseMode::json_value || mode == JsonResponseMode::dictionary;
     const bool report_download = mode == JsonResponseMode::report_download;
     const bool raw_response = mode == JsonResponseMode::raw || report_download;
@@ -6781,7 +6814,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     };
 
     CURLcode res = transfer(method, req.c_str());
-    if (res == CURLE_OK && method == REQ_PUT) {
+    if (res == CURLE_OK && method == REQ_PUT && !strict_200) {
         long status = 0;
         res = curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &status);
         if (res == CURLE_OK && (status == 301 || status == 302 || status == 303 ||
@@ -6816,7 +6849,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         }
         m_raw_resp.swap(body);
         const bool job_result_available = mode == JsonResponseMode::job_status && status == 303;
-        if ((status < 200 || status >= 300) && !job_result_available) {
+        if ((strict_200 && status != 200) || ((status < 200 || status >= 300) && !job_result_available)) {
             m_err_code = ERR_HTTP;
             m_err_msg = "HTTP status " + std::to_string(status);
             return false;
