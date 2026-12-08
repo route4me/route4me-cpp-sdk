@@ -143,6 +143,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAStopDetectionRequestTest COMMAND OAStopDetectionRequestTest)
 
+            add_executable(OAMemberDeviceReadsRequestTest OAMemberDeviceReadsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAMemberDeviceReadsRequestTest PRIVATE route4me)
+            target_link_options(OAMemberDeviceReadsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAMemberDeviceReadsRequestTest COMMAND OAMemberDeviceReadsRequestTest)
+
             add_executable(OAAnalysisDownloadsRequestTest OAAnalysisDownloadsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OAAnalysisDownloadsRequestTest PRIVATE route4me)
             target_link_options(OAAnalysisDownloadsRequestTest PRIVATE "${curl_wrap_flags}"
@@ -997,6 +1003,13 @@ target_link_libraries(OARouteData PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OARouteDataUsage COMMAND OARouteData)
     set_tests_properties(OARouteDataUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OARouteData ")
+endif()
+
+add_executable(OAMemberDevices OAMemberDevices.cpp)
+target_link_libraries(OAMemberDevices PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAMemberDevicesUsage COMMAND OAMemberDevices)
+    set_tests_properties(OAMemberDevicesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAMemberDevices ")
 endif()
 
 add_executable(OADepots OADepots.cpp)

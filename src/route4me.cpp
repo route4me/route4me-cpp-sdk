@@ -5828,6 +5828,81 @@ int CRoute4Me::request_oa_depots(const std::string& depot_id, Json::Value& query
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_user_member_devices(const Json::Value& filters)
+{
+    return request_oa_device_read(OADeviceRead::all_devices, "", filters);
+}
+
+int CRoute4Me::get_oa_member_devices(Json::Int64 member_id, const Json::Value& filters)
+{
+    return request_oa_device_read(OADeviceRead::member_devices, std::to_string(member_id), filters);
+}
+
+int CRoute4Me::get_oa_member_device_track(const std::string& device_id)
+{
+    return request_oa_device_read(OADeviceRead::track, device_id, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::request_oa_device_read(OADeviceRead operation, std::string identifier, const Json::Value& filters)
+{
+    // Inputs can refer to the previous parsed reply or the protected raw buffer.
+    Json::Value query(filters);
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    m_err_code = 0;
+    m_err_msg.clear();
+    if (m_key.empty() || (operation != OADeviceRead::all_devices && identifier.empty())) {
+        m_err_msg = "supply an API key and a nonempty member or device ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!query.isObject()) {
+        m_err_msg = "expect an OA device filter object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        const std::string name = it.name();
+        const bool search = name == "search";
+        const bool integer = name == "offset" || name == "limit" ||
+            name == "created_time_from_ts" || name == "created_time_trim_ts" ||
+            name == "last_moved_at_from_ts" || name == "last_moved_at_trim_ts" ||
+            name == "last_position_received_from_ts" || name == "last_position_received_trim_ts" ||
+            (operation == OADeviceRead::all_devices && name == "member_id");
+        if (!search && !integer) {
+            m_err_msg = "unknown filter for this OA device read";
+            return m_err_code = ERR_PARAM;
+        }
+        if (search ? !it->isString() : (it->type() != Json::intValue && it->type() != Json::uintValue)) {
+            m_err_msg = "OA device search must be a string and numeric filters must be integers";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (integer)
+            *it = it->type() == Json::uintValue ? std::to_string(it->asUInt64()) : std::to_string(it->asInt64());
+    }
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://oa.route4me.com/api/v1/user/members");
+    if (operation == OADeviceRead::all_devices) {
+        url += "/devices";
+    } else {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, identifier, encoded)) {
+            m_err_msg = "cannot encode OA member or device ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += operation == OADeviceRead::track ? "/devices/" + encoded + "/track" : "/" + encoded + "/devices";
+    }
+    Json::Value body;
+    if (!perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr,
+                         true, JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (operation == OADeviceRead::track ? !reply.isArray() : (!reply.isObject() || !reply["data"].isArray())) {
+        m_err_msg = "unexpected OA member-device response shape";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 template <class T> void CRoute4Me::append_url(std::string& url, T arg) const
 {
     std::stringstream ss;
