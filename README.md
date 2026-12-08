@@ -2284,8 +2284,15 @@ VehiclesV5 get VEHICLE_ID
 VehiclesV5 update VEHICLE_ID DATA.json
 VehiclesV5 delete VEHICLE_ID
 VehiclesV5 page [OPTIONS.json]
+VehiclesV5 legacy-page [OPTIONS.json]
 VehiclesV5 license "LICENSE PLATE"
 ```
+
+Use `VehiclesV5 legacy-page` for the unversioned vehicle list at
+`https://wh.route4me.com/modules/api/vehicles`. To select a page, put
+`{"page":2,"perPage":10}` in the options file. The SDK method
+`get_vehicles_paginated_legacy(options)` sends `with_pagination=true`, fetches
+one page and retains the vehicle rows, pagination links and other response fields.
 
 For an update, `DATA.json` can contain `{"vehicle_alias":"Depot van"}`.
 An options file can contain

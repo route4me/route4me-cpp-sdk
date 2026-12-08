@@ -86,6 +86,47 @@ bool requests(CRoute4Me& sdk)
     return true;
 }
 
+bool legacyPage(CRoute4Me& sdk)
+{
+    const std::string url = "https://wh.route4me.com/modules/api/vehicles?api_key=key%26value";
+    response = R"({"data":[{"vehicle_id":"b"},{"vehicle_id":"a"}],"next_page_url":"https://other.invalid/next","total":9007199254740993,"extra":{"opt":false}})";
+    const auto before = transfers;
+    if (sdk.get_vehicles_paginated_legacy() != 0 || transfers != before + 1 ||
+        captured.url != url + "&with_pagination=true" || captured.method != "GET" ||
+        !captured.payload.empty() || !detached() || sdk.get_raw_resp() != response ||
+        sdk.get_json_resp()["data"][0]["vehicle_id"] != "b" ||
+        sdk.get_json_resp()["data"][1]["vehicle_id"] != "a" ||
+        sdk.get_json_resp()["total"].asUInt64() != 9007199254740993ULL ||
+        sdk.get_json_resp()["extra"]["opt"].asBool()) return false;
+
+    Json::Value options(Json::objectValue);
+    options["page"] = 0;
+    options["perPage"] = Json::UInt64(9007199254740993ULL);
+    const auto original = options;
+    response = R"({"data":[]})";
+    if (sdk.get_vehicles_paginated_legacy(options) != 0 || options != original ||
+        captured.url != url + "&page=0&perPage=9007199254740993&with_pagination=true" ||
+        !sdk.get_json_resp()["data"].isArray()) return false;
+    const auto count = transfers;
+    options["perPage"] = "10";
+    if (sdk.get_vehicles_paginated_legacy(options) != CRoute4Me::ERR_PARAM_TP ||
+        !sdk.get_json_resp().isNull() || !sdk.get_raw_resp().empty()) return false;
+    options = Json::Value(Json::objectValue);
+    options["per_page"] = 10;
+    if (sdk.get_vehicles_paginated_legacy(options) != CRoute4Me::ERR_PARAM || transfers != count) return false;
+
+    status = 202;
+    if (sdk.get_vehicles_paginated_legacy() != CRoute4Me::ERR_HTTP) return false;
+    status = 200;
+    for (const auto* invalid : {"[]", R"({"data":{}})", "bad JSON"})
+    {
+        response = invalid;
+        if (sdk.get_vehicles_paginated_legacy() == 0 || !detached()) return false;
+    }
+    response = R"({"data":[]})";
+    return sdk.get_vehicles_paginated_v5() == 0 && matches("GET", "/paginate");
+}
+
 bool validation(CRoute4Me& sdk)
 {
     const Json::Value object(Json::objectValue);
@@ -208,6 +249,7 @@ int main()
         CRoute4Me sdk("key&value");
         passed = requests(sdk);
         if (!passed) std::cerr << "Vehicle v5 request checks failed\n";
+        if (passed) { passed = legacyPage(sdk); if (!passed) std::cerr << "Legacy vehicle page checks failed\n"; }
         if (passed) { passed = validation(sdk); if (!passed) std::cerr << "Vehicle v5 validation checks failed\n"; }
         if (passed) { passed = errorsAndReuse(sdk); if (!passed) std::cerr << "Vehicle v5 error/reuse checks failed\n"; }
     }

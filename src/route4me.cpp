@@ -7107,6 +7107,42 @@ int CRoute4Me::get_vehicle_job_result(const char* job_id)
     return request_vehicle_job("result", job_id);
 }
 
+int CRoute4Me::get_vehicles_paginated_legacy(const Json::Value& options)
+{
+    // The caller may pass pagination settings from this client's previous response.
+    Json::Value query(options);
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (!validate(query))
+        return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "supply an API key for legacy vehicle pagination";
+        return m_err_code = ERR_PARAM;
+    }
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        if (it.name() != "page" && it.name() != "perPage") {
+            m_err_msg = "expected page or perPage for legacy vehicle pagination";
+            return m_err_code = ERR_PARAM;
+        }
+        if (it->type() != Json::intValue && it->type() != Json::uintValue) {
+            m_err_msg = "legacy vehicle pagination fields must be integers";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        *it = it->asString();
+    }
+    query["api_key"] = m_key;
+    query["with_pagination"] = "true";
+    Json::Value body;
+    if (!request_json(REQ_GET, "https://wh.route4me.com/modules/api/vehicles", query, body, JsonResponseMode::strict_200))
+        return m_err_code;
+    if (!m_json_resp.isObject() || (m_json_resp.isMember("data") &&
+        !m_json_resp["data"].isNull() && !m_json_resp["data"].isArray())) {
+        m_err_msg = "expected a legacy vehicle page object with vehicle rows";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_vehicles(int offset, int limit)
 {
     Json::Value props(Json::objectValue);
