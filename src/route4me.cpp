@@ -6811,7 +6811,7 @@ int CRoute4Me::get_telematics_connections_v5(Json::Int64 page, int per_page, con
     }
     Json::Value query(Json::objectValue);
     query["api_key"] = m_key;
-    query["page"] = page;
+    query["page"] = std::to_string(page);
     query["per_page"] = per_page;
     if (connection_token) query["connection_token"] = connection_token;
     m_err_msg.clear();
