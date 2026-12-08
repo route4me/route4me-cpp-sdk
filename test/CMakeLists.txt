@@ -371,6 +371,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteListV5RequestTest COMMAND RouteListV5RequestTest)
 
+            add_executable(RouteFilterLookupRequestTest RouteFilterLookupRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteFilterLookupRequestTest PRIVATE route4me)
+            target_link_options(RouteFilterLookupRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteFilterLookupRequestTest COMMAND RouteFilterLookupRequestTest)
+
             add_executable(RouteListingEndpointsRequestTest RouteListingEndpointsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteListingEndpointsRequestTest PRIVATE route4me)
             target_link_options(RouteListingEndpointsRequestTest PRIVATE "${curl_wrap_flags}"
@@ -650,6 +656,13 @@ target_link_libraries(RouteListsV5 PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME RouteListsV5Usage COMMAND RouteListsV5)
     set_tests_properties(RouteListsV5Usage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteListsV5 ")
+endif()
+
+add_executable(RouteFilterLookup RouteFilterLookup.cpp)
+target_link_libraries(RouteFilterLookup PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME RouteFilterLookupUsage COMMAND RouteFilterLookup)
+    set_tests_properties(RouteFilterLookupUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: RouteFilterLookup ")
 endif()
 
 add_executable(RouteListingEndpoints RouteListingEndpoints.cpp)

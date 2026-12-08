@@ -255,6 +255,16 @@ public:
      */
     int get_routes_web_v5(const Json::Value& options = Json::Value(Json::objectValue));
 
+    /** Read POST /modules/api/v5.1/routes. Filters, timezone, ordering and
+     * pagination remain in the supplied object; no defaults or auto paging.
+     * The complete object response, including data/links/meta, is retained.
+     */
+    int get_routes_by_filter_v51(const Json::Value& data);
+    /** Look up candidate routes for a new destination using an unchanged object.
+     * The response is an array of matches; this does not insert a destination.
+     */
+    int lookup_routes_for_new_destination_v5(const Json::Value& data);
+
     /** Dedicated v5 route custom-data endpoints. GET/PUT return a dictionary of
      * string or null values. PUT replaces the complete dictionary, preserving
      * the supplied keys and values without a custom_data wrapper.
@@ -1768,6 +1778,7 @@ private:
                              const Json::Value& data, const Json::Value& options);
     int request_route_collection_v5(ReqType method, const char* path,
                                      const Json::Value& data, const Json::Value& options);
+    int request_route_filter_lookup(bool lookup, const Json::Value& data);
     int write_user_v4(ReqType method, const Json::Value& member);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
