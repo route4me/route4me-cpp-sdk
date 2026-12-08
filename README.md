@@ -105,6 +105,30 @@ examples, and registers offline tests. Disable examples with
 `-DROUTE4ME_BUILD_EXAMPLES=OFF` or tests with `-DBUILD_TESTING=OFF`. Running an
 API example separately requires credentials.
 
+### Legacy endpoints
+
+The public header records **April 1, 2027** as the deprecation date for methods
+that use legacy endpoints. These methods remain callable after that date.
+To have the compiler identify those calls during migration, enable warnings on
+your application target.
+
+```cmake
+target_compile_definitions(my_application PRIVATE ROUTE4ME_WARN_LEGACY_ENDPOINTS=1)
+```
+
+The diagnostic includes the deprecation date. Warnings are opt-in so applications
+that treat warnings as errors can migrate at their own pace.
+
+| Legacy operations | Migration guidance |
+| --- | --- |
+| Vehicle lists, including unversioned pagination | Use `get_vehicles_paginated_v5` for v5 pagination. Its query fields and response shape differ. Vehicle CRUD uses the v5 create, get, update and delete methods. |
+| Member reads and writes through `/api.v4/user.php` | Use the team-user methods for v5 listing, lookup, creation, updates and deletion. |
+| Contacts and group searches through `/api.v4/address_book.php` | Select the v5 contact, bulk or group operation that fits the request. Several bulk writes return asynchronous jobs. |
+| Activity reads and logging through `/api/get_activities.php` | Use `get_activity_feed` or `log_activity` with the activity-feed request fields. |
+| Legacy route export and rename, v3 resequencing, older route pagination and fallback reads | Use `export_route_v5` for v5 export. For other operations, compare the request fields and result format before migrating. |
+| Member-session expiry through `/datafeed/session/expire_session.php` | This operation targets the supplied member session. |
+| Depot territory creation through `/depot.php/territory/api/v1.0/territory/` | Existing callers can continue submitting their multipart vendor and store fields with `create_depot_territory`. |
+
 `TerritoryOperations` demonstrates territory updates, automatic-territory job
 creation, job status and result retrieval, and the v5 territory list. Set
 `ROUTE4ME_API_KEY` in the environment, then select exactly one operation; running
