@@ -1294,6 +1294,24 @@ int CRoute4Me::get_locations_export_columns_v5(const Json::Value& options)
     return request_location_read_v5("export/columns", options, true);
 }
 
+int CRoute4Me::export_locations_v5(const Json::Value& options)
+{
+    Json::Value body(options);
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    m_err_msg.clear();
+    if (!validate(body)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for a location export";
+        return m_err_code = ERR_SYNTAX;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    perform_request(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/address-book/locations/export",
+                    query, body, nullptr, nullptr, true, JsonResponseMode::job, nullptr, "");
+    return m_err_code;
+}
+
 int CRoute4Me::get_locations_list_v5(const Json::Value& options)
 {
     if (!validate(options))

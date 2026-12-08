@@ -682,6 +682,11 @@ public:
     * This reads metadata only; it does not start or download an export.
     */
     int get_locations_export_columns_v5(const Json::Value& options);
+    /** Submit a location export using the supplied JSON object and constructor API key.
+     * Read the HTTP status, jobId, location and data from get_json_resp().
+     * An empty HTTP 202 response has null data. The tracking location is returned as supplied.
+     */
+    int export_locations_v5(const Json::Value& options);
     /** Read one v5 customers list using an unchanged JSON object. Uses the
     * separate customers/list resource; retains server items and metadata.
     * Both list methods use the constructor key and strict JSON error handling.
