@@ -7842,6 +7842,15 @@ struct JobHeaders {
     std::optional<std::string> running_time;
 };
 
+size_t read_receipt_headers(char* contents, size_t size, size_t count, void* context)
+{
+    if (size == 0 || count > std::numeric_limits<size_t>::max() / size)
+        return 0;
+    if (std::string_view(contents, size * count).starts_with("HTTP/"))
+        static_cast<std::string*>(context)->clear();
+    return read_http_resp(contents, size, count, context);
+}
+
 size_t read_job_headers(char* contents, size_t size, size_t count, void* context)
 {
     if (size == 0 || count > std::numeric_limits<size_t>::max() / size)
@@ -7926,6 +7935,33 @@ static CURLcode add_mime_part(curl_mime* form, const char* name, const char* val
     if (named != CURLE_OK) return named;
     if (!value) return CURLE_BAD_FUNCTION_ARGUMENT;
     return file ? curl_mime_filedata(part, value) : curl_mime_data(part, value, size);
+}
+
+int CRoute4Me::create_depot_territory(const std::string& vendors, const std::string* stores)
+{
+    auto fail = [&](int code, const char* message) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+        m_err_msg = message;
+        return m_err_code = code;
+    };
+    if (m_key.empty() || vendors.find_first_not_of(" \t\r\n\v\f") == std::string::npos)
+        return fail(ERR_PARAM, "an API key and depot territory vendors are required");
+    if (!m_curl) return fail(ERR_CURL, "cannot init curl lib");
+    std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
+    if (!form) return fail(ERR_CURL, "cannot allocate depot territory form");
+    CURLcode result = add_mime_part(form.get(), "vendors", vendors.data(), vendors.size(), false);
+    if (result == CURLE_OK && stores)
+        result = add_mime_part(form.get(), "stores", stores->data(), stores->size(), false);
+    if (result != CURLE_OK) return fail(ERR_CURL, curl_easy_strerror(result));
+
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    m_err_code = 0;
+    m_err_msg.clear();
+    perform_request(REQ_POST, "https://route4me.com/depot.php/territory/api/v1.0/territory/",
+                    query, body, form.get(), nullptr, false, JsonResponseMode::raw_receipt, nullptr, "");
+    return m_err_code;
 }
 
 int CRoute4Me::create_depot_simulation(const std::string& depots_file, const std::string& locations_file,
@@ -8177,7 +8213,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
                                       mode == JsonResponseMode::strict_no_redirect || mode == JsonResponseMode::destination_count ||
                                       mode == JsonResponseMode::json_value || mode == JsonResponseMode::dictionary;
     const bool report_download = mode == JsonResponseMode::report_download;
-    const bool raw_response = mode == JsonResponseMode::raw || report_download;
+    const bool raw_receipt = mode == JsonResponseMode::raw_receipt;
+    const bool raw_response = mode == JsonResponseMode::raw || report_download || raw_receipt;
     if (!m_curl) {
         m_err_code = ERR_CURL;
         m_err_msg = "cannot init curl lib";
@@ -8186,6 +8223,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     std::string payload;
     std::string body;
     std::string req;
+    std::string receipt_headers;
     std::optional<JobHeaders> job_headers;
     if (job_response)
         job_headers.emplace();
@@ -8250,6 +8288,9 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         if (job_response) {
             set(CURLOPT_HEADERFUNCTION, read_job_headers);
             set(CURLOPT_HEADERDATA, static_cast<void*>(&*job_headers));
+        } else if (raw_receipt) {
+            set(CURLOPT_HEADERFUNCTION, read_receipt_headers);
+            set(CURLOPT_HEADERDATA, static_cast<void*>(&receipt_headers));
         }
         set(CURLOPT_USERAGENT, "libcurl-agent/1.0");
         if (headers)
@@ -8321,6 +8362,10 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             return false;
         }
         m_raw_resp.swap(body);
+        if (raw_receipt) {
+            m_json_resp["status"] = Json::Int64(status);
+            m_json_resp["headers"] = receipt_headers;
+        }
         const bool job_result_available = mode == JsonResponseMode::job_status && status == 303;
         if ((strict_200 && status != 200) || ((status < 200 || status >= 300) && !job_result_available)) {
             m_err_code = ERR_HTTP;

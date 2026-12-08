@@ -39,6 +39,50 @@ bool matches(const Json::Value& fields, const std::string& depotsPath, const std
     return true;
 }
 
+bool territoryCreation(Client& sdk)
+{
+    const std::string vendors = "nørth & + / vendor";
+    const std::string stores("s\0t", 3);
+    const std::string empty;
+    const std::string finalHeaders = "HTTP/1.1 201 Created\r\nX-Depot: 01\r\nX-Depot: 02\r\n\r\n";
+    status = 201;
+    response = std::string("opaque\0body", 11);
+    responseHeaders = "HTTP/1.1 100 Continue\r\nX-Interim: 1\r\n\r\n" + finalHeaders;
+    const auto start = transfers;
+    CHECK(sdk.create_depot_territory(vendors) == 0);
+    CHECK(captured.method == "POST" && captured.payload.empty() && captured.headers.empty());
+    CHECK(captured.url == "https://route4me.com/depot.php/territory/api/v1.0/territory/?api_key=fixture%26key");
+    CHECK(textParts == (Parts{{"vendors", vendors}}) && fileParts.empty() && usedMime && !usedVerbose);
+    CHECK(usedHeaderCallback && detached() && !freedWhileAttached);
+    CHECK(sdk.raw() == response && sdk.get_json_resp()["status"].asInt() == 201);
+    CHECK(sdk.get_json_resp()["headers"].asString() == finalHeaders);
+    CHECK(sdk.create_depot_territory(sdk.raw(), &stores) == 0);
+    CHECK(textParts == (Parts{{"vendors", response}, {"stores", stores}}));
+    status = 204; response.clear(); responseHeaders.clear();
+    CHECK(sdk.create_depot_territory(vendors, &empty) == 0);
+    CHECK(textParts == (Parts{{"vendors", vendors}, {"stores", ""}}));
+    CHECK(sdk.raw().empty() && sdk.get_json_resp()["status"].asInt() == 204);
+    CHECK(sdk.get_json_resp()["headers"].asString().empty() && transfers == start + 3);
+
+    for (long failure : {302L, 422L, 503L}) {
+        status = failure; response = "service reply";
+        const auto before = transfers;
+        CHECK(sdk.create_depot_territory(vendors) == CRoute4Me::ERR_HTTP && transfers == before + 1);
+        CHECK(sdk.get_json_resp()["status"].asInt() == failure && sdk.raw() == response && detached());
+    }
+    Client emptyKey("");
+    const auto before = transfers;
+    CHECK(emptyKey.create_depot_territory(vendors) == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.create_depot_territory(" \t\n") == CRoute4Me::ERR_PARAM && transfers == before);
+    CHECK(sdk.raw().empty() && sdk.get_json_resp().isNull());
+    transferResult = CURLE_RECV_ERROR;
+    CHECK(sdk.create_depot_territory(vendors) == CRoute4Me::ERR_CURL_RESP && sdk.get_json_resp().isNull());
+    transferResult = CURLE_OK; status = 200; response = "raw read";
+    CHECK(sdk.get_depot_territory(1) == 0 && !usedMime && !usedHeaderCallback);
+    CHECK(sdk.raw() == response && sdk.get_json_resp().isNull() && detached());
+    return true;
+}
+
 bool requests(Client& sdk)
 {
     Json::Value fields(Json::objectValue);
@@ -183,7 +227,7 @@ int main()
     bool passed;
     {
         Client sdk("fixture&key", true);
-        passed = requests(sdk) && validation(sdk) && failuresAndReuse(sdk);
+        passed = territoryCreation(sdk) && requests(sdk) && validation(sdk) && failuresAndReuse(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
