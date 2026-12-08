@@ -1281,6 +1281,12 @@ public:
     */
     int get_depot_territory(Json::Int64 page);
 
+    /** Create a legacy depot territory with caller-supplied multipart text. A null stores
+     * pointer omits the field. Read the response bytes with get_raw_resp() and the HTTP
+     * status and final header block with get_json_resp()["status"] and ["headers"].
+     */
+    int create_depot_territory(const std::string& vendors, const std::string* stores = nullptr);
+
     /** Read planned, actual or combined data from the OA route-data proxy.
      * Planned data uses a route ID; actual/combined use an analyzed-route ID.
      * IDs must be nonempty and are encoded as one path component. Complete
@@ -2088,7 +2094,7 @@ private:
     int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
                               const std::string& page = "");
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect, optional_json, json_value_200 };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect, optional_json, json_value_200, raw_receipt };
     int read_user_locations(JsonResponseMode mode);
     int check_destination_status();
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,

@@ -1963,10 +1963,18 @@ callers must interpret the returned content. HTTP failures retain the response
 bytes and return `ERR_HTTP`; transfer/setup failures return curl-related SDK
 errors. Existing JSON and raw-response methods keep their own behavior.
 
-This read is separate from OA depot resources and the distinct
-`route4me.com/depot.php/territory/api/v1.0/territory/` creation example. It does
-not implement territory creation, whose example omits its stated required
-`stores` field and supplies no success response.
+The separate `create_depot_territory(vendors, stores)` method submits one multipart
+POST to `https://route4me.com/depot.php/territory/api/v1.0/territory/` with
+the API key in the query. Supply the vendors text as published. An optional
+pointer to stores text sends that field verbatim, including an empty value.
+Omitting the pointer reproduces the vendors-only example. The server validates
+the submitted fields. [Published territory creation request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Depot%20API/territory_create.bat)
+
+`get_raw_resp()` contains the original body bytes. The actual HTTP status
+and final response header block are in `get_json_resp()["status"]` and
+`get_json_resp()["headers"]`. The method accepts HTTP 2xx and returns
+`ERR_HTTP` for other status codes. To run the example, use
+`DepotTerritory create VENDORS_TEXT [STORES_TEXT]`.
 
 Set `ROUTE4ME_API_KEY`, then explicitly run `DepotTerritory get 1`. The example
 checks that the page is a signed 64-bit integer before making a request and
