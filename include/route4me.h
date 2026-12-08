@@ -1895,6 +1895,12 @@ public:
     */
     int upload_file(const char* file_name, const char* format = "json");
 
+    /** Upload a file to the v5 team service. The second overload includes the
+     * supplied tags string, even when empty. The response is JSON text or an object.
+     */
+    int upload_team_file(const std::string& file_path);
+    int upload_team_file(const std::string& file_path, const std::string& tags);
+
     int upload_geocoding(const char* id);
 
     /** Upload an array of address rows for batch geocoding in temporary storage. */
@@ -1967,6 +1973,7 @@ private:
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
     int request_legacy_route_form(bool raw_export, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
+    int post_team_file(const std::string& file_path, const std::string* tags);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,
                              const Json::Value& data, const Json::Value& options);
     int request_route_collection_v5(ReqType method, const char* path,

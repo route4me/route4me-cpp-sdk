@@ -53,6 +53,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_mime_name,--wrap=curl_mime_filedata")
             add_test(NAME FileUploadRequestTest COMMAND FileUploadRequestTest)
 
+            add_executable(TeamFileUploadRequestTest TeamFileUploadRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(TeamFileUploadRequestTest PRIVATE route4me)
+            target_link_options(TeamFileUploadRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_mime_init,--wrap=curl_mime_name,--wrap=curl_mime_filedata,--wrap=curl_mime_data,--wrap=curl_mime_free")
+            add_test(NAME TeamFileUploadRequestTest COMMAND TeamFileUploadRequestTest)
+
             add_executable(RequestLifetimeTest RequestLifetimeTest.cpp)
             target_link_libraries(RequestLifetimeTest PRIVATE route4me)
             target_link_options(RequestLifetimeTest PRIVATE "${curl_wrap_flags}"
@@ -1252,6 +1258,10 @@ TARGET_LINK_LIBRARIES(PreviewFile route4me)
 
 ADD_EXECUTABLE(UploadFile UploadFile.cpp)
 TARGET_LINK_LIBRARIES(UploadFile route4me)
+if(BUILD_TESTING)
+    add_test(NAME UploadTeamFileUsage COMMAND UploadFile)
+    set_tests_properties(UploadTeamFileUsage PROPERTIES PASS_REGULAR_EXPRESSION "UploadFile team FILE")
+endif()
 
 add_executable(SaveGeocodedAddresses SaveGeocodedAddresses.cpp)
 target_link_libraries(SaveGeocodedAddresses PRIVATE route4me)
