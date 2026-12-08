@@ -281,6 +281,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OptimizationProfileRequestTest COMMAND OptimizationProfileRequestTest)
 
+            add_executable(OAParticipantConnectionWritesRequestTest OAParticipantConnectionWritesRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAParticipantConnectionWritesRequestTest PRIVATE route4me)
+            target_link_options(OAParticipantConnectionWritesRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAParticipantConnectionWritesRequestTest COMMAND OAParticipantConnectionWritesRequestTest)
+
             add_executable(PodWorkflowRequestTest PodWorkflowRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(PodWorkflowRequestTest PRIVATE route4me)
             target_link_options(PodWorkflowRequestTest PRIVATE "${curl_wrap_flags}"
@@ -672,6 +678,13 @@ target_link_libraries(AddressBookExports PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME AddressBookExportsUsage COMMAND AddressBookExports)
     set_tests_properties(AddressBookExportsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AddressBookExports ")
+endif()
+
+add_executable(OAParticipantConnectionWrites OAParticipantConnectionWrites.cpp)
+target_link_libraries(OAParticipantConnectionWrites PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAParticipantConnectionWritesUsage COMMAND OAParticipantConnectionWrites)
+    set_tests_properties(OAParticipantConnectionWritesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAParticipantConnectionWrites ")
 endif()
 
 ADD_EXECUTABLE(Notes Notes.cpp)

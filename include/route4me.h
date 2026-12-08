@@ -1846,6 +1846,18 @@ public:
     /** \brief Get a v4 connection using nonempty gateway API and connection tokens. */
     int get_telematics_connection(const char* api_token, const char* connection_token);
 
+    /** Create an OA participant's connection with the supplied JSON fields.
+     * A body api_key belongs to the connection. The constructor key authenticates the request.
+     */
+    int create_oa_participant_telematics_connection(const std::string& participant_id, const Json::Value& fields);
+
+    /** Set the name of an existing OA participant connection. */
+    int rename_oa_participant_telematics_connection(const std::string& participant_id,
+                                                   const std::string& connection_id, const std::string& name);
+
+    /** Delete the specified OA participant connection. The success reply contains null data. */
+    int delete_oa_participant_telematics_connection(const std::string& participant_id, const std::string& connection_id);
+
     /** \brief Create a v4 connection with an unchanged JSON object of vendor credentials.
     * The nonempty api_token is sent in the query; the constructor's API key is not used.
     */
@@ -1962,6 +1974,9 @@ private:
     int request_route_filter_lookup(bool lookup, const Json::Value& data);
     int write_user_v4(ReqType method, const Json::Value& member);
     int write_oa_directory_user(const char* directory, const std::string* id, Json::Value fields);
+    int write_oa_participant_connection(ReqType method, const std::string& participant_id,
+                                        const std::string* connection_id, Json::Value fields);
+    int send_oa_account_write(ReqType method, const std::string& url, Json::Value& fields);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
