@@ -365,6 +365,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_mime_init,--wrap=curl_mime_name,--wrap=curl_mime_data,--wrap=curl_mime_free")
             add_test(NAME DestinationFormRequestTest COMMAND DestinationFormRequestTest)
 
+            add_executable(DepotSimulationRequestTest DepotSimulationRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DepotSimulationRequestTest PRIVATE route4me)
+            target_link_options(DepotSimulationRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_mime_init,--wrap=curl_mime_name,--wrap=curl_mime_data,--wrap=curl_mime_filedata,--wrap=curl_mime_free")
+            add_test(NAME DepotSimulationRequestTest COMMAND DepotSimulationRequestTest)
+
             add_executable(SingleAddressGeocodingRequestTest SingleAddressGeocodingRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(SingleAddressGeocodingRequestTest PRIVATE route4me)
             target_link_options(SingleAddressGeocodingRequestTest PRIVATE "${curl_wrap_flags}"
@@ -551,6 +557,13 @@ target_link_libraries(DepotUpdate PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME DepotUpdateUsage COMMAND DepotUpdate)
     set_tests_properties(DepotUpdateUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DepotUpdate")
+endif()
+
+add_executable(DepotSimulation DepotSimulation.cpp)
+target_link_libraries(DepotSimulation PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DepotSimulationUsage COMMAND DepotSimulation)
+    set_tests_properties(DepotSimulationUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DepotSimulation")
 endif()
 
 add_executable(AccountProfile AccountProfile.cpp)
