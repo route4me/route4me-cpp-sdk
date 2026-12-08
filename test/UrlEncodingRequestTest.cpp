@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <set>
 #include <sstream>
 #include <string_view>
@@ -34,6 +35,9 @@ bool checkQuery(CRoute4Me& sdk)
     props["enabled"] = true;
     props["disabled"] = false;
     props["signed"] = -3;
+    props["min-signed"] = std::numeric_limits<Json::Int64>::min();
+    props["large-signed"] = Json::Int64{5000000000};
+    props["max-unsigned"] = std::numeric_limits<Json::UInt64>::max();
     props["ratio"] = 1.25;
     props["empty-value"] = "";
     props["default-empty-value"] = Json::Value(Json::stringValue);
@@ -55,7 +59,8 @@ bool checkQuery(CRoute4Me& sdk)
         "space%20%26%3D%25%3F%23%2F%2B=value%20%26%3D%25%3F%23%2F%2B",
         "caf%C3%A9=Montr%C3%A9al", "key%00tail=v%00tail", "=empty-key",
         "api_key=test", "limit=10", "offset=0", "enabled=1", "disabled=0",
-        "signed=-3", "ratio=1.25"
+        "signed=-3", "ratio=1.25", "min-signed=-9223372036854775808",
+        "large-signed=5000000000", "max-unsigned=18446744073709551615"
     };
 }
 
