@@ -183,12 +183,22 @@ The existing methods also support route tracking history (`get_route` with
 page of routes (`get_multiple_routes`, limit 10 and offset 0), and deletion of
 one or more comma-separated route IDs (`delete_route`).
 
+`remove_route_destination(route_id, destination_id)` removes one destination
+from the specified route with `DELETE https://api.route4me.com/api.v4/route.php`.
+Both IDs are required. The request sends `route_id` and `route_destination_id`
+in the query with the constructor API key and `format=json`. The JSON response
+contains a boolean `deleted` field. The method returns `ERR_API` when the
+service reports `deleted: false`. The older `remove_address_from_route`
+method uses `/api.v4/address.php`. [Official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/remove_route_destination_by_id.sh)
+and [Go response definition](https://github.com/route4me/route4me-go-sdk/blob/725323655d28f11dfdd58fa0ae76a93db9989994/routing/routing.go#L302).
+
 Set `ROUTE4ME_API_KEY` and select one action:
 
 ```text
 RouteOperations tracking ROUTE_ID
 RouteOperations list
 RouteOperations get-address ROUTE_ID DESTINATION_ID
+RouteOperations remove-route-destination ROUTE_ID DESTINATION_ID
 RouteOperations delete-routes ROUTE_ID_1,ROUTE_ID_2
 RouteOperations update ROUTE_ID BODY.json [QUERY.json]
 RouteOperations update-address ROUTE_ID DESTINATION_ID BODY.json

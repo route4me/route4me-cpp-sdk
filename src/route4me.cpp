@@ -669,6 +669,37 @@ int CRoute4Me::remove_address_from_route(const char* route_id, const char* route
     return m_err_code;
 }
 
+int CRoute4Me::remove_route_destination(const char* route_id, const char* destination_id)
+{
+    if (m_key.empty() || !route_id || !*route_id || !destination_id || !*destination_id) {
+        m_json_resp = Json::Value();
+        m_raw_resp.clear();
+        m_err_msg = "an API key, route ID and destination ID are required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["format"] = "json";
+    query["route_id"] = route_id;
+    query["route_destination_id"] = destination_id;
+    m_err_msg.clear();
+    if (!validate(query)) return m_err_code;
+
+    Json::Value body;
+    if (!perform_request(REQ_DELETE, "https://api.route4me.com/api.v4/route.php", query, body,
+                         nullptr, nullptr, true, JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("deleted") || !m_json_resp["deleted"].isBool()) {
+        m_err_msg = "expected a boolean deleted field in the route destination response";
+        return m_err_code = ERR_JSON;
+    }
+    if (!m_json_resp["deleted"].asBool()) {
+        m_err_msg = "route destination was not deleted";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::move_route_destination(const char* to_route_id, const char* destination_id,
                                      const char* after_destination_id)
 {
