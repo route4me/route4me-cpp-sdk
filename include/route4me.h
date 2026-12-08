@@ -255,6 +255,16 @@ public:
      */
     int get_routes_web_v5(const Json::Value& options = Json::Value(Json::objectValue));
 
+    /** Read POST /modules/api/v5.1/routes. Filters, timezone, ordering and
+     * pagination remain in the supplied object; no defaults or auto paging.
+     * The complete object response, including data/links/meta, is retained.
+     */
+    int get_routes_by_filter_v51(const Json::Value& data);
+    /** Look up candidate routes for a new destination using an unchanged object.
+     * The response is an array of matches; this does not insert a destination.
+     */
+    int lookup_routes_for_new_destination_v5(const Json::Value& data);
+
     /** Dedicated v5 route custom-data endpoints. GET/PUT return a dictionary of
      * string or null values. PUT replaces the complete dictionary, preserving
      * the supplied keys and values without a custom_data wrapper.
@@ -557,6 +567,11 @@ public:
     */
     int add_address_book_contacts(Json::Value& props);
 
+    /** \brief Create a v4 address book contact with its member_id in both the query and body.
+    * The contact must contain a positive integer member_id.
+    */
+    int create_address_book_contact_for_member_v4(const Json::Value& contact);
+
     /** \brief Get contacts from address book
     * \param text - search pattern
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
@@ -641,6 +656,22 @@ public:
     * address-book/locations/list endpoint; no defaults or extra pages are added.
     */
     int get_locations_list_v5(const Json::Value& options);
+    /** Read combined location data and display configuration using POST.
+    * All location read methods below send one unchanged JSON object, use the
+    * constructor API key and retain the complete JSON/raw response. They add
+    * no defaults, pagination requests or geographic transformations.
+    */
+    int get_locations_combined_v5(const Json::Value& options);
+    /** Read location clusters and individual locations using POST. */
+    int get_locations_clustering_v5(const Json::Value& options);
+    /** Read location heatmap data and its field names using POST. */
+    int get_locations_heatmap_v5(const Json::Value& options);
+    /** Read territories with location counts using POST. */
+    int get_locations_territories_v5(const Json::Value& options);
+    /** Read the array of available export-column metadata using POST.
+    * This reads metadata only; it does not start or download an export.
+    */
+    int get_locations_export_columns_v5(const Json::Value& options);
     /** Read one v5 customers list using an unchanged JSON object. Uses the
     * separate customers/list resource; retains server items and metadata.
     * Both list methods use the constructor key and strict JSON error handling.
@@ -763,6 +794,20 @@ public:
 
     /** Retrieve depot addresses. On success get_json_resp() holds the server JSON. */
     int get_address_book_depots_v5();
+
+    /** Read depot-service resources on apps.route4me.com. Job views and job file downloads
+     * use the supplied job ID. The jobs directory, item lookup and routes use the account key.
+     * Use get_raw_resp() for file downloads. Other reads return parsed JSON.
+     */
+    int get_depot_service_docs();
+    int get_depot_service_channel();
+    int list_depot_simulation_jobs();
+    int get_depot_simulation_job(const std::string& job_id, const std::string& page = "");
+    int view_depot_simulation_job(const std::string& job_id, const std::string& page = "");
+    int download_depot_simulation_job(const std::string& job_id);
+    int get_depot_simulation_routes(const std::string& depot_id);
+    /** Delete one depot simulation job. Success is an empty HTTP 204. */
+    int delete_depot_simulation_job(const std::string& job_id);
     /** Read the status of an address book job once using its nonempty ID.
     * The envelope also exposes the runningTime header in seconds as a string.
     * HTTP 303 exposes the result location and final job state (processed or failed).
@@ -1091,6 +1136,34 @@ public:
     /** Submit an OA vehicle trace and read the returned stops array. */
     int detect_oa_stops(const Json::Value& trace_data);
 
+    /** Read grouped OA statistics for a timestamp range. Each result preserves the data array. */
+    int get_oa_gps_track_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_analysis_session_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_depot_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_route_creation_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_route_destination_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_stop_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_telematics_connection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+
+    /** Read OA analysis monitoring rows with integer pagination and timestamp bounds. */
+    int get_oa_analysis_monitoring(Json::Int64 start, Json::Int64 length, Json::Int64 ts_from, Json::Int64 ts_to);
+    /** Read an OA analysis report or summary. Options are integer show_* flags.
+     * Member and original-route summaries also accept from_ts and trim_ts.
+     */
+    int get_oa_analysis_report(const std::string& report_id, const Json::Value& options = Json::Value(Json::objectValue));
+    int get_oa_member_analysis_summary(Json::Int64 member_id, const Json::Value& options = Json::Value(Json::objectValue));
+    int get_oa_original_route_analysis_summary(const std::string& original_route_id,
+                                              const Json::Value& options = Json::Value(Json::objectValue));
+    int get_oa_analyzed_route_summary(const std::string& analyzed_route_id,
+                                      const Json::Value& options = Json::Value(Json::objectValue));
+
     /** Create OA report settings with the caller's JSON object. */
     int create_oa_report_settings(const Json::Value& settings);
     /** Read or delete settings for one OA user using the constructor API key. */
@@ -1318,6 +1391,11 @@ public:
      */
     int asset_tracking(const char* id);
 
+    /** Find an asset route with the constructor API key and a nonempty query.
+     * get_raw_resp() holds the response bytes. An empty 2xx response succeeds.
+     */
+    int find_asset_route_raw(const std::string& query);
+
     /**
      * \brief get_device_location
      * \param route_id
@@ -1529,6 +1607,11 @@ public:
     int get_vehicle_track_v5(const char* vehicle_id);
     int get_vehicle_track_v5(const char* vehicle_id, const Json::Value& options);
 
+    /** Read the latest v5 vehicle locations. An empty list requests all locations.
+     * Each supplied vehicle ID must be nonempty. The response contains a data array.
+     */
+    int get_latest_vehicle_locations_v5(const std::vector<std::string>& vehicle_ids = {});
+
     /** Search v5 vehicles with an unchanged JSON object containing vehicle_ids,
      * lat and lng. The service validates fields; the response is a vehicle array.
      */
@@ -1728,6 +1811,11 @@ public:
      */
     int mark_address_visited_action(const char* route_id, const char* address_id, bool visited,
                                     Json::Int64 member_id);
+    /** Mark the address visited using PUT /api/route/mark_address_visited.php.
+     * A positive member ID selects the member. Zero omits it. Success requires
+     * an HTTP 200 response with Boolean status true.
+     */
+    int mark_address_visited_put(const char* route_id, const char* address_id, Json::Int64 member_id = 0);
     /** GET /api/route/mark_address_departed.php. The three-argument overload
      * omits member_id; the other sends the explicit full-width member ID.
      * Uses the same response rules as mark_address_visited_action.
@@ -1758,6 +1846,8 @@ private:
     int request_telematics_info(VehicleInfoRead operation, const char* api_token, const char* vehicle_id);
     int request_telematics_gateway_vehicles(const char* api_token, const char* connection_token,
                                             const char* suffix);
+    int request_location_read_v5(const char* suffix, const Json::Value& options,
+                                 bool array_response = false);
     int request_location_type_v5(ReqType method, const char* location_type_id,
                                  const Json::Value& data, bool collection = false);
     int request_facility_v5(ReqType method, const char* facility_id,
@@ -1772,6 +1862,7 @@ private:
                              const Json::Value& data, const Json::Value& options);
     int request_route_collection_v5(ReqType method, const char* path,
                                      const Json::Value& data, const Json::Value& options);
+    int request_route_filter_lookup(bool lookup, const Json::Value& data);
     int write_user_v4(ReqType method, const Json::Value& member);
     int write_oa_directory_user(const char* directory, const std::string* id, Json::Value fields);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
@@ -1812,12 +1903,18 @@ private:
     int request_optimization_profile_v5(ReqType method, const char* profile_id,
                                         const Json::Value& data, const char* collection_path = nullptr);
     int request_optimization_profile_entities_v5(const char* path, const Json::Value& data);
+    int get_oa_grouped_statistics(const char* resource, Json::Int64 from_ts, Json::Int64 trim_ts,
+                                  const Json::Value& filters, std::initializer_list<const char*> extra_fields = {});
     int request_pod_workflow(ReqType method, const std::string* workflow_guid, const Json::Value& values);
     int get_automatic_territories_job(const char* operation, const char* job_id);
     int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
+    enum class DepotReply { object, array, file, deleted };
+    int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
+                              const std::string& page = "");
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_no_redirect, optional_json };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect, optional_json };
+    int check_destination_status();
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
@@ -1835,6 +1932,9 @@ private:
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
+    int request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
+                                 const Json::Value& options, bool allow_time_range);
+    int add_oa_analysis_options(Json::Value& query, const Json::Value& options, bool allow_time_range);
     int request_oa_route_data(const char* kind, const std::string& id);
     int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
                                    const Json::Value& timestamps, bool single);
