@@ -12,6 +12,13 @@
 #include <vector>
 #include <json/json.h>
 
+// Define ROUTE4ME_WARN_LEGACY_ENDPOINTS=1 on a consumer target to diagnose calls.
+#if defined(ROUTE4ME_WARN_LEGACY_ENDPOINTS) && ROUTE4ME_WARN_LEGACY_ENDPOINTS
+#define ROUTE4ME_DEPRECATED_ENDPOINT(date) [[deprecated("Route4Me legacy endpoint. Deprecation date " date)]]
+#else
+#define ROUTE4ME_DEPRECATED_ENDPOINT(date)
+#endif
+
 class CAddressArray;
 struct curl_httppost;
 struct curl_mime;
@@ -239,6 +246,7 @@ public:
     /** Reoptimize/resequence a route through the v3 GET endpoint. The optimize
      * value is sent unchanged; disable_optimization is sent as 0 or 1.
      */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int resequence_route(const char* route_id, const char* optimize, bool disable_optimization = false);
 
     /** Insert v5 route breaks. Supply route_id (string array), breaks (objects
@@ -291,11 +299,13 @@ public:
     /** Rename a route through the legacy action using URL-encoded form fields.
      * A boolean success response is required; the complete reply is retained.
      */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int rename_route(const std::string& route_id, const std::string& route_name);
     /** Legacy Python-compatible form export. Returns bytes in get_raw_resp(),
      * including an empty successful file; parsed JSON is null. The Python SDK
      * deprecates this endpoint in favor of the separate export_route_v5 method.
      */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int export_route_legacy(const std::string& route_id, const std::string& format = "csv");
 
     /** Retrieve a synchronous export from the v5 route-export service. Each column
@@ -308,8 +318,11 @@ public:
      * are non-null scalars; page/per_page and other numeric values retain their
      * full width. No additional pages or fallback requests are made implicitly.
      */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_routes_paginated_v5(const Json::Value& options = Json::Value(Json::objectValue));
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_routes_fallback_paginated_v5(const Json::Value& options = Json::Value(Json::objectValue));
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_routes_fallback_v5(const Json::Value& options = Json::Value(Json::objectValue));
 
     /** Read route datatables with unchanged JSON object filters, or their
@@ -317,6 +330,7 @@ public:
      * and use strict HTTP/JSON error handling.
      */
     int get_route_datatable_v5(const Json::Value& data);
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_route_fallback_datatable_v5(const Json::Value& data);
     int get_route_datatable_config_v5();
     int get_route_fallback_datatable_config_v5();
@@ -586,17 +600,20 @@ public:
     * \param props - contact data as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int add_address_book_contacts(Json::Value& props);
 
     /** \brief Create a v4 address book contact with its member_id in both the query and body.
     * The contact must contain a positive integer member_id.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int create_address_book_contact_for_member_v4(const Json::Value& contact);
 
     /** \brief Get contacts from address book
     * \param text - search pattern
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_address_book_contacts_by_text(const char*);
 
     /** \brief Search or list v4 address book contacts with explicit query options.
@@ -605,17 +622,20 @@ public:
     * Other non-null scalar options are forwarded. Input is unchanged, and the
     * constructor supplies the API key. Empty string options are omitted.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int search_address_book_contacts(const Json::Value& filters);
 
     /** \brief get all contacts from address book
     * \param props - contact data as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_address_book_contacts(const char* text);
 
     /** \brief get all contacts from address book
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_address_book_contacts();
 
     /** \brief List address book groups through the v5 API.
@@ -643,6 +663,7 @@ public:
     /** Search using a filter object and optional fields, offset and limit.
     * app_version is an optional query parameter.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int search_address_book_groups_v4(const Json::Value& selection, const char* app_version = nullptr);
 
     /** \brief update contacts in address book
@@ -650,18 +671,21 @@ public:
     * \param props - new contact data as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int update_address_book_contacts(const char* text, Json::Value& props);
 
     /** \brief Remove contacts from address book
     * \param text - search pattern
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int remove_address_book_contacts(const char* text);
 
     /** \brief Remove v4 address book contacts using a JSON address_ids body.
     * \param address_ids Nonempty array of integer or nonempty string identifiers.
     * Identifier values and the caller's array are left unchanged.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int remove_address_book_contacts_by_ids(const Json::Value& address_ids);
 
     /** Get one v5 address book contact by a nonempty identifier. */
@@ -1088,6 +1112,7 @@ public:
     /** \brief get all activities
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_all_activities();
 
     /** \brief get activities belonging to one team
@@ -1095,6 +1120,7 @@ public:
     * \param team
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_team_activities(const char* route_id, const char* team = "true");
 
     /** \brief log custom activity
@@ -1103,6 +1129,7 @@ public:
     * \param custom message
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int log_custom_activity(const char* route_id, const char* activity_type,
                             const char* activity_message);
 
@@ -1111,6 +1138,7 @@ public:
      * /param type of activity
      * @return
      */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_activities_by_type(const char* act_type);
 
     /** \brief Get the v4 activity feed without filters. */
@@ -1400,6 +1428,7 @@ public:
     int get_drivers_v4();
 
     /** Read the v4 member record identified by the supplied nonempty member_id. */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_user_v4(const std::string& member_id);
 
     /** List v5 team users. The service's JSON response is available through get_json_resp(). */
@@ -1654,6 +1683,7 @@ public:
      * \brief Get sub-users
      * \return \c 0 if the response was successfully received, \c error code if an error occurred.
      */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_subusers();
 
     /** Create or update an OA participant or vendor user using a JSON object.
@@ -1674,10 +1704,13 @@ public:
     int update_oa_user_affiliate(const std::string& affiliate_id, const Json::Value& fields);
 
     /** Create a v4 member with a JSON object of member fields. */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int create_user_v4(const Json::Value& member);
     /** Update a v4 member. The JSON object must include member_id. */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int update_user_v4(const Json::Value& member);
     /** Delete one v4 member. Accepts a positive integer or a nonempty string ID. */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int delete_user_v4(const Json::Value& member_id);
 
     /**
@@ -1689,6 +1722,7 @@ public:
      */
     int validate_session(const char* session_id, const char* member_id, const char* format = "json");
     /** Expire the supplied member session and read the JSON reply through get_json_resp(). */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int expire_member_session(const std::string& session_guid, const std::string& user_id);
 
     /** \brief Get configuration data
@@ -1709,12 +1743,14 @@ public:
      * \param - limit
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_vehicles(int offset, int limit);
 
     /** Read one page from the legacy modules vehicle collection. The optional
      * integer query fields are page and perPage. Read the complete response
      * object with get_json_resp() or its original bytes with get_raw_resp().
      */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_vehicles_paginated_legacy(const Json::Value& options = Json::Value(Json::objectValue));
 
     /** Read v5 vehicles by state: active, all, pending or deleted.
@@ -2024,6 +2060,7 @@ private:
     int request_driver_review_v5(DriverReviewOperation operation, const char* id,
                                   const Json::Value& data, const Json::Value& options = Json::Value(Json::objectValue));
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
+    /** @deprecated 2027-04-01. Transport for the legacy route rename and export actions. */
     int request_legacy_route_form(bool raw_export, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
     int post_team_file(const std::string& file_path, const std::string* tags);
@@ -2032,6 +2069,7 @@ private:
     int request_route_collection_v5(ReqType method, const char* path,
                                      const Json::Value& data, const Json::Value& options);
     int request_route_filter_lookup(bool lookup, const Json::Value& data);
+    /** @deprecated 2027-04-01. Transport for member writes through /api.v4/user.php. */
     int write_user_v4(ReqType method, const Json::Value& member);
     int deactivate_oa_directory_user(const char* directory, const std::string& user_id);
     int write_oa_directory_user(const char* directory, const std::string* id, Json::Value fields);
@@ -2221,4 +2259,5 @@ public:
     bool add_address(const Json::Value& value);
 };
 
+#undef ROUTE4ME_DEPRECATED_ENDPOINT
 #endif
