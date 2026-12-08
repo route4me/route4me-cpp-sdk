@@ -810,6 +810,16 @@ public:
     /** Retrieve depot addresses. On success get_json_resp() holds the server JSON. */
     int get_address_book_depots_v5();
 
+    /** Create a depot simulation from two CSV files and string-valued simulation fields.
+    * Supply unprefixed field names. Read the service's JSON reply with get_json_resp().
+    */
+    int create_depot_simulation(const std::string& depots_file, const std::string& locations_file,
+                                const Json::Value& fields);
+
+    /** Update depot service form fields and retain the service reply in get_raw_resp(). */
+    int update_simulation_depot(const std::string& depot_id, const Json::Value& fields);
+    int update_depot_simulation_job(const std::string& job_id, const Json::Value& fields);
+
     /** Read depot-service resources on apps.route4me.com. Job views and job file downloads
      * use the supplied job ID. The jobs directory, item lookup and routes use the account key.
      * Use get_raw_resp() for file downloads. Other reads return parsed JSON.
@@ -1111,6 +1121,12 @@ public:
     */
     int get_account_preferred_unit_v5(std::string& unit);
 
+    /** Update account geofence settings with the supplied text values.
+     * On success, get_raw_resp() contains the service response, which may be empty.
+     */
+    int update_account_geofence_settings(const std::string& type, const std::string& size,
+                                         const std::string& time_on_site);
+
     /** \brief Get the v4 activity feed with query filters.
     * \param filters An object, left unchanged. String filters: route_id,
     * activity_type, device_id, team (e.g. "true"), activity_message. Integer
@@ -1195,6 +1211,13 @@ public:
     int get_oa_analyzed_route_summary(const std::string& analyzed_route_id,
                                       const Json::Value& options = Json::Value(Json::objectValue));
 
+    /** Request one OA participant or telematics connection page using the required
+     * multipart fields start (zero-based), length and draw. The JSON reply
+     * contains a data array and may include draw, recordsTotal and recordsFiltered.
+     */
+    int draw_oa_plain_participants(Json::Int64 start, Json::Int64 length, Json::Int64 draw);
+    int draw_oa_telematics_connections(Json::Int64 start, Json::Int64 length, Json::Int64 draw);
+
     /** Create OA report settings with the caller's JSON object. */
     int create_oa_report_settings(const Json::Value& settings);
     /** Read or delete settings for one OA user using the constructor API key. */
@@ -1211,6 +1234,33 @@ public:
      * Preserves the full object/data-object response and metadata.
      */
     int get_oa_depot(const std::string& depot_id);
+
+    /** List OA member devices with optional documented search, integer time and
+    * pagination filters. The all-members collection also accepts member_id.
+    * An empty search string is omitted. Preserves the complete data-array
+    * envelope and any metadata without fetching further pages.
+    */
+    int get_oa_user_member_devices(const Json::Value& filters = Json::Value(Json::objectValue));
+
+    /** List devices for one integer member ID, with the same optional filters
+    * except member_id. The constructor API key is used in the query.
+    */
+    int get_oa_member_devices(Json::Int64 member_id, const Json::Value& filters = Json::Value(Json::objectValue));
+
+    /** Read one OA device with optional integer offset and timestamp bounds.
+     * Preserves the complete response object with its data array.
+     */
+    int get_oa_member_device(const std::string& device_id, const Json::Value& filters = Json::Value(Json::objectValue));
+
+    /** Read a device track as a complete JSON array. The nonempty device ID is
+    * encoded as one path component; no timestamp filters or follow-up calls are added.
+    */
+    int get_oa_member_device_track(const std::string& device_id);
+
+    /** Read one OA device stop. Both nonempty strings are encoded as separate
+     * path components. Preserves the complete response object with its data object.
+     */
+    int get_oa_member_device_stop(const std::string& device_id, const std::string& stop_timestamp);
 
     /** Read planned, actual or combined data from the OA route-data proxy.
      * Planned data uses a route ID; actual/combined use an analyzed-route ID.
@@ -1551,6 +1601,15 @@ public:
      */
     int get_subusers();
 
+    /** Create or update an OA participant or vendor user using a JSON object.
+     * Updates take the opaque OA user ID. Each method sends the supplied fields
+     * and exposes the complete response through get_json_resp().
+     */
+    int create_oa_participant(const Json::Value& fields);
+    int update_oa_participant(const std::string& participant_id, const Json::Value& fields);
+    int create_oa_user_vendor(const Json::Value& fields);
+    int update_oa_user_vendor(const std::string& vendor_id, const Json::Value& fields);
+
     /** Create a v4 member with a JSON object of member fields. */
     int create_user_v4(const Json::Value& member);
     /** Update a v4 member. The JSON object must include member_id. */
@@ -1881,6 +1940,7 @@ private:
                                      const Json::Value& data, const Json::Value& options);
     int request_route_filter_lookup(bool lookup, const Json::Value& data);
     int write_user_v4(ReqType method, const Json::Value& member);
+    int write_oa_directory_user(const char* directory, const std::string* id, Json::Value fields);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
@@ -1925,11 +1985,13 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
+    int put_depot_form(const char* resource, const std::string& id, const Json::Value& fields,
+                       std::initializer_list<const char*> allowed_fields, const char* required_field = nullptr);
     enum class DepotReply { object, array, file, deleted };
     int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
                               const std::string& page = "");
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200 };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect };
     int check_destination_status();
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);
@@ -1939,6 +2001,9 @@ private:
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
                   JsonResponseMode mode);
+    int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
+                  JsonResponseMode mode, bool suppress_verbose);
+    int post_oa_draw_page(const char* url, Json::Int64 start, Json::Int64 length, Json::Int64 draw);
     int request_vehicle_lifecycle(const char* action, const Json::Value& vehicle_ids);
     int request_vehicle_v5(ReqType method, const char* vehicle_id, const Json::Value& data);
     int request_vehicle_job(const char* kind, const char* job_id);
@@ -1951,6 +2016,9 @@ private:
     int request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
                                  const Json::Value& options, bool allow_time_range);
     int add_oa_analysis_options(Json::Value& query, const Json::Value& options, bool allow_time_range);
+    enum class OADeviceRead { all_devices, member_devices, track, device, stop };
+    int request_oa_device_read(OADeviceRead operation, std::string identifier, const Json::Value& filters,
+                               std::string stop_timestamp = {});
     int request_oa_route_data(const char* kind, const std::string& id);
     int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
                                    const Json::Value& timestamps, bool single);

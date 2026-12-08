@@ -708,6 +708,26 @@ only prints usage. Hosted CI builds it and runs offline request tests with
 synthetic credentials, sharing the simulated transport with the order-field
 regressions. No provider calls are made by the tests.
 
+## Updating simulation depots and jobs
+
+`DepotUpdate depot ID FIELDS.json` and `DepotUpdate job ID FIELDS.json` send
+multipart PUT requests with `ROUTE4ME_API_KEY` in the form. Supply string
+values to preserve the spelling of amounts and rates. A depot update requires
+`name` and accepts `cost_per_driver_per_hour`, `cost_per_vehicle_per_hour`,
+`onetime_fee` and `recurring_fee`. A job update accepts `fuel_cost_per_gallon`,
+`annual_inflation` and `miles_per_gallon`. The SDK preserves successful response
+bytes in `get_raw_resp()`. The published service description gives HTTP 200 for
+both updates and leaves the success body unspecified.
+
+## Submitting a depot simulation with CSV files
+
+Set `ROUTE4ME_API_KEY` and run `DepotSimulation DEPOTS.csv LOCATIONS.csv FIELDS.json`
+to submit the two CSV files in one multipart request. In `FIELDS.json`, use
+unprefixed names and string values, such as `{"name":"Weekday simulation","hours":"8"}`.
+The SDK sends those text fields as `simulation.name` and `simulation.hours`.
+Read the returned job identifier from `sdk.get_json_resp()["result"]["job"]`.
+The file formats and other simulation fields are shown in the [pinned CSV simulation example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Depot%20API/optimization_simulation_create.bat).
+
 ## Address book groups
 
 `get_address_book_groups()` lists groups with a GET request to
@@ -837,6 +857,27 @@ Set `ROUTE4ME_API_KEY` and run `PodWorkflows list [OPTIONS.json]`, `get GUID`,
 Writes require the corresponding explicit command; the example does not run a
 create/update/delete sequence automatically. No arguments print usage only.
 Hosted regressions use the shared offline transport, with no provider calls.
+
+## Draw a page of OA participants or telematics connections
+
+`draw_oa_plain_participants(start, length, draw)` and
+`draw_oa_telematics_connections(start, length, draw)` select one page on
+`https://oa.route4me.com`. Each sends a multipart/form-data POST with the
+constructor API key in the query. The form carries the zero-based starting row
+(`start`), requested row count (`length`) and request counter (`draw`) as
+decimal integers. The public arguments use `Json::Int64`.
+[Participant request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participants_draw.sh),
+[connection request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_teleamtics_connections_draw.sh).
+
+Read the complete reply with `get_json_resp()`. The page rows are in the
+`data` array alongside top-level `recordsTotal`, `recordsFiltered` and `draw`.
+Set `ROUTE4ME_API_KEY` and select one command. The example prints the row
+count because connection records can contain credentials.
+
+```text
+OAAccountDraw participants draw START LENGTH DRAW
+OAAccountDraw connections draw START LENGTH DRAW
+```
 
 ## Operational Assessment reads and API keys
 
@@ -1144,6 +1185,52 @@ The example reports only completion or an error code, since gateway responses ca
 contain credentials. CI runs only its no-argument usage path; offline request tests use
 synthetic tokens and never contact Route4Me or a telematics provider.
 
+## OA member devices
+
+These methods read devices, tracks, and stops with the constructor's API key.
+Each call makes one GET request to `https://oa.route4me.com/api/v1/user/`.
+
+| Method | Path | JSON result |
+| --- | --- | --- |
+| `get_oa_user_member_devices(filters)` | `members/devices` | Object with a `data` array |
+| `get_oa_member_devices(member_id, filters)` | `members/{member_id}/devices` | Object with a `data` array |
+| `get_oa_member_device(device_id, filters)` | `members/devices/{device_id}` | Object with a `data` array |
+| `get_oa_member_device_track(device_id)` | `members/devices/{device_id}/track` | Array of track points |
+| `get_oa_member_device_stop(device_id, stop_timestamp)` | `members/devices/{device_id}/stops/{stop_timestamp}` | Object with a `data` object |
+
+The all-members and member-scoped lists accept an optional JSON object. Use `search` for a device alias or
+external ID. An empty string omits the search filter. Use integer `offset` and
+`limit` for pagination. Timestamp filters
+use integer Unix seconds. The supported pairs are `created_time_from_ts` and
+`created_time_trim_ts`, `last_moved_at_from_ts` and `last_moved_at_trim_ts`,
+and `last_position_received_from_ts` and `last_position_received_trim_ts`.
+The all-members list also accepts an integer `member_id` filter. The scoped
+list takes its member ID as a signed 64-bit argument. A track lookup takes a
+nonempty string device ID. Read the full result with `get_json_resp()`.
+[All-member filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_members_devices.json),
+[member filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_devices.json),
+[track request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_track.sh).
+
+For a single device, the optional filter object accepts `offset` and the six
+timestamp bounds above. Its `data` field is an array even when the request
+identifies one device. A stop lookup takes two nonempty strings. Pass the stop
+timestamp as received so its text survives URL encoding. The response remains
+available through `get_json_resp()`.
+[Device filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_device.json),
+[device reply](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_RESPONSE.json),
+[stop request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_stop.sh).
+
+Set `ROUTE4ME_API_KEY` and use one of the following commands. The example
+prints a count for device and track reads or a confirmation for a stop.
+
+```text
+OAMemberDevices list [FILTERS.json]
+OAMemberDevices member MEMBER_ID [FILTERS.json]
+OAMemberDevices device DEVICE_ID [FILTERS.json]
+OAMemberDevices track DEVICE_ID
+OAMemberDevices stop DEVICE_ID STOP_TIMESTAMP
+```
+
 ## Vendor catalogs
 
 The vendor catalog methods use `https://telematics.route4me.com/api/vendors.php`:
@@ -1420,6 +1507,19 @@ at `/datafeed/session/validate_session.php`. A successful request can return
 With `ROUTE4ME_API_KEY` and `ROUTE4ME_SESSION_GUID` set, run
 `MemberReads session MEMBER_ID` to print the authentication result.
 
+## Account geofence settings
+
+`update_account_geofence_settings(type, size, time_on_site)` sends the three
+supplied strings as multipart fields named `geofence_type`, `geofence_size`
+and `geofence_time_on_site` with the constructor API key. The service's
+example uses `POST /actions/myAccount_settings_action.php`. A return value
+of zero means the server returned HTTP 2xx. Use `get_raw_resp()` for the
+exact reply, which may be empty. [Account settings request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/UseCase/DynamicArrivalAndDepartureTimes/geofence_setting.bat)
+
+To submit an update, set `ROUTE4ME_API_KEY` and run
+`AccountGeofenceSettings set TYPE SIZE TIME_ON_SITE`. Run the example
+without arguments to display usage.
+
 ## Account profile and preferred unit
 
 `get_account_profile_v5()` reads `GET /modules/api/v5.0/profile-api` and returns
@@ -1454,6 +1554,26 @@ any additional fields. `AccountProfile auth-history-config` lists the group name
 member from `GET /modules/api/v5.0/member-configuration-settings`. Its
 `data` array retains the configuration keys, values and visibility flags
 returned by the service. `AccountProfile settings` prints the record count.
+
+## OA participant and vendor writes
+
+`create_oa_participant(fields)` and `create_oa_user_vendor(fields)` POST unchanged
+JSON objects to `/api/v1/user/participants` and `/api/v1/user/vendors` on
+`https://oa.route4me.com`. `update_oa_participant(id, fields)` and
+`update_oa_user_vendor(id, fields)` PUT the unchanged object to `/{id}` using
+an opaque OA user ID, distinct from integer `vendor_id` inside a vendor body.
+All four use the constructor API key in the query, following the pinned participant
+[create](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_create.sh)
+and [update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_update.sh)
+and vendor [create](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_create.sh)
+and [update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_update.sh)
+examples.
+
+Set `ROUTE4ME_API_KEY` and select
+`OAParticipantVendor {participant|vendor} create FIELDS.json` or
+`OAParticipantVendor {participant|vendor} update USER_ID FIELDS.json`, choosing
+one role and supplying a JSON object file. Output contains only completion or
+a numeric SDK error, never IDs or response data. No arguments print usage only.
 
 ## V4 member changes
 
