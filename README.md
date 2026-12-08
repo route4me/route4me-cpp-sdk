@@ -100,6 +100,11 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
+Hosted CI checks C23 and C++23 compiler modes on Fedora 45 with GCC 16.2 or
+newer and glibc 2.44 or newer. It builds libcurl and JsonCpp with Ninja 1.13.2
+or newer, then builds the SDK and examples with GNU Make 4.4.1 or newer and
+runs the offline test suite.
+
 The default standalone build writes the static library to `build/lib/`, builds the
 examples, and registers offline tests. Disable examples with
 `-DROUTE4ME_BUILD_EXAMPLES=OFF` or tests with `-DBUILD_TESTING=OFF`. Running an
