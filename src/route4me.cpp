@@ -7615,10 +7615,10 @@ static bool make_arg(CURL *curl, const char *url, const Json::Value& props, std:
             switch(v.type())
             {
             case Json::intValue:
-                val = Json::valueToString(v.asInt());
+                val = Json::valueToString(v.asLargestInt());
                 break;
             case Json::uintValue:
-                val = Json::valueToString(v.asUInt());
+                val = Json::valueToString(v.asLargestUInt());
                 break;
             case Json::realValue:
                 val = Json::valueToString(v.asDouble());
