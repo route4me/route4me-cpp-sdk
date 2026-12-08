@@ -11,13 +11,23 @@ static void usage()
     std::cout << "Usage: Telematics register MEMBER_ID\n"
               << "       Telematics register-vendor MEMBER_ID true|false\n"
               << "       Telematics list|gateway-list|get|delete|vendors-info\n"
+              << "       Telematics list-v5 [PAGE PER_PAGE]\n"
               << "       Telematics errors PAGE LIMIT\n"
               << "       Telematics info-vehicles | info-vehicle VEHICLE_ID | info-track VEHICLE_ID\n"
               << "       Telematics gateway-vehicles|gateway-locations|gateway-resync\n"
               << "       Telematics create|update|sync JSON_FILE\n"
-              << "Register, register-vendor and sync use ROUTE4ME_API_KEY. Other modes use ROUTE4ME_TELEMATICS_API_TOKEN.\n"
+              << "Register, register-vendor, list-v5 and sync use ROUTE4ME_API_KEY. Other modes use ROUTE4ME_TELEMATICS_API_TOKEN.\n"
+              << "List-v5 can filter by ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
               << "Get, update, delete and gateway vehicle modes also use ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
               << "Register, register-vendor, create, update, delete, sync and gateway-resync change account data.\n";
+}
+
+template <typename Integer>
+static bool positive_integer(std::string_view text, Integer& value)
+{
+    const char* end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, value);
+    return parsed.ec == std::errc() && parsed.ptr == end && value > 0;
 }
 
 int main(int argc, char** argv)
@@ -28,12 +38,13 @@ int main(int argc, char** argv)
     const bool needsConnection = operation == "get" || operation == "update" || operation == "delete" || gatewayVehicle;
     const bool registerVendor = operation == "register-vendor" && argc == 4 &&
         (std::string_view(argv[3]) == "true" || std::string_view(argv[3]) == "false");
-    const bool needsKey = operation == "register" || registerVendor || operation == "sync";
+    const bool listV5 = operation == "list-v5" && (argc == 2 || argc == 4);
+    const bool needsKey = operation == "register" || registerVendor || operation == "sync" || listV5;
     const bool infoList = operation == "info-vehicles" && argc == 2;
     const bool infoItem = (operation == "info-vehicle" || operation == "info-track") && argc == 3 && *argv[2];
     if (!(((operation == "list" || operation == "gateway-list" || operation == "get" || operation == "delete" || operation == "vendors-info" || gatewayVehicle) && argc == 2) ||
           ((operation == "register" || hasBody) && argc == 3) || (operation == "errors" && argc == 4) ||
-          infoList || infoItem || registerVendor)) {
+          infoList || infoItem || registerVendor || listV5)) {
         usage();
         return argc == 1 ? 0 : 1;
     }
@@ -47,17 +58,17 @@ int main(int argc, char** argv)
         return 1;
     }
     Json::Int64 member = 0;
+    Json::Int64 connectionPage = 1;
+    int perPage = 10;
     int page = 0, limit = 0;
-    if (operation == "errors") {
-        auto positive = [](std::string_view text, int& value) {
-            const char* end = text.data() + text.size();
-            auto parsed = std::from_chars(text.data(), end, value);
-            return parsed.ec == std::errc() && parsed.ptr == end && value > 0;
-        };
-        if (!positive(argv[2], page) || !positive(argv[3], limit)) {
-            std::cerr << "PAGE and LIMIT must be positive integers.\n";
-            return 1;
-        }
+    if (operation == "errors" && (!positive_integer(argv[2], page) || !positive_integer(argv[3], limit))) {
+        std::cerr << "PAGE and LIMIT must be positive integers.\n";
+        return 1;
+    }
+    if (listV5 && argc == 4 && (!positive_integer(argv[2], connectionPage) ||
+                                !positive_integer(argv[3], perPage) || perPage > 100)) {
+        std::cerr << "PAGE must be a positive 64-bit integer and PER_PAGE must be 1 to 100.\n";
+        return 1;
     }
     if (operation == "register" || registerVendor) {
         const std::string input(argv[2]);
@@ -89,6 +100,8 @@ int main(int argc, char** argv)
             result = sdk.register_telematics_vendor_account(member, std::string_view(argv[3]) == "true");
         else if (operation == "list")
             result = sdk.get_telematics_connections(token);
+        else if (listV5)
+            result = sdk.get_telematics_connections_v5(connectionPage, perPage, connection && *connection ? connection : nullptr);
         else if (operation == "gateway-list")
             result = sdk.get_telematics_gateway_connections(token);
         else if (infoList)
@@ -121,6 +134,8 @@ int main(int argc, char** argv)
         // Gateway responses can contain credentials, so do not print their contents.
         if (result == 0 && operation == "errors")
             std::cout << sdk.get_json_resp()["data"].size() << " error records on page " << page << '\n';
+        else if (result == 0 && listV5)
+            std::cout << sdk.get_json_resp().size() << '\n';
         else if (result == 0 && operation == "gateway-resync")
             std::cout << "Vehicle resync request acknowledged; completion was not polled.\n";
         else if (result == 0)

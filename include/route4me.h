@@ -1847,6 +1847,12 @@ public:
     /** \brief List v4 connections using a nonempty gateway API token. */
     int get_telematics_connections(const char* api_token);
 
+    /** Read one page of v5 connections with the constructor API key.
+     * A nonempty connection token filters the page. The response is a JSON array.
+     */
+    int get_telematics_connections_v5(Json::Int64 page = 1, int per_page = 10,
+                                     const char* connection_token = nullptr);
+
     /** \brief List connections at production-api-telematics.route4me.com/api/connections.
     * Uses a nonempty gateway API token; this is separate from the v4 connection endpoint.
     */

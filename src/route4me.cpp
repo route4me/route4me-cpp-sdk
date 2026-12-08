@@ -7155,6 +7155,34 @@ int CRoute4Me::get_telematics_connections(const char* api_token)
     return request_telematics_connection(REQ_GET, api_token, nullptr, Json::Value(), false);
 }
 
+int CRoute4Me::get_telematics_connections_v5(Json::Int64 page, int per_page, const char* connection_token)
+{
+    if (m_key.empty() || page < 1 || per_page < 1 || per_page > 100 ||
+        (connection_token && !*connection_token)) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+        m_err_msg = "supply an API key, a positive page, 1 to 100 records per page and a nonempty token if filtering";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["page"] = std::to_string(page);
+    query["per_page"] = per_page;
+    if (connection_token) query["connection_token"] = connection_token;
+    m_err_msg.clear();
+    if (!validate(query)) return m_err_code;
+
+    Json::Value body;
+    if (!perform_request(REQ_GET, "https://wh.route4me.com/modules/api/v5.0/telematics/connections",
+                         query, body, nullptr, nullptr, true, JsonResponseMode::strict_200, nullptr, ""))
+        return m_err_code;
+    if (!m_json_resp.isArray()) {
+        m_err_msg = "expected an array of telematics connections";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_telematics_errors(const char* api_token, int page, int limit)
 {
     Json::Value query(Json::objectValue);
