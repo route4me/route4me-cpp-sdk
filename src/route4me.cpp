@@ -6267,6 +6267,21 @@ int CRoute4Me::update_oa_user_vendor(const std::string& vendor_id, const Json::V
     return write_oa_directory_user("vendors", &vendor_id, fields);
 }
 
+int CRoute4Me::create_oa_user_admin(const Json::Value& fields)
+{
+    return write_oa_directory_user("admins", nullptr, fields);
+}
+
+int CRoute4Me::update_oa_user_admin(const std::string& admin_id, const Json::Value& fields)
+{
+    return write_oa_directory_user("admins", &admin_id, fields);
+}
+
+int CRoute4Me::update_oa_user_affiliate(const std::string& affiliate_id, const Json::Value& fields)
+{
+    return write_oa_directory_user("affiliates", &affiliate_id, fields);
+}
+
 int CRoute4Me::write_oa_directory_user(const char* directory, const std::string* id, Json::Value fields)
 {
     // An update can reuse the prior response for both its ID and its fields.

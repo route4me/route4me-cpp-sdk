@@ -1626,6 +1626,12 @@ public:
     int create_oa_user_vendor(const Json::Value& fields);
     int update_oa_user_vendor(const std::string& vendor_id, const Json::Value& fields);
 
+    /** Create an OA administrator using the supplied JSON fields. */
+    int create_oa_user_admin(const Json::Value& fields);
+    /** Update an OA administrator or affiliate using the user's directory ID. */
+    int update_oa_user_admin(const std::string& admin_id, const Json::Value& fields);
+    int update_oa_user_affiliate(const std::string& affiliate_id, const Json::Value& fields);
+
     /** Create a v4 member with a JSON object of member fields. */
     int create_user_v4(const Json::Value& member);
     /** Update a v4 member. The JSON object must include member_id. */
