@@ -184,6 +184,11 @@ public:
     */
     int remove_address_from_route(const char* route_id, const char* destination_id);
 
+    /** Remove one destination from the specified route via the v4 route endpoint.
+     * Returns zero when the service confirms deletion with a boolean deleted field.
+     */
+    int remove_route_destination(const char* route_id, const char* destination_id);
+
     /** Move a destination using the documented multipart POST operation.
      * An omitted after_destination_id leaves placement to the service.
      */

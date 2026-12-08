@@ -213,6 +213,82 @@ bool errorsAndRecovery(CRoute4Me& sdk)
     }
     return existingOperations(sdk);
 }
+
+#define CHECK_REMOVAL(condition) do { if (!(condition)) { \
+    std::cerr << "Route destination removal line " << __LINE__ << ": " #condition "\n"; \
+    return false; } } while (false)
+
+bool removeDestination()
+{
+    CRoute4Me sdk("key&value", true);
+    const std::string endpoint = "https://api.route4me.com/api.v4/route.php";
+    const std::string url = endpoint + "?api_key=key%26value&format=json&route_destination_id=d&route_id=r";
+    const std::string success = R"({"deleted":true,"next":"alias /&+?\u00e9"})";
+    auto cleared = [](CRoute4Me& client) {
+        return client.get_raw_resp().empty() && client.get_json_resp().isNull() && detached();
+    };
+    auto call = [&] { return sdk.remove_route_destination("r", "d"); };
+    auto recover = [&] {
+        status = 200;
+        response = success;
+        const auto before = transfers;
+        return call() == 0 && transfers == before + 1 && matches("DELETE", url) &&
+            !usedVerbose && sdk.get_raw_resp() == success;
+    };
+
+    CHECK_REMOVAL(recover());
+    // Both arguments may refer to a string in the previous parsed response.
+    const char* alias = sdk.get_json_resp()["next"].asCString();
+    auto before = transfers;
+    CHECK_REMOVAL(sdk.remove_route_destination(alias, alias) == 0 && transfers == before + 1 &&
+        matches("DELETE", endpoint +
+        "?api_key=key%26value&format=json&route_destination_id=alias%20%2F%26%2B%3F%C3%A9&route_id=alias%20%2F%26%2B%3F%C3%A9"));
+
+    for (const char* invalid : {static_cast<const char*>(nullptr), ""}) {
+        CHECK_REMOVAL(recover());
+        before = transfers;
+        CHECK_REMOVAL(sdk.remove_route_destination(invalid, "d") == CRoute4Me::ERR_PARAM &&
+            transfers == before && cleared(sdk));
+        CHECK_REMOVAL(recover());
+        before = transfers;
+        CHECK_REMOVAL(sdk.remove_route_destination("r", invalid) == CRoute4Me::ERR_PARAM &&
+            transfers == before && cleared(sdk));
+    }
+    CRoute4Me noKey("");
+    before = transfers;
+    CHECK_REMOVAL(noKey.remove_route_destination("r", "d") == CRoute4Me::ERR_PARAM &&
+        transfers == before && cleared(noKey));
+
+    struct Failure { long http; const char* body; int error; };
+    for (const auto& failure : {
+            Failure{403, "{\"deleted\":true}", CRoute4Me::ERR_HTTP},
+            Failure{200, "not JSON", CRoute4Me::ERR_JSON},
+            Failure{200, "{\"deleted\":false}", CRoute4Me::ERR_API},
+            Failure{200, "{}", CRoute4Me::ERR_JSON},
+            Failure{200, "{\"deleted\":1}", CRoute4Me::ERR_JSON}}) {
+        CHECK_REMOVAL(recover());
+        status = failure.http;
+        response = failure.body;
+        before = transfers;
+        CHECK_REMOVAL(call() == failure.error && transfers == before + 1 && matches("DELETE", url) &&
+            !usedVerbose && sdk.get_raw_resp() == response);
+        CHECK_REMOVAL(!sdk.get_json_resp().isObject() || !sdk.get_json_resp().isMember("next"));
+    }
+
+    CHECK_REMOVAL(recover());
+    transferResult = CURLE_RECV_ERROR;
+    before = transfers;
+    const bool failedTransfer = call() == CRoute4Me::ERR_CURL_RESP && transfers == before + 1 && cleared(sdk);
+    transferResult = CURLE_OK;
+    CHECK_REMOVAL(failedTransfer && recover());
+
+    response = R"({"deleted":true})";
+    CHECK_REMOVAL(sdk.remove_address_from_route("r", "d") == 0 && matches("DELETE", address +
+        "?api_key=key%26value&route_destination_id=d&route_id=r", Json::Value(), false) && usedVerbose);
+    CHECK_REMOVAL(recover());
+    return true;
+}
+#undef CHECK_REMOVAL
 }
 
 int main()
@@ -225,6 +301,7 @@ int main()
         if (!passed) std::cerr << "Route operation requests failed\n";
         if (passed) { passed = validation(sdk); if (!passed) std::cerr << "Route operation validation failed\n"; }
         if (passed) { passed = errorsAndRecovery(sdk); if (!passed) std::cerr << "Route operation errors/recovery failed\n"; }
+        if (passed) { passed = removeDestination(); if (!passed) std::cerr << "Route destination removal failed\n"; }
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
