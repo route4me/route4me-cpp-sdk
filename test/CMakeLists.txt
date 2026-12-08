@@ -143,6 +143,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAStatisticsRequestTest COMMAND OAStatisticsRequestTest)
 
+            add_executable(OAUserDirectoriesRequestTest OAUserDirectoriesRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAUserDirectoriesRequestTest PRIVATE route4me)
+            target_link_options(OAUserDirectoriesRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAUserDirectoriesRequestTest COMMAND OAUserDirectoriesRequestTest)
+
             add_executable(OAStopDetectionRequestTest OAStopDetectionRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OAStopDetectionRequestTest PRIVATE route4me)
             target_link_options(OAStopDetectionRequestTest PRIVATE "${curl_wrap_flags}"
@@ -178,6 +184,12 @@ if(BUILD_TESTING)
             target_link_options(OASystemAlgosRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OASystemAlgosRequestTest COMMAND OASystemAlgosRequestTest)
+
+            add_executable(OAUserVendorRequestTest OAUserVendorRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAUserVendorRequestTest PRIVATE route4me)
+            target_link_options(OAUserVendorRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAUserVendorRequestTest COMMAND OAUserVendorRequestTest)
 
             add_executable(OADepotRequestTest OADepotRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OADepotRequestTest PRIVATE route4me)
@@ -1233,4 +1245,11 @@ target_link_libraries(SaveGeocodedAddresses PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME SaveGeocodedAddressesUsage COMMAND SaveGeocodedAddresses)
     set_tests_properties(SaveGeocodedAddressesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: SaveGeocodedAddresses save ")
+endif()
+
+add_executable(OAUserDirectories OAUserDirectories.cpp)
+target_link_libraries(OAUserDirectories PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAUserDirectoriesUsage COMMAND OAUserDirectories)
+    set_tests_properties(OAUserDirectoriesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAUserDirectories ")
 endif()

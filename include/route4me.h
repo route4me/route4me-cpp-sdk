@@ -1534,6 +1534,30 @@ public:
     /** \brief List vendors through the separate Route4Me OA endpoint. */
     int get_oa_vendors();
 
+    /** List OA vendor users visible to the administrator or affiliate. */
+    int get_oa_user_vendors();
+
+    /** List active OA vendor users visible to the administrator or affiliate. */
+    int get_oa_active_user_vendors();
+
+    /** Retrieve one OA vendor user by its nonempty directory ID. */
+    int get_oa_user_vendor(const std::string& vendor_id);
+
+    /** List OA administrators, list active administrators, or read one by its directory ID. */
+    int get_oa_user_admins();
+    int get_oa_active_user_admins();
+    int get_oa_user_admin(const std::string& admin_id);
+
+    /** List OA affiliates, optionally limiting the count (-1 omits the limit). */
+    int get_oa_user_affiliates(Json::Int64 limit = -1);
+    int get_oa_active_user_affiliates();
+    int get_oa_user_affiliate(const std::string& affiliate_id);
+
+    /** List plain OA participants. Set either pagination argument to -1 to omit it. */
+    int get_oa_plain_participants(Json::Int64 offset = -1, Json::Int64 limit = -1);
+    int get_oa_inactive_participants();
+    int get_oa_participant(const std::string& participant_id);
+
     /**
      * \brief Batch geocoding
      * \param addresses
@@ -2003,6 +2027,8 @@ private:
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
+    int request_oa_directory(const char* path, const std::string* id = nullptr,
+                             Json::Int64 offset = -1, Json::Int64 limit = -1);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
     int request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
                                  const Json::Value& options, bool allow_time_range);

@@ -5368,6 +5368,109 @@ int CRoute4Me::get_oa_vendors()
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_user_vendors()
+{
+    return request_oa_directory("vendors");
+}
+
+int CRoute4Me::get_oa_active_user_vendors()
+{
+    return request_oa_directory("vendors/active");
+}
+
+int CRoute4Me::get_oa_user_vendor(const std::string& vendor_id)
+{
+    return request_oa_directory("vendors", &vendor_id);
+}
+
+int CRoute4Me::get_oa_user_admins()
+{
+    return request_oa_directory("admins");
+}
+
+int CRoute4Me::get_oa_active_user_admins()
+{
+    return request_oa_directory("admins/active");
+}
+
+int CRoute4Me::get_oa_user_admin(const std::string& admin_id)
+{
+    return request_oa_directory("admins", &admin_id);
+}
+
+int CRoute4Me::get_oa_user_affiliates(Json::Int64 limit)
+{
+    return request_oa_directory("affiliates", nullptr, -1, limit);
+}
+
+int CRoute4Me::get_oa_active_user_affiliates()
+{
+    return request_oa_directory("affiliates/active");
+}
+
+int CRoute4Me::get_oa_user_affiliate(const std::string& affiliate_id)
+{
+    return request_oa_directory("affiliates", &affiliate_id);
+}
+
+int CRoute4Me::get_oa_plain_participants(Json::Int64 offset, Json::Int64 limit)
+{
+    return request_oa_directory("participants/plain", nullptr, offset, limit);
+}
+
+int CRoute4Me::get_oa_inactive_participants()
+{
+    return request_oa_directory("participants/non-active");
+}
+
+int CRoute4Me::get_oa_participant(const std::string& participant_id)
+{
+    return request_oa_directory("participants", &participant_id);
+}
+
+int CRoute4Me::request_oa_directory(const char* path, const std::string* id, Json::Int64 offset, Json::Int64 limit)
+{
+    // A subclass can pass m_raw_resp as the ID. Encode it before clearing the buffer.
+    const bool missing_id = id && id->empty();
+    std::string encoded;
+    const bool encode_failed = id && !missing_id && (!m_curl || !encode_path_segment(m_curl, *id, encoded));
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (m_key.empty() || missing_id) {
+        m_err_msg = "supply an API key and a nonempty ID for directory item requests";
+        return m_err_code = ERR_PARAM;
+    }
+    if (encode_failed) {
+        m_err_msg = "cannot encode OA directory item ID";
+        return m_err_code = ERR_CURL;
+    }
+    if (offset < -1 || limit < -1) {
+        m_err_msg = "directory pagination must be nonnegative or -1 to omit";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    if (offset >= 0) query["offset"] = std::to_string(offset);
+    if (limit >= 0) query["limit"] = std::to_string(limit);
+    if (!validate(query)) return m_err_code;
+    std::string url("https://oa.route4me.com/api/v1/user/");
+    url += path;
+    if (id) {
+        url += '/';
+        url += encoded;
+    }
+    // The directory key is in the query. Suppress verbose output for this transfer.
+    if (!perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr, true,
+                         JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || (id ? !reply["data"].isObject() : !reply["data"].isArray())) {
+        m_err_msg = "unexpected OA directory response envelope";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::detect_oa_stops(const Json::Value& trace_data)
 {
     if (!trace_data.isObject()) {
