@@ -100,10 +100,39 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
+Hosted CI checks C23 and C++23 compiler modes on Fedora 45 with GCC 16.2 or
+newer and glibc 2.44 or newer. It builds libcurl and JsonCpp with Ninja 1.13.2
+or newer, then builds the SDK and examples with GNU Make 4.4.1 or newer and
+runs the offline test suite.
+
 The default standalone build writes the static library to `build/lib/`, builds the
 examples, and registers offline tests. Disable examples with
 `-DROUTE4ME_BUILD_EXAMPLES=OFF` or tests with `-DBUILD_TESTING=OFF`. Running an
 API example separately requires credentials.
+
+### Legacy endpoints
+
+The public header records **April 1, 2027** as the deprecation date for methods
+that use legacy endpoints. These methods remain callable after that date.
+To have the compiler identify those calls during migration, enable warnings on
+your application target.
+
+```cmake
+target_compile_definitions(my_application PRIVATE ROUTE4ME_WARN_LEGACY_ENDPOINTS=1)
+```
+
+The diagnostic includes the deprecation date. Warnings are opt-in so applications
+that treat warnings as errors can migrate at their own pace.
+
+| Legacy operations | Migration guidance |
+| --- | --- |
+| Vehicle lists, including unversioned pagination | Use `get_vehicles_paginated_v5` for v5 pagination. Its query fields and response shape differ. Vehicle CRUD uses the v5 create, get, update and delete methods. |
+| Member reads and writes through `/api.v4/user.php` | Use the team-user methods for v5 listing, lookup, creation, updates and deletion. |
+| Contacts and group searches through `/api.v4/address_book.php` | Select the v5 contact, bulk or group operation that fits the request. Several bulk writes return asynchronous jobs. |
+| Activity reads and logging through `/api/get_activities.php` | Use `get_activity_feed` or `log_activity` with the activity-feed request fields. |
+| Legacy route export and rename, v3 resequencing, older route pagination and fallback reads | Use `export_route_v5` for v5 export. For other operations, compare the request fields and result format before migrating. |
+| Member-session expiry through `/datafeed/session/expire_session.php` | This operation targets the supplied member session. |
+| Depot territory creation through `/depot.php/territory/api/v1.0/territory/` | Existing callers can continue submitting their multipart vendor and store fields with `create_depot_territory`. |
 
 `TerritoryOperations` demonstrates territory updates, automatic-territory job
 creation, job status and result retrieval, and the v5 territory list. Set
@@ -183,12 +212,22 @@ The existing methods also support route tracking history (`get_route` with
 page of routes (`get_multiple_routes`, limit 10 and offset 0), and deletion of
 one or more comma-separated route IDs (`delete_route`).
 
+`remove_route_destination(route_id, destination_id)` removes one destination
+from the specified route with `DELETE https://api.route4me.com/api.v4/route.php`.
+Both IDs are required. The request sends `route_id` and `route_destination_id`
+in the query with the constructor API key and `format=json`. The JSON response
+contains a boolean `deleted` field. The method returns `ERR_API` when the
+service reports `deleted: false`. The older `remove_address_from_route`
+method uses `/api.v4/address.php`. [Official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/remove_route_destination_by_id.sh)
+and [Go response definition](https://github.com/route4me/route4me-go-sdk/blob/725323655d28f11dfdd58fa0ae76a93db9989994/routing/routing.go#L302).
+
 Set `ROUTE4ME_API_KEY` and select one action:
 
 ```text
 RouteOperations tracking ROUTE_ID
 RouteOperations list
 RouteOperations get-address ROUTE_ID DESTINATION_ID
+RouteOperations remove-route-destination ROUTE_ID DESTINATION_ID
 RouteOperations delete-routes ROUTE_ID_1,ROUTE_ID_2
 RouteOperations update ROUTE_ID BODY.json [QUERY.json]
 RouteOperations update-address ROUTE_ID DESTINATION_ID BODY.json
@@ -479,6 +518,17 @@ returned upload ID with `UploadFile preview UPLOAD_ID` to inspect it, then
 objects in a JSON file, use `UploadFile addresses rows.json` to upload the
 rows directly to temporary geocoding storage.
 
+Use `UploadFile team FILE [TAGS]` to upload a team file. The SDK method
+`upload_team_file(file_path)` sends the file contents as a multipart
+`upload_file` field to `POST /modules/api/v5.0/team/files`, using the
+constructor API key. The overload `upload_team_file(file_path, tags)`
+adds a text part named `tags`. An explicitly empty string sends an empty part.
+
+Read the complete reply with `get_json_resp()`. The published schema permits
+a JSON string, and the saved spreadsheet upload example returns a JSON object
+with file details. The command prints a completion message after a successful
+upload. [Team files schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/API5/team-files.json) · [Spreadsheet upload example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/API_5/Windows/UploadFIles/upload_excel_file.bat)
+
 ## Activity feed
 
 `get_oa_activity_event(event_id)` reads one event from
@@ -576,11 +626,19 @@ available. HTTP errors, empty replies and malformed or ambiguous JSON are
 rejected. The existing member and detected status methods keep their original
 request paths and response behavior.
 
+The Go SDK also documents a PUT to `https://www.route4me.com/api/route/mark_address_visited.php`.
+Use `mark_address_visited_put(route_id, address_id[, member_id])` to mark
+a destination visited. It sends `is_visited=1` and `format=json` in the
+query with an empty JSON object in the body. A positive member ID is optional.
+The method expects HTTP 200 and a boolean `status` in the response.
+[Go request implementation](https://github.com/route4me/route4me-go-sdk/blob/725323655d28f11dfdd58fa0ae76a93db9989994/routing/routing.go#L127-L145)
+
 The `DestinationStatusVariants` example requires an explicit operation and
 changes the destination once. Without arguments it only prints usage:
 
 ```text
 DestinationStatusVariants visited-action ROUTE_ID ADDRESS_ID true MEMBER_ID
+DestinationStatusVariants visited-put ROUTE_ID ADDRESS_ID
 DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID false
 DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID true MEMBER_ID
 DestinationStatusVariants visited-get ROUTE_ID ADDRESS_ID true MEMBER_ID
@@ -699,6 +757,26 @@ Create, update and delete change account data. Without arguments the example
 only prints usage. Hosted CI builds it and runs offline request tests with
 synthetic credentials, sharing the simulated transport with the order-field
 regressions. No provider calls are made by the tests.
+
+## Updating simulation depots and jobs
+
+`DepotUpdate depot ID FIELDS.json` and `DepotUpdate job ID FIELDS.json` send
+multipart PUT requests with `ROUTE4ME_API_KEY` in the form. Supply string
+values to preserve the spelling of amounts and rates. A depot update requires
+`name` and accepts `cost_per_driver_per_hour`, `cost_per_vehicle_per_hour`,
+`onetime_fee` and `recurring_fee`. A job update accepts `fuel_cost_per_gallon`,
+`annual_inflation` and `miles_per_gallon`. The SDK preserves successful response
+bytes in `get_raw_resp()`. The published service description gives HTTP 200 for
+both updates and leaves the success body unspecified.
+
+## Submitting a depot simulation with CSV files
+
+Set `ROUTE4ME_API_KEY` and run `DepotSimulation DEPOTS.csv LOCATIONS.csv FIELDS.json`
+to submit the two CSV files in one multipart request. In `FIELDS.json`, use
+unprefixed names and string values, such as `{"name":"Weekday simulation","hours":"8"}`.
+The SDK sends those text fields as `simulation.name` and `simulation.hours`.
+Read the returned job identifier from `sdk.get_json_resp()["result"]["job"]`.
+The file formats and other simulation fields are shown in the [pinned CSV simulation example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Depot%20API/optimization_simulation_create.bat).
 
 ## Address book groups
 
@@ -830,6 +908,27 @@ Writes require the corresponding explicit command; the example does not run a
 create/update/delete sequence automatically. No arguments print usage only.
 Hosted regressions use the shared offline transport, with no provider calls.
 
+## Draw a page of OA participants or telematics connections
+
+`draw_oa_plain_participants(start, length, draw)` and
+`draw_oa_telematics_connections(start, length, draw)` select one page on
+`https://oa.route4me.com`. Each sends a multipart/form-data POST with the
+constructor API key in the query. The form carries the zero-based starting row
+(`start`), requested row count (`length`) and request counter (`draw`) as
+decimal integers. The public arguments use `Json::Int64`.
+[Participant request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participants_draw.sh),
+[connection request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_teleamtics_connections_draw.sh).
+
+Read the complete reply with `get_json_resp()`. The page rows are in the
+`data` array alongside top-level `recordsTotal`, `recordsFiltered` and `draw`.
+Set `ROUTE4ME_API_KEY` and select one command. The example prints the row
+count because connection records can contain credentials.
+
+```text
+OAAccountDraw participants draw START LENGTH DRAW
+OAAccountDraw connections draw START LENGTH DRAW
+```
+
 ## Operational Assessment reads and API keys
 
 `detect_oa_stops(trace_data)` sends a vehicle trace to `POST /api/v1/stops/detect`
@@ -932,9 +1031,25 @@ body. They use strict HTTP/JSON/API errors and reject a response with the wrong
 data envelope. No links are followed or additional pages requested. These OA
 reads are distinct from `get_address_book_depots_v5()`.
 
+The `OAAnalysisReads` example supports `monitor START LENGTH TS_FROM TS_TO`,
+`report REPORT_ID`, `member MEMBER_ID`, `original ROUTE_ID` and
+`analyzed ROUTE_ID`. These OA GET requests use `ROUTE4ME_API_KEY` and preserve
+the full JSON object in `get_json_resp()`. Report and summary calls accept an
+optional object with integer flags `show_savings`, `show_business_summary`,
+`show_location_analysis_summary`, `show_location_analysis` and
+`show_detailed_routes_analysis`. Member and original-route summaries also accept
+`from_ts` and `trim_ts`.
+
 Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
 `OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
 offline request/error/reuse fixtures and the example's no-argument usage.
+
+Use `OAStatistics RESOURCE FROM_TS TRIM_TS` to read grouped counts for GPS
+tracks, analysis sessions, detected depots, routes, destinations, detected stops
+and telematics connections. Run it without arguments to list the resource names.
+Each SDK method accepts optional string filters `group_period`, `filter_name`
+and `filter_value`. Depot counts also accept `group_field` and `distinct`.
+Route creation accepts `algorithm_type`. The response retains the `data` array.
 
 Download an OA member analysis report with
 `download_oa_analysis_report(member_id, from_ts, trim_ts, format)` or compare
@@ -973,6 +1088,21 @@ without a request. Hosted CI checks the example's usage and offline synthetic
 requests, including reuse after an OA administrator-token call. The existing
 OA API-key management methods below retain their separate authentication.
 
+`get_oa_telematics_connections(pagination)` reads
+`https://oa.route4me.com/api/v1/user/telematics-connections`, while
+`get_oa_participant_telematics_connection(participant_id, connection_id)` reads
+`/api/v1/user/participants/{id}/telematics-connection/{id}` on the same host.
+Both send GET requests with the constructor's API key in the query. For a list,
+supply any integer `offset` or `limit` you need, for example `{"offset":0,"limit":10}`.
+Read the complete reply with `get_json_resp()`. Its `data` field holds an array
+for a list and an object for a single connection.
+[List request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_telematics_connections_get.sh),
+[participant connection request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_get.sh).
+
+Set `ROUTE4ME_API_KEY` and run `OAConnectionReads list [PAGINATION.json]` or
+`OAConnectionReads get PARTICIPANT_ID CONNECTION_ID`. The example prints a
+count or completion message because a connection record can contain credentials.
+
 OA administrators can call `get_oa_api_keys(oa_token, offset, limit)` and
 `create_oa_api_key(oa_token, user_id)` on the OA service. Omit both pagination
 arguments for the default list, or pass `-1` to omit either one independently.
@@ -986,6 +1116,38 @@ of returned records. `OAApiKeys create USER_ID` issues a real key when run
 with authorized credentials and prints only the outcome.
 [OA list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/ApiKeys_get_list.sh)
 and [OA create example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/Apikeys_apikey_create.sh).
+
+## OA user deactivation
+
+`deactivate_oa_user_admin(id)`, `deactivate_oa_user_affiliate(id)`,
+`deactivate_oa_participant(id)` and `deactivate_oa_user_vendor(id)` send one
+PATCH to `https://oa.route4me.com/api/v1/user/{role}/{id}`, with role paths
+`admins`, `affiliates`, `participants` and `vendors`, respectively. Each uses
+the constructor API key in the query, encodes the string ID as one path
+component, and sends the constant JSON body `{"is_active":false}`. The pinned
+[admin](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admin_deactivate.bat),
+[affiliate](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_affiliate_deactivate.sh),
+[participant](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_deactivate.sh)
+and [vendor](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_deactivate.sh)
+examples establish the routes and query authentication. Their payload files
+contain `true`, which activates according to the
+[schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_admin_deactivate_data.json);
+these deactivation methods send `false`.
+
+For an explicit manual request, set `ROUTE4ME_API_KEY` and run
+`OAUserDeactivation deactivate {admin|affiliate|participant|vendor} USER_ID`,
+choosing one role. The example prints only completion or a numeric SDK error.
+With no arguments it prints usage and makes no request; hosted CI registers
+only that usage invocation.
+
+## Depot service
+
+The `DepotService` example lists its commands with no arguments. It reads the
+depot API description, channel, jobs, job views, routes and job downloads on
+`apps.route4me.com`. Use `get_raw_resp()` for downloaded bytes and
+`get_json_resp()` for the JSON reads. Set `ROUTE4ME_API_KEY` for the job list,
+individual job lookup, depot routes or deletion. `DepotService delete JOB_ID`
+deletes the job and expects an empty HTTP 204.
 
 ## Telematics gateway
 
@@ -1006,6 +1168,23 @@ option. API responses are available through `get_json_resp()`.
 production gateway, `https://production-api-telematics.route4me.com/api/connections`,
 using the same token query authentication. Choose `gateway-list` in the example
 to call this endpoint instead of the v4 connection list.
+
+`get_telematics_gateway_connection(api_token, connection_token)` reads one
+connection from the same gateway. It sends the connection token as one encoded
+URL path segment and the API token in the query. The reply is a JSON object or
+JSON `null`. Set `ROUTE4ME_TELEMATICS_API_TOKEN` and
+`ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`, then run `Telematics gateway-get`.
+The example prints whether the connection was found.
+
+`get_telematics_connections_v5(page, per_page, connection_token)` reads one
+page from `GET https://wh.route4me.com/modules/api/v5.0/telematics/connections`
+using the constructor's API key. Pages start at 1 and `per_page` accepts 1 to
+100. `Telematics list-v5` defaults to page 1 with 10 records per page. Use
+`Telematics list-v5 2 25` for explicit pagination and optionally set
+`ROUTE4ME_TELEMATICS_CONNECTION_TOKEN` to select a connection. Success requires
+HTTP 200 with a JSON array. The example prints only its size because individual
+records can contain credentials. [API reference](https://integrate.route4me.com/reference/list-telematics-connections)
+and [official cURL example](https://github.com/route4me/route4me-curl/blob/5494a590060fd2fa25c130a59f797adfda410582/API_5/Linux/Telematics/get_connections.sh).
 
 `get_telematics_connection_vehicles(api_token, connection_token)` and
 `get_telematics_vehicle_locations(api_token, connection_token)` read the vehicle
@@ -1041,7 +1220,7 @@ constructor's API key. Supply `vehicle_alias`, `r4m_telematics_gateway_connectio
 and `r4m_telematics_gateway_vehicle_id` with any additional vehicle fields.
 
 The `Telematics` example prints usage with no arguments. To run one operation,
-set `ROUTE4ME_API_KEY` for `register`, `register-vendor` or `sync`, or
+set `ROUTE4ME_API_KEY` for `register`, `register-vendor`, `list-v5` or `sync`, or
 `ROUTE4ME_TELEMATICS_API_TOKEN` for the other modes. The `get`, `update` and
 `delete`, `gateway-vehicles`, `gateway-locations` and `gateway-resync` modes also
 require `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`.
@@ -1053,6 +1232,7 @@ and track return arrays. The single-vehicle read returns an object.
 Telematics register MEMBER_ID
 Telematics register-vendor MEMBER_ID true|false
 Telematics list
+Telematics list-v5 [PAGE PER_PAGE]
 Telematics gateway-list
 Telematics info-vehicles
 Telematics info-vehicle VEHICLE_ID
@@ -1069,9 +1249,55 @@ Telematics sync VEHICLE_JSON_FILE
 ```
 
 Registration, creation, updates, deletion, synchronization and resync change account data.
-The example reports only completion or an error code, since gateway responses can
-contain credentials. CI runs only its no-argument usage path; offline request tests use
+The example reports a count, completion message or SDK error code so that connection
+credentials stay out of its output. CI runs only its no-argument usage path; offline request tests use
 synthetic tokens and never contact Route4Me or a telematics provider.
+
+## OA member devices
+
+These methods read devices, tracks, and stops with the constructor's API key.
+Each call makes one GET request to `https://oa.route4me.com/api/v1/user/`.
+
+| Method | Path | JSON result |
+| --- | --- | --- |
+| `get_oa_user_member_devices(filters)` | `members/devices` | Object with a `data` array |
+| `get_oa_member_devices(member_id, filters)` | `members/{member_id}/devices` | Object with a `data` array |
+| `get_oa_member_device(device_id, filters)` | `members/devices/{device_id}` | Object with a `data` array |
+| `get_oa_member_device_track(device_id)` | `members/devices/{device_id}/track` | Array of track points |
+| `get_oa_member_device_stop(device_id, stop_timestamp)` | `members/devices/{device_id}/stops/{stop_timestamp}` | Object with a `data` object |
+
+The all-members and member-scoped lists accept an optional JSON object. Use `search` for a device alias or
+external ID. An empty string omits the search filter. Use integer `offset` and
+`limit` for pagination. Timestamp filters
+use integer Unix seconds. The supported pairs are `created_time_from_ts` and
+`created_time_trim_ts`, `last_moved_at_from_ts` and `last_moved_at_trim_ts`,
+and `last_position_received_from_ts` and `last_position_received_trim_ts`.
+The all-members list also accepts an integer `member_id` filter. The scoped
+list takes its member ID as a signed 64-bit argument. A track lookup takes a
+nonempty string device ID. Read the full result with `get_json_resp()`.
+[All-member filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_members_devices.json),
+[member filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_devices.json),
+[track request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_track.sh).
+
+For a single device, the optional filter object accepts `offset` and the six
+timestamp bounds above. Its `data` field is an array even when the request
+identifies one device. A stop lookup takes two nonempty strings. Pass the stop
+timestamp as received so its text survives URL encoding. The response remains
+available through `get_json_resp()`.
+[Device filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_device.json),
+[device reply](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_RESPONSE.json),
+[stop request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_stop.sh).
+
+Set `ROUTE4ME_API_KEY` and use one of the following commands. The example
+prints a count for device and track reads or a confirmation for a stop.
+
+```text
+OAMemberDevices list [FILTERS.json]
+OAMemberDevices member MEMBER_ID [FILTERS.json]
+OAMemberDevices device DEVICE_ID [FILTERS.json]
+OAMemberDevices track DEVICE_ID
+OAMemberDevices stop DEVICE_ID STOP_TIMESTAMP
+```
 
 ## Vendor catalogs
 
@@ -1097,6 +1323,9 @@ Vendors get VENDOR_ID
 Vendors search FILTERS_JSON_FILE
 Vendors compare ID1,ID2
 Vendors oa-list
+Vendors oa-user-list
+Vendors oa-user-active
+Vendors oa-user-get VENDOR_USER_ID
 ```
 
 For example, a search file can contain:
@@ -1104,6 +1333,61 @@ For example, a search file can contain:
 ```json
 {"s":"Fleet","country":"GB","size":"global","feature":"vehicle_tracking","is_integrated":1,"page":1,"per_page":15}
 ```
+
+## OA user directories
+
+These methods send GET requests to `https://oa.route4me.com/api/v1/user/`
+with the constructor's API key in the query. Administrators can read the admin
+and affiliate directories and list inactive participants. Administrators and
+affiliates can read the vendor directory and list plain participants. Directory
+reads suppress libcurl's verbose output for the duration of the request.
+
+| Method | Path after `/api/v1/user/` | Example command |
+| --- | --- | --- |
+| `get_oa_user_admins()` | `admins` | `OAUserDirectories admins` |
+| `get_oa_active_user_admins()` | `admins/active` | `OAUserDirectories active-admins` |
+| `get_oa_user_admin(id)` | `admins/{id}` | `OAUserDirectories admin ID` |
+| `get_oa_user_affiliates(limit = -1)` | `affiliates` | `OAUserDirectories affiliates [LIMIT]` |
+| `get_oa_active_user_affiliates()` | `affiliates/active` | `OAUserDirectories active-affiliates` |
+| `get_oa_user_affiliate(id)` | `affiliates/{id}` | `OAUserDirectories affiliate ID` |
+| `get_oa_plain_participants(offset = -1, limit = -1)` | `participants/plain` | `OAUserDirectories participants [OFFSET [LIMIT]]` |
+| `get_oa_inactive_participants()` | `participants/non-active` | `OAUserDirectories inactive-participants` |
+| `get_oa_participant(id)` | `participants/{id}` | `OAUserDirectories participant ID` |
+| `get_oa_user_vendors()` | `vendors` | `Vendors oa-user-list` |
+| `get_oa_active_user_vendors()` | `vendors/active` | `Vendors oa-user-active` |
+| `get_oa_user_vendor(id)` | `vendors/{id}` | `Vendors oa-user-get VENDOR_USER_ID` |
+
+Item IDs are nonempty strings encoded as one path component. For
+`get_oa_user_vendor(id)`, supply the OA vendor user's directory ID.
+
+Each list call reads one page. Pagination arguments accept nonnegative signed
+64-bit integers. The default `-1` omits that query field. For example,
+`OAUserDirectories participants -1 25` supplies only a limit.
+
+The paths and query authentication follow the official examples.
+[administrator list](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admins_list.bat),
+[active administrators](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_active_admins.bat),
+[administrator item](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admin_info.bat),
+[affiliate list without pagination](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_all_affiliates.bat),
+[affiliate list with limit](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_all_affiliates.sh),
+[active affiliates](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_active_affiliates.sh),
+[affiliate item](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_affiliate_info.sh),
+[plain participants](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participants_list.sh),
+[inactive participants](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_non_active_participants.sh),
+[participant item](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_get.sh),
+[vendor-user list](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_vendors_list.sh),
+[active vendor users](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendors_active.sh),
+and [vendor-user item](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_get.sh).
+
+Read the complete JSON reply with `get_json_resp()`. Directory lists contain a
+`data` array, single-user reads contain a `data` object, and plain participant
+lists can include `metadata.recordsTotal`. Unknown fields and null values are
+retained, including the nullable vendor fields in the
+[saved vendor reply](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_get_RESPONSE.json).
+
+Set `ROUTE4ME_API_KEY` before selecting a command. `OAUserDirectories` and the
+three `Vendors oa-user-*` commands print a count for lists or a confirmation
+for an individual user. Run `OAUserDirectories` without arguments for usage.
 
 ## Address book v4 operations
 
@@ -1118,6 +1402,16 @@ contact["cached_lat"] = 38.0;
 contact["cached_lng"] = -77.0;
 contact["member_id"] = Json::Int64(12345);
 int result = sdk.add_address_book_contacts(contact);
+```
+
+To send the same positive integer `member_id` in both the query and the
+contact body, pass the contact above to
+`sdk.create_address_book_contact_for_member_v4(contact)`. The service checks
+the caller's permissions. The command-line example reads the contact object
+from a file.
+
+```bash
+./build/test/AddressBookOperations create-for-member CONTACT.json
 ```
 
 `search_address_book_contacts(filters)` accepts a JSON object with optional
@@ -1317,6 +1611,33 @@ Existing v4 lookup, search, update and deletion methods are unchanged. CI
 builds the example, checks its no-argument usage path and runs offline
 request/response fixtures without provider calls.
 
+## OA login, logout and participant registration
+
+`login_oa_user(email, password)` sends the login fields to
+`POST https://oa.route4me.com/api/v1/user/login` without an API key.
+Read the complete JSON reply with `get_json_resp()`. A successful reply
+contains a `user` object and a `token` string. The caller can retain the
+token for operations that accept an OA session token.
+[OA login request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Login%20and%20Logout/User_login.sh).
+
+`logout_oa_user(session_cookie)` sends a bodyless GET to
+`https://oa.route4me.com/api/v1/user/logout`. Supply an existing OA session's
+Cookie header value, or omit the argument to send a request without a cookie.
+The cookie applies to this request only. Redirects and verbose tracing are disabled.
+An empty successful response leaves `get_json_resp()` null. A JSON reply remains
+available through `get_json_resp()`. To run the example, set
+`ROUTE4ME_OA_SESSION_COOKIE` for your session and run `OALoginRegistration logout`.
+
+`register_oa_participant(fields)` sends the caller's JSON object to
+`POST https://oa.route4me.com/api/v1/user/participants/register` with the
+constructor API key in the query. The complete reply, including its `data`
+object, is available through `get_json_resp()`.
+[Participant registration request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_register.sh).
+
+Run `OALoginRegistration login` with `ROUTE4ME_OA_EMAIL` and
+`ROUTE4ME_OA_PASSWORD` set, or `OALoginRegistration register-participant FIELDS.json`
+with `ROUTE4ME_API_KEY` set. The example reports completion or a numeric SDK error.
+
 ## V4 member lookups
 
 Use `get_user_v4(member_id)` for a single member record or
@@ -1338,6 +1659,19 @@ at `/datafeed/session/validate_session.php`. A successful request can return
 `"authenticated": false`. Check the boolean before treating the session as valid.
 With `ROUTE4ME_API_KEY` and `ROUTE4ME_SESSION_GUID` set, run
 `MemberReads session MEMBER_ID` to print the authentication result.
+
+## Account geofence settings
+
+`update_account_geofence_settings(type, size, time_on_site)` sends the three
+supplied strings as multipart fields named `geofence_type`, `geofence_size`
+and `geofence_time_on_site` with the constructor API key. The service's
+example uses `POST /actions/myAccount_settings_action.php`. A return value
+of zero means the server returned HTTP 2xx. Use `get_raw_resp()` for the
+exact reply, which may be empty. [Account settings request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/UseCase/DynamicArrivalAndDepartureTimes/geofence_setting.bat)
+
+To submit an update, set `ROUTE4ME_API_KEY` and run
+`AccountGeofenceSettings set TYPE SIZE TIME_ON_SITE`. Run the example
+without arguments to display usage.
 
 ## Account profile and preferred unit
 
@@ -1373,6 +1707,73 @@ any additional fields. `AccountProfile auth-history-config` lists the group name
 member from `GET /modules/api/v5.0/member-configuration-settings`. Its
 `data` array retains the configuration keys, values and visibility flags
 returned by the service. `AccountProfile settings` prints the record count.
+
+## OA administrator and affiliate writes
+
+`create_oa_user_admin(fields)` sends a POST to `/api/v1/user/admins` on
+`https://oa.route4me.com`. To update an account, use
+`update_oa_user_admin(id, fields)` for `/api/v1/user/admins/{id}` or
+`update_oa_user_affiliate(id, fields)` for `/api/v1/user/affiliates/{id}`.
+Both send a PUT and encode the nonempty OA user ID as one path component.
+All three send the supplied JSON object and authenticate with the constructor's
+API key in the query. Read the full response, including its `data` object, with
+`get_json_resp()`. [Administrator creation](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admin_create.bat),
+[administrator update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admin_update.bat),
+[affiliate update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_affiliate_update.sh).
+
+With `ROUTE4ME_API_KEY` set, select one command. The example reads the fields
+from a JSON file and reports completion or a numeric SDK error.
+
+```text
+OAParticipantVendor admin create FIELDS.json
+OAParticipantVendor admin update USER_ID FIELDS.json
+OAParticipantVendor affiliate update USER_ID FIELDS.json
+```
+
+## OA participant and vendor writes
+
+`create_oa_participant(fields)` and `create_oa_user_vendor(fields)` POST unchanged
+JSON objects to `/api/v1/user/participants` and `/api/v1/user/vendors` on
+`https://oa.route4me.com`. `update_oa_participant(id, fields)` and
+`update_oa_user_vendor(id, fields)` PUT the unchanged object to `/{id}` using
+an opaque OA user ID, distinct from integer `vendor_id` inside a vendor body.
+All four use the constructor API key in the query, following the pinned participant
+[create](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_create.sh)
+and [update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_update.sh)
+and vendor [create](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_create.sh)
+and [update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_update.sh)
+examples.
+
+Set `ROUTE4ME_API_KEY` and select
+`OAParticipantVendor {participant|vendor} create FIELDS.json` or
+`OAParticipantVendor {participant|vendor} update USER_ID FIELDS.json`, choosing
+one role and supplying a JSON object file. Output contains only completion or
+a numeric SDK error, never IDs or response data. No arguments print usage only.
+
+## OA participant connection writes
+
+`create_oa_participant_telematics_connection(participant_id, fields)` sends the supplied JSON object.
+`rename_oa_participant_telematics_connection(participant_id, connection_id, name)`
+sends a JSON object containing only the string `name`, which may be empty.
+`delete_oa_participant_telematics_connection(participant_id, connection_id)`
+sends a DELETE without a body. All three use the constructor API key
+in the query on `https://oa.route4me.com`. The pinned
+[create request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_create.sh)
+uses `participant_user_id`, `name`, `vendor_id`, `validate_remote_credentials`,
+`api_key` and `vehicle_position_refresh_rate` in its JSON object. The JSON
+`api_key` is the provider credential, separate from the constructor key.
+Create and rename return a JSON envelope with an object in `data`.
+[Rename request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_tc_update_name.sh).
+The pinned [delete request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_delete.sh)
+has a [saved success response](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_delete_success__RESPONSE.json)
+with `data: null`. Read the complete response with `get_json_resp()`.
+
+Set `ROUTE4ME_API_KEY` and select
+`OAParticipantConnectionWrites create PARTICIPANT_ID FIELDS.json`,
+`OAParticipantConnectionWrites rename PARTICIPANT_ID CONNECTION_ID NAME` or
+`OAParticipantConnectionWrites delete PARTICIPANT_ID CONNECTION_ID`.
+IDs must be nonempty. Creation reads the JSON object from a file. Each command
+makes one request and prints a completion message or a numeric SDK error.
 
 ## V4 member changes
 
@@ -1518,6 +1919,105 @@ LocationCustomerLists customers REQUEST.json
 
 Running without arguments only prints usage. Hosted CI builds the example and
 runs offline request/response regressions using synthetic credentials.
+
+## Location data, clustering and exports (v5)
+
+These methods send one unchanged JSON object with POST and the constructor API
+key in the query to `https://wh.route4me.com/modules/api/v5.0/address-book/locations/`:
+
+| Method | Endpoint suffix | Response |
+| --- | --- | --- |
+| `get_locations_combined_v5(options)` | `list/combined` | Object containing location data and display configuration |
+| `get_locations_clustering_v5(options)` | `clustering` | Object containing clusters and individual locations |
+| `get_locations_heatmap_v5(options)` | `heatmap` | Object containing heatmap data and field names |
+| `get_locations_territories_v5(options)` | `territories` | Object containing territories, counts and pagination |
+| `get_locations_export_columns_v5(options)` | `export/columns` | Array of export-column metadata |
+
+The [official cURL scripts and JSON files](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Locations)
+confirm the production paths, query-key authentication and POST bodies. The
+[.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/LocationManagerV5.cs)
+and [response models](https://github.com/route4me/route4me-net-core/tree/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Locations)
+establish the object/array response forms. The matching methods on the
+[older facade](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs#L2611-L2724)
+delegate to these POST methods; they do not establish separate GET operations.
+
+Supply `filters`, `order_by`, `page`, `per_page`, `group_by` and
+`selected_fields` as needed. Clustering can include `clustering.zoom` and
+`with_clusters`; heatmap uses `zoom`; territory reads support
+`territories_page`, `territories_per_page`, `territories_search_query` and
+`territories_order_by`; export-column reads can include `address_ids` and
+`excluded_ids`. The SDK requires an object and leaves field/range validation to
+the service. It preserves nested filters, nulls, arrays and extensions without
+adding defaults, requesting further pages or changing coordinates.
+
+Complete responses remain available through `get_json_resp()` and
+`get_raw_resp()`. Only the documented root object/array form is required; optional
+model fields are not synthesized. HTTP failures, empty bodies, malformed or
+ambiguous JSON and API `errors` return SDK errors.
+
+To submit an export, call `export_locations_v5(options)`. It sends one POST to
+`locations/export` with the supplied JSON object, including any format, filename,
+columns and filters. Read `status`, `jobId`, `location` and `data` through
+`get_json_resp()`. The SDK copies the final response's `X-Job-Id` and `Location`
+header values when present. A 202 response may have an empty body. The service
+generates the export in the background. [Production request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Locations/export_locations.sh) · [Export example](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Locations/ExportLocations.cs#L76-L92)
+
+Set `ROUTE4ME_API_KEY` and supply an object file, for example
+`{"filters":{"search_query":""},"page":1,"per_page":10}`:
+
+```text
+LocationReads combined REQUEST.json
+LocationReads clusters REQUEST.json
+LocationReads heatmap REQUEST.json
+LocationReads territories REQUEST.json
+LocationReads export-columns REQUEST.json
+LocationReads start-export EXPORT_REQUEST.json
+```
+
+No arguments prints usage only. Hosted CI builds the example and runs synthetic,
+offline request/response tests, including failure recovery and reuse with legacy
+and asynchronous methods. Existing location-list and facility methods retain
+their behavior.
+
+## Depot territory page (apps endpoint)
+
+`get_depot_territory(page)` sends one GET to
+`https://apps.route4me.com/depots/territory/api/v1.0/territory/` with the
+constructor API key and the supplied signed 64-bit `page` in the query. It retains
+the trailing slash, sends no body or JSON-specific headers, and does not follow
+links or fetch additional pages. This is the literal request in the
+[official depot territory example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Depot%20API/get_territory.bat#L2-L11).
+The example uses page 1 and does not publish a server-side minimum or maximum.
+The wrapper forwards zero and negative values too, leaving range validation to
+the service.
+
+That example has no saved response or published response schema. The method
+therefore preserves the complete response bytes, including empty bodies and
+embedded NULs, in `get_raw_resp()`. `get_json_resp()` remains null. A zero return
+code means a successful HTTP 2xx transfer, not a decoded application status;
+callers must interpret the returned content. HTTP failures retain the response
+bytes and return `ERR_HTTP`; transfer/setup failures return curl-related SDK
+errors. Existing JSON and raw-response methods keep their own behavior.
+
+The separate `create_depot_territory(vendors, stores)` method submits one multipart
+POST to `https://route4me.com/depot.php/territory/api/v1.0/territory/` with
+the API key in the query. Supply the vendors text as published. An optional
+pointer to stores text sends that field verbatim, including an empty value.
+Omitting the pointer reproduces the vendors-only example. The server validates
+the submitted fields. [Published territory creation request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Depot%20API/territory_create.bat)
+
+`get_raw_resp()` contains the original body bytes. The actual HTTP status
+and final response header block are in `get_json_resp()["status"]` and
+`get_json_resp()["headers"]`. The method accepts HTTP 2xx and returns
+`ERR_HTTP` for other status codes. To run the example, use
+`DepotTerritory create VENDORS_TEXT [STORES_TEXT]`.
+
+Set `ROUTE4ME_API_KEY`, then explicitly run `DepotTerritory get 1`. The example
+checks that the page is a signed 64-bit integer before making a request and
+writes the raw response to stdout.
+No arguments print usage only. The offline fixture uses synthetic bytes to verify
+the exact request, full-width pagination, response preservation, failures and
+reuse; those synthetic bytes are not a claimed provider response format.
 
 ## Order custom field definitions (v4)
 
@@ -1752,6 +2252,15 @@ a nonempty member ID, name or email string. These methods and JSON history
 preserve the service's JSON structure in `get_json_resp()` and report HTTP,
 malformed/empty JSON and API `errors` responses as SDK errors.
 
+`get_user_locations_for_route(route_id, matches)` makes one account-wide GET to
+`/api/track/view_user_locations.php` with only the constructor's `api_key` in
+the query. It selects member records locally and keeps only tracking positions
+whose `route_id` exactly matches the supplied nonempty ID. On success, the
+caller owns an independent `matches` array, which is empty when no positions
+match. The SDK keeps the full account response in `get_json_resp()` and
+`get_raw_resp()`. The `route-users` example prints only the matches.
+See the [official C SDK implementation](https://github.com/route4me/route4me-c-sdk/pull/285).
+
 Set `ROUTE4ME_API_KEY` and select a read action:
 
 ```text
@@ -1759,7 +2268,9 @@ GPSTracking history FILTERS.json
 GPSTracking raw FILTERS.json
 GPSTracking export FILTERS.json OUTPUT_FILE
 GPSTracking users
+GPSTracking route-users ROUTE_ID
 GPSTracking search-users "Driver name"
+GPSTracking find-asset QUERY OUTPUT_FILE
 ```
 
 `export_tracking_history_v5(filters)` reads the v5 tracking history file
@@ -1775,10 +2286,11 @@ An open-ended range can omit `end_date`. For raw CSV output, add `"format":"csv"
 and select `raw`. Named periods include `today`, `yesterday`, `thismonth`,
 `7days`, `14days`, `30days`, `60days`, `90days` and `all_time`.
 
-The existing `get_device_location()` and `asset_tracking()` behavior is unchanged.
-These additions do not implement vehicle locations, a route-specific user filter,
-or the separate asset-route lookup. CI builds the example, checks its no-argument
-usage and exercises offline request/response fixtures with dummy credentials.
+`find_asset_route_raw(query)` sends the supplied nonempty query and the constructor
+API key to `GET /api/asset/find_route.php`. A zero return code means the service
+returned HTTP 2xx. Read the exact response bytes with `get_raw_resp()`. The service
+example saves them to a file. The `find-asset` command does the same, including for
+an empty reply. [Asset route lookup example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/UseCase/NotifyTrackingInfo/asset_tracking.bat)
 
 ## Vehicle records and pages
 
@@ -1816,8 +2328,15 @@ VehiclesV5 get VEHICLE_ID
 VehiclesV5 update VEHICLE_ID DATA.json
 VehiclesV5 delete VEHICLE_ID
 VehiclesV5 page [OPTIONS.json]
+VehiclesV5 legacy-page [OPTIONS.json]
 VehiclesV5 license "LICENSE PLATE"
 ```
+
+Use `VehiclesV5 legacy-page` for the unversioned vehicle list at
+`https://wh.route4me.com/modules/api/vehicles`. To select a page, put
+`{"page":2,"perPage":10}` in the options file. The SDK method
+`get_vehicles_paginated_legacy(options)` sends `with_pagination=true`, fetches
+one page and retains the vehicle rows, pagination links and other response fields.
 
 For an update, `DATA.json` can contain `{"vehicle_alias":"Depot van"}`.
 An options file can contain
@@ -1848,11 +2367,20 @@ including empty results. HTTP failures, empty responses, malformed or ambiguous
 JSON and API `errors` return SDK errors. Neither method polls jobs or follows
 response locations. Existing vehicle methods keep their behavior.
 
+`get_latest_vehicle_locations_v5(vehicle_ids)` reads the latest reported
+locations with `GET /modules/api/v5.0/vehicles/location`. Omit the vector to
+request all visible vehicles, or pass one or more nonempty vehicle IDs. Each
+ID is sent as a separate `ids[]` query parameter with the constructor API key.
+The JSON response includes a `data` array with fields such as `vehicle_id`,
+`activity_timestamp`, `lat` and `lng`. Use `get_json_resp()` to read the full
+response. [Production vehicle locations request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/get_vehicle_locations.sh).
+
 Set `ROUTE4ME_API_KEY` and select an action:
 
 ```text
 VehicleTracking track VEHICLE_ID [OPTIONS.json]
 VehicleTracking search DATA.json
+VehicleTracking locations [VEHICLE_ID ...]
 ```
 
 An options file can contain `{"start":"2026-01-01","end":"2026-01-02"}`.
@@ -2220,6 +2748,56 @@ a conversion. Choose `replace_existing_breaks` deliberately: true requests
 replacement of existing breaks. The example prints only status, and without
 arguments only usage. Hosted offline fixtures cover every listed type, response
 errors and request reuse with dummy credentials and simulated transport.
+
+### Route filtering and insertion lookup
+
+`get_routes_by_filter_v51(body)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.1/routes`. Put filters, timezone,
+ordering and pagination in the object. The complete object response with its
+`data` array, page links, metadata and route IDs is retained. This is distinct
+from the v5.0 route collection/list and webapi endpoints.
+
+`lookup_routes_for_new_destination_v5(body)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.0/routes/lookup-for-new-destination`.
+It returns a candidate array with predicted insertion metrics. It does not
+insert a destination or choose a candidate automatically. Supply the location,
+insertion mode and ranking options, using a scheduled date or explicit route
+IDs as appropriate. Both methods copy the whole object unchanged, add only the
+constructor key in the query, and leave field/range validation to the service.
+No defaults, automatic pagination or follow-up writes are added.
+
+The pinned [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs)
+and [request models](https://github.com/route4me/route4me-net-core/tree/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5)
+define these two distinct operations. Java's timezone route search and dynamic
+insertion lookup use the same respective paths. Official cURL
+[filter](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/get_routes_by_timezone.sh)
+and [lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/lookup_route_for_new_destination.sh)
+requests confirm JSON bodies and API-key query authentication.
+
+`RouteFilterLookup` prints usage without arguments. To explicitly submit a query,
+set `ROUTE4ME_API_KEY` and select one action:
+
+```sh
+./build/test/RouteFilterLookup filter FILTER.json
+./build/test/RouteFilterLookup lookup LOOKUP.json
+```
+
+For example, `FILTER.json` can contain:
+
+```json
+{"filters":{"schedule_date":["2030-01-01","2030-01-31"]},"timezone":"UTC","page":1,"per_page":30,"order_by":[["route_created_unix","desc"]]}
+```
+
+And `LOOKUP.json` can contain:
+
+```json
+{"route_info_server":"v5","scheduled_for":"2030-01-01","lat":39.96,"lng":-83.01,"insert_mode":"optimal_anywhere","recommend_by":"duration","lookup_results_limit":5}
+```
+
+Both calls use strict HTTP/JSON handling, preserve complete raw/parsed replies,
+and reject an unexpected response shape. `RouteFilterLookupRequestTest` uses
+the shared simulated transport for request/body preservation, errors and reuse;
+hosted checks also build the example and exercise its usage without a key.
 
 ### V5 route lists and datatables
 
@@ -2797,6 +3375,23 @@ The example reports only the request outcome. Running without arguments prints
 usage without a request. Hosted offline tests use simulated transfers and dummy
 credentials to cover both writes, response preservation, errors and handle reuse.
 
+### Move addresses to a route
+
+`move_addresses_from_route(target_route_id, route)` sends the complete route
+object as a single JSON PUT to `https://api.route4me.com/api.v4/route.php`.
+The query carries the API key and the target route ID. The service receives the
+addresses in the supplied order, including their sequence numbers, depot flags
+and any additional fields. Read the updated route through `get_json_resp()` or
+the original response through `get_raw_resp()`. A redirect returns an HTTP error.
+
+Set `ROUTE4ME_API_KEY` and run
+`./build/test/RouteDestinationWrites move TARGET_ROUTE_ID BODY.json`. For example,
+`BODY.json` can contain
+
+```json
+{"addresses":[{"route_destination_id":123,"sequence_no":1,"is_depot":false}]}
+```
+
 ### Existing route query variants
 
 The existing `get_route_directions`, `get_route_path_points` and `get_route`
@@ -2838,6 +3433,15 @@ The three-argument `update_route` sends the flag in the query and keeps the body
 unchanged. `ADDRESS.json` may contain both `parameters` and an `addresses` array,
 as accepted by `update_address` and the
 [PHP reference](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Route.php#L659).
+
+To mark one destination as both visited and departed, save
+`{"is_visited":true,"is_departed":true}` as `VISIT.json`. Supply both IDs
+to send the flags in one PUT to `/api.v4/address.php`.
+[Official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addresses/mark_address_visited_and_departed.sh)
+
+```text
+./build/test/RouteOperations update-address ROUTE_ID DESTINATION_ID VISIT.json
+```
 These calls change account data. No defaults for member IDs or address values
 are supplied. Hosted offline checks verify these exact existing request variants;
 their public interfaces and response handling are unchanged.
@@ -2959,6 +3563,42 @@ Only `save-columns` changes saved data; it reports status instead of printing
 the response. Other actions print JSON. No arguments print usage without a
 request. Hosted offline fixtures exercise all eight operations and their error
 and reuse paths with simulated transfers and dummy credentials.
+
+### Legacy route form actions
+
+`rename_route(route_id, route_name)` sends one URL-encoded POST to
+`https://api.route4me.com/actions/route/rename_route.php`. The body contains
+`route_id` and `route_name`; the query contains the constructor API key and
+`format=json`. The [Java request](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/RoutingManager.java#L265)
+and [response model](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/RouteRenamedStatus.java)
+define this contract; the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/rename_route.sh)
+confirms the same production URL and form fields. A boolean `success` is
+required: false returns `ERR_API`; a missing/nonboolean value returns `ERR_JSON`.
+The complete response remains available through the response accessors.
+
+`export_route_legacy(route_id, format)` follows the
+[Python export request](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route.py#L388):
+POST `https://api.route4me.com/actions/route/export_current_route.php` with
+URL-encoded `route_id` and `strExportFormat` in the body and constructor key in
+the query. It returns the response bytes in `get_raw_resp()` and leaves parsed
+JSON null, including for an empty successful export. Python marks this legacy
+operation deprecated and recommends its v5 export; the existing C++
+`export_route_v5` remains a separate method with its own path and fields.
+No endpoint alias or live-service availability is inferred from these sources.
+
+Both methods reject empty required strings, encode reserved/UTF-8/NUL bytes,
+and check HTTP failures. Neither retries a request. Set `ROUTE4ME_API_KEY` and
+choose an explicit action:
+
+```sh
+./build/test/LegacyRouteForms rename ROUTE_ID "New route name"
+./build/test/LegacyRouteForms export ROUTE_ID csv route.csv
+```
+
+Rename changes the selected route's name. Export writes the returned bytes to
+the supplied file. No arguments print usage without a request. The offline
+fixture checks the exact forms, response handling, error recovery and reuse
+with existing JSON, raw and job requests; no provider calls are needed.
 
 ### More examples
 

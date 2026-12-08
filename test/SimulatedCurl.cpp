@@ -8,6 +8,7 @@ CapturedRequest captured;
 void (*onRequest)(const CapturedRequest&) = nullptr;
 std::string response = "{\"status\":true,\"extension\":null}";
 std::string responseHeaders;
+std::string redirectUrl;
 long status = 200;
 CURLcode transferResult = CURLE_OK;
 bool failInfo = false, failSetopt = false;
@@ -124,7 +125,7 @@ extern "C" CURLcode __wrap_curl_easy_getinfo(CURL*, CURLINFO info, ...)
     if (info == CURLINFO_RESPONSE_CODE)
         *va_arg(args, long*) = status;
     else
-        *va_arg(args, char**) = nullptr;
+        *va_arg(args, char**) = redirectUrl.empty() ? nullptr : redirectUrl.data();
     va_end(args);
     return CURLE_OK;
 }

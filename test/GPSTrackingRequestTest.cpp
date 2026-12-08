@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdarg>
 #include <iostream>
+#include <sstream>
 #include <string_view>
 #include <utility>
 #include <curl/curl.h>
@@ -143,6 +144,78 @@ bool checkRaw(CRoute4Me& sdk)
     status = 200;
     return true;
 }
+
+#define CHECK_ROUTE_LOCATIONS(condition) do { if (!(condition)) { \
+    std::cerr << "Route user locations line " << __LINE__ << ": " #condition "\n"; \
+    return false; } } while (false)
+
+bool checkRouteLocations(CRoute4Me& sdk)
+{
+    const char* routeId = "route /&+";
+    const std::string page = R"({"b":{"member_data":{"active":false},"tracking":[{"route_id":"route /&+","n":2},{"route_id":"route /&+extra"},{"route_id":"Route /&+"},{"route_id":"route /&+\u0000tail"},{"route_id":"route /&+","n":2}]},"z":null,"c":{"tracking":null},"a":{"extra":null,"enabled":true,"tracking":{"route_id":"route /&+","n":1}}})";
+    Json::Value selected, next, full;
+    Json::CharReaderBuilder reader;
+    std::istringstream input(page);
+    std::string errors;
+    CHECK_ROUTE_LOCATIONS(Json::parseFromStream(reader, input, &full, &errors));
+    status = 200;
+    response = page;
+    auto before = transfers;
+    CHECK_ROUTE_LOCATIONS(sdk.get_user_locations_for_route(routeId, selected) == 0 &&
+        transfers == before + 1 && matches("view_user_locations.php", "") && sdk.get_raw_resp() == page);
+    Json::Value expected(Json::arrayValue), first(full["a"]), second(full["b"]);
+    first["tracking"] = Json::Value(Json::arrayValue);
+    first["tracking"].append(full["a"]["tracking"]);
+    second["tracking"] = Json::Value(Json::arrayValue);
+    second["tracking"].append(full["b"]["tracking"][0]);
+    second["tracking"].append(full["b"]["tracking"][4]);
+    expected.append(first); expected.append(second);
+    CHECK_ROUTE_LOCATIONS(selected == expected && sdk.get_json_resp() == full);
+    const char* borrowed = sdk.get_json_resp()["a"]["tracking"]["route_id"].asCString();
+    response = R"([{"tracking":{"route_id":"route /&+","n":5}},null,{"tracking":[null,{"route_id":"route /&+","n":4}]}])";
+    before = transfers;
+    CHECK_ROUTE_LOCATIONS(sdk.get_user_locations_for_route(borrowed, next) == 0 && transfers == before + 1 &&
+        matches("view_user_locations.php", "") && next.size() == 2 && selected == expected &&
+        next[0]["tracking"][0]["n"] == 5 && next[1]["tracking"][0]["n"] == 4);
+    for (const char* empty : {"null", "{}", "[]", "[null,{}, {\"tracking\":[null,{}, {\"route_id\":null}]}]"}) {
+        response = empty; next = "stale"; before = transfers;
+        CHECK_ROUTE_LOCATIONS(sdk.get_user_locations_for_route(routeId, next) == 0 && transfers == before + 1 &&
+            next.isArray() && next.empty() && matches("view_user_locations.php", "") && sdk.get_raw_resp() == response);
+    }
+    for (const char* bad : {"not JSON", "true", "[true]", "{\"a\":1}", "[{\"tracking\":1}]",
+            "[{\"tracking\":[false]}]", "[{\"tracking\":{\"route_id\":\"route /&+\"}},{\"tracking\":{\"route_id\":42}}]"}) {
+        response = bad; next = true; before = transfers;
+        CHECK_ROUTE_LOCATIONS(sdk.get_user_locations_for_route(routeId, next) == CRoute4Me::ERR_JSON &&
+            transfers == before + 1 && next.isNull() && matches("view_user_locations.php", ""));
+    }
+    response = R"({"errors":["denied"]})"; next = true; before = transfers;
+    CHECK_ROUTE_LOCATIONS(sdk.get_user_locations_for_route(routeId, next) == CRoute4Me::ERR_API &&
+        transfers == before + 1 && next.isNull() && sdk.get_raw_resp() == response);
+    response = "[]";
+    for (long http : {201L, 503L}) {
+        status = http; next = true; before = transfers;
+        CHECK_ROUTE_LOCATIONS(sdk.get_user_locations_for_route(routeId, next) == CRoute4Me::ERR_HTTP &&
+            transfers == before + 1 && next.isNull() && detached());
+    }
+    status = 200; transferResult = CURLE_RECV_ERROR; next = true; before = transfers;
+    const bool failed = sdk.get_user_locations_for_route(routeId, next) == CRoute4Me::ERR_CURL_RESP &&
+        transfers == before + 1 && next.isNull() && detached();
+    transferResult = CURLE_OK;
+    CHECK_ROUTE_LOCATIONS(failed);
+    for (const char* invalid : {static_cast<const char*>(nullptr), ""}) {
+        next = true; before = transfers;
+        CHECK_ROUTE_LOCATIONS(sdk.get_user_locations_for_route(invalid, next) == CRoute4Me::ERR_PARAM &&
+            transfers == before && next.isNull());
+    }
+    CRoute4Me noKey(""); next = true; before = transfers;
+    CHECK_ROUTE_LOCATIONS(noKey.get_user_locations_for_route(routeId, next) == CRoute4Me::ERR_PARAM &&
+        transfers == before && next.isNull());
+    CHECK_ROUTE_LOCATIONS(sdk.get_user_locations_for_route(routeId, next) == 0 && next.isArray() && next.empty() &&
+        matches("view_user_locations.php", "") && selected == expected);
+    CHECK_ROUTE_LOCATIONS(sdk.get_user_locations() == 0 && matches("view_user_locations.php", ""));
+    return true;
+}
+#undef CHECK_ROUTE_LOCATIONS
 
 template<class Call>
 bool rejects(Call call, CRoute4Me& sdk, int code)
@@ -353,7 +426,8 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = checkRequests(sdk) && checkRaw(sdk) && checkValidation(sdk) && checkErrorsAndReuse(sdk) && checkExport(sdk);
+        passed = checkRequests(sdk) && checkRaw(sdk) && checkValidation(sdk) && checkErrorsAndReuse(sdk) && checkExport(sdk) &&
+            checkRouteLocations(sdk);
     }
     CRoute4Me::cleanup();
     if (!passed)

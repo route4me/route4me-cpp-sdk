@@ -8,10 +8,10 @@ int main(int argc, char** argv)
 {
     const std::string action = argc > 1 ? argv[1] : "";
     if (!(((action == "get" || action == "delete" || action == "delete-many" ||
-            action == "search") && argc == 3) || (action == "update" && argc == 4))) {
+            action == "search" || action == "create-for-member") && argc == 3) || (action == "update" && argc == 4))) {
         std::cout << "Usage: AddressBookOperations get ID | update ID CONTACT.json |\n"
-                  << "  delete ID | delete-many IDS.json | search FILTERS.json\n"
-                  << "Set ROUTE4ME_API_KEY. Update and delete actions change stored contacts.\n";
+                  << "  delete ID | delete-many IDS.json | search FILTERS.json | create-for-member CONTACT.json\n"
+                  << "Set ROUTE4ME_API_KEY. Create, update and delete actions change stored contacts.\n";
         return argc == 1 ? 0 : 1;
     }
     if ((action == "get" || action == "update" || action == "delete") && !*argv[2]) {
@@ -19,14 +19,14 @@ int main(int argc, char** argv)
         return 1;
     }
     Json::Value data;
-    if (action == "update" || action == "delete-many" || action == "search") {
+    if (action == "update" || action == "delete-many" || action == "search" || action == "create-for-member") {
         std::ifstream input(argv[argc - 1]);
         Json::CharReaderBuilder reader;
         reader["failIfExtra"] = true;
         std::string errors;
         if (!input || !Json::parseFromStream(reader, input, &data, &errors) ||
             (action == "delete-many" ? !data.isArray() : !data.isObject())) {
-            std::cerr << "Supply a JSON array for delete-many or a JSON object for update/search.\n";
+            std::cerr << "Supply a JSON array for delete-many or a JSON object for the contact or filters.\n";
             return 1;
         }
     }
@@ -47,6 +47,8 @@ int main(int argc, char** argv)
             result = sdk.remove_address_book_contacts(argv[2]);
         else if (action == "delete-many")
             result = sdk.remove_address_book_contacts_by_ids(data);
+        else if (action == "create-for-member")
+            result = sdk.create_address_book_contact_for_member_v4(data);
         else
             result = sdk.search_address_book_contacts(data);
         if (result == 0)
