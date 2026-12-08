@@ -1313,6 +1313,7 @@ public:
      * pointer omits the field. Read the response bytes with get_raw_resp() and the HTTP
      * status and final header block with get_json_resp()["status"] and ["headers"].
      */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int create_depot_territory(const std::string& vendors, const std::string* stores = nullptr);
 
     /** Read planned, actual or combined data from the OA route-data proxy.
