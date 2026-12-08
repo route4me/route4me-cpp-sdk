@@ -18,6 +18,9 @@
 #include <utility>
 #include "../include/route4me.h"
 
+static bool make_arg(CURL* curl, const char* url, const Json::Value& props, std::string& ret,
+                     bool include_empty_strings = false);
+
 namespace {
 const char* vehicles_v5 = "https://wh.route4me.com/modules/api/v5.0/vehicles";
 const char* address_barcodes_host = "https://wh.route4me.com/modules/api/v5.0/address-barcodes";
@@ -384,6 +387,39 @@ int CRoute4Me::update_route(const char* route_id, const Json::Value& data, const
     }
     Json::Value body(data);
     request_json(REQ_PUT, R4_ROUTE_HOST, query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::move_addresses_from_route(const std::string& target_route_id, Json::Value route)
+{
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["route_id"] = target_route_id;
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    m_err_msg.clear();
+    if (!validate(query)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for moving route addresses";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!route.isObject()) {
+        m_err_msg = "expected a route JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+
+    std::string url;
+    if (!make_arg(m_curl, "https://api.route4me.com/api.v4/route.php", query, url, true)) {
+        m_err_msg = "cannot encode route query";
+        return m_err_code = ERR_CURL;
+    }
+    Json::Value no_query(Json::objectValue);
+    if (!perform_request(REQ_PUT, url.c_str(), no_query, route, nullptr, nullptr, true,
+                         JsonResponseMode::strict_no_redirect, nullptr, "")) return m_err_code;
+    if (!m_json_resp.isObject()) {
+        m_err_msg = "expected an updated route JSON object";
+        return m_err_code = ERR_JSON;
+    }
     return m_err_code;
 }
 
@@ -5919,9 +5955,6 @@ int CRoute4Me::get_oa_depots(const std::string& member_id, const std::string& al
     if (!algo_id.empty()) query["algo_id"] = algo_id;
     return request_oa_depots("", query);
 }
-
-static bool make_arg(CURL* curl, const char* url, const Json::Value& props, std::string& ret,
-                     bool include_empty_strings = false);
 
 int CRoute4Me::get_oa_gps_track_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
 {
