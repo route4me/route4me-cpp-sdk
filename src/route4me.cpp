@@ -7200,6 +7200,67 @@ bool same_https_origin(const char *original, const char *target)
 }
 } // namespace
 
+static CURLcode add_mime_part(curl_mime* form, const char* name, const char* value, size_t size, bool file)
+{
+    curl_mimepart* part = curl_mime_addpart(form);
+    if (!part) return CURLE_OUT_OF_MEMORY;
+    const CURLcode named = curl_mime_name(part, name);
+    if (named != CURLE_OK) return named;
+    if (!value) return CURLE_BAD_FUNCTION_ARGUMENT;
+    return file ? curl_mime_filedata(part, value) : curl_mime_data(part, value, size);
+}
+
+int CRoute4Me::update_simulation_depot(const std::string& depot_id, const Json::Value& fields)
+{
+    return put_depot_form("depot", depot_id, fields,
+                          {"name", "cost_per_driver_per_hour", "cost_per_vehicle_per_hour", "onetime_fee", "recurring_fee"}, "name");
+}
+
+int CRoute4Me::update_depot_simulation_job(const std::string& job_id, const Json::Value& fields)
+{
+    return put_depot_form("job", job_id, fields, {"fuel_cost_per_gallon", "annual_inflation", "miles_per_gallon"});
+}
+
+int CRoute4Me::put_depot_form(const char* resource, const std::string& id, const Json::Value& fields,
+                             std::initializer_list<const char*> allowed_fields, const char* required_field)
+{
+    // Values may refer to our previous parsed response. Stage the fields before clearing it.
+    auto fail = [&](int code, const char* message) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+        m_err_msg = message;
+        return m_err_code = code;
+    };
+    Json::Value query(Json::objectValue), body;
+    if (!validate(query)) return m_err_code;
+    if (id.empty() || m_key.empty() || !fields.isObject())
+        return fail(ERR_PARAM, "supply an API key, depot or job ID and form fields");
+    if (required_field && !fields.isMember(required_field))
+        return fail(ERR_PARAM, "the depot update requires a name");
+    std::string encoded;
+    if (!encode_path_segment(m_curl, id, encoded)) return fail(ERR_CURL, "cannot encode depot service ID");
+    const std::string url = std::string("https://apps.route4me.com/depots/api/v0.1/") + resource + "/" + encoded;
+    std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
+    if (!form) return fail(ERR_CURL, "cannot allocate depot service form");
+    CURLcode result = add_mime_part(form.get(), "api_key", m_key.data(), m_key.size(), false);
+    for (auto it = fields.begin(); it != fields.end() && result == CURLE_OK; ++it) {
+        const auto name = it.name();
+        if (std::find(allowed_fields.begin(), allowed_fields.end(), name) == allowed_fields.end())
+            return fail(ERR_PARAM, "unknown field for this depot service update");
+        if (!it->isString())
+            return fail(ERR_PARAM_TP, "depot service form values must be strings");
+        const char* begin = nullptr;
+        const char* end = nullptr;
+        const bool has_data = it->getString(&begin, &end);
+        result = add_mime_part(form.get(), name.c_str(), has_data ? begin : "",
+                               has_data ? static_cast<size_t>(end - begin) : 0, false);
+    }
+    if (result != CURLE_OK) return fail(ERR_CURL, curl_easy_strerror(result));
+    perform_request(REQ_PUT, url.c_str(), query, body, form.get(), nullptr, false,
+                    JsonResponseMode::raw, nullptr, "");
+    return m_err_code;
+}
+
 int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields)
 {
     return post_form(url, props, fields, JsonResponseMode::normal);
@@ -7220,16 +7281,7 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
     for (const FormField& field : fields) {
         if (result != CURLE_OK)
             break;
-        curl_mimepart *part = curl_mime_addpart(form.get());
-        result = part ? curl_mime_name(part, field.name) : CURLE_OUT_OF_MEMORY;
-        if (result == CURLE_OK) {
-            if (!field.value)
-                result = CURLE_BAD_FUNCTION_ARGUMENT;
-            else if (field.kind == FormValue::file)
-                result = curl_mime_filedata(part, field.value);
-            else
-                result = curl_mime_data(part, field.value, CURL_ZERO_TERMINATED);
-        }
+        result = add_mime_part(form.get(), field.name, field.value, CURL_ZERO_TERMINATED, field.kind == FormValue::file);
     }
     if (result != CURLE_OK) {
         m_err_msg = curl_easy_strerror(result);
@@ -7358,7 +7410,10 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             case REQ_DELETE:
             case REQ_PUT:
                 set(CURLOPT_CUSTOMREQUEST, verb == REQ_PUT ? "PUT" : "DELETE");
-                set(CURLOPT_POSTFIELDS, payload.c_str());
+                if (form && verb == REQ_PUT)
+                    set(CURLOPT_MIMEPOST, form);
+                else
+                    set(CURLOPT_POSTFIELDS, payload.c_str());
                 break;
             case REQ_PATCH:
                 set(CURLOPT_CUSTOMREQUEST, "PATCH");

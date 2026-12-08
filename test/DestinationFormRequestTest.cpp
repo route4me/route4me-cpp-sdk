@@ -26,6 +26,38 @@ bool matches(const char* operation, const Fields& expected, const std::string& q
     return true;
 }
 
+bool depotUpdates(CRoute4Me& sdk)
+{
+    const std::string base = "https://apps.route4me.com/depots/api/v0.1/";
+    Json::Value update(Json::objectValue);
+    update["name"] = std::string("Main\0Depot", 10);
+    update["recurring_fee"] = "0.00";
+    const auto original = update;
+    response = std::string("saved\0", 6);
+    CHECK(sdk.update_simulation_depot("a /", update) == 0 && update == original);
+    CHECK(captured.method == "PUT" && captured.url == base + "depot/a%20%2F" && captured.headers.empty());
+    CHECK(fields == (Fields{{"api_key","key&value"},{"name",update["name"].asString()},{"recurring_fee","0.00"}}));
+    CHECK(sdk.get_raw_resp() == response && sdk.get_json_resp().isNull() && usedMime && !usedVerbose && detached());
+    update = Json::Value(Json::objectValue);
+    update["fuel_cost_per_gallon"] = "1.20";
+    update["miles_per_gallon"] = "";
+    CHECK(sdk.update_depot_simulation_job("..", update) == 0 && captured.url == base + "job/%2E%2E");
+    CHECK(fields == (Fields{{"api_key","key&value"},{"fuel_cost_per_gallon","1.20"},{"miles_per_gallon",""}}));
+    const auto before = transfers;
+    CHECK(sdk.update_simulation_depot("d", update) == CRoute4Me::ERR_PARAM);
+    update["miles_per_gallon"] = 25;
+    CHECK(sdk.update_depot_simulation_job("j", update) == CRoute4Me::ERR_PARAM_TP && transfers == before);
+    status = 500;
+    CHECK(sdk.update_simulation_depot("d", original) == CRoute4Me::ERR_HTTP && detached());
+    status = 200;
+    response = R"({"settings":{"name":"from previous response"}})";
+    CHECK(sdk.get_vehicles(0, 10) == 0 && !usedMime && detached());
+    response.clear();
+    CHECK(sdk.update_simulation_depot("d", sdk.get_json_resp()["settings"]) == 0);
+    return fields == (Fields{{"api_key","key&value"},{"name","from previous response"}}) &&
+           sdk.get_raw_resp().empty() && !freedAttached;
+}
+
 Json::Value ids()
 {
     Json::Value result(Json::arrayValue);
@@ -171,7 +203,8 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = requests(sdk) && validation(sdk) && errorsAndRecovery(sdk);
+        CRoute4Me verboseSdk("key&value", true);
+        passed = requests(sdk) && validation(sdk) && errorsAndRecovery(sdk) && depotUpdates(verboseSdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;

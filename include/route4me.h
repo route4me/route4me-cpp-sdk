@@ -810,6 +810,10 @@ public:
     /** Retrieve depot addresses. On success get_json_resp() holds the server JSON. */
     int get_address_book_depots_v5();
 
+    /** Update depot service form fields and retain the service reply in get_raw_resp(). */
+    int update_simulation_depot(const std::string& depot_id, const Json::Value& fields);
+    int update_depot_simulation_job(const std::string& job_id, const Json::Value& fields);
+
     /** Read depot-service resources on apps.route4me.com. Job views and job file downloads
      * use the supplied job ID. The jobs directory, item lookup and routes use the account key.
      * Use get_raw_resp() for file downloads. Other reads return parsed JSON.
@@ -1916,6 +1920,8 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
+    int put_depot_form(const char* resource, const std::string& id, const Json::Value& fields,
+                       std::initializer_list<const char*> allowed_fields, const char* required_field = nullptr);
     enum class DepotReply { object, array, file, deleted };
     int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
                               const std::string& page = "");
