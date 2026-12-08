@@ -1078,6 +1078,29 @@ with authorized credentials and prints only the outcome.
 [OA list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/ApiKeys_get_list.sh)
 and [OA create example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/Apikeys_apikey_create.sh).
 
+## OA user deactivation
+
+`deactivate_oa_user_admin(id)`, `deactivate_oa_user_affiliate(id)`,
+`deactivate_oa_participant(id)` and `deactivate_oa_user_vendor(id)` send one
+PATCH to `https://oa.route4me.com/api/v1/user/{role}/{id}`, with role paths
+`admins`, `affiliates`, `participants` and `vendors`, respectively. Each uses
+the constructor API key in the query, encodes the string ID as one path
+component, and sends the constant JSON body `{"is_active":false}`. The pinned
+[admin](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admin_deactivate.bat),
+[affiliate](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_affiliate_deactivate.sh),
+[participant](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_deactivate.sh)
+and [vendor](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_deactivate.sh)
+examples establish the routes and query authentication. Their payload files
+contain `true`, which activates according to the
+[schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_admin_deactivate_data.json);
+these deactivation methods send `false`.
+
+For an explicit manual request, set `ROUTE4ME_API_KEY` and run
+`OAUserDeactivation deactivate {admin|affiliate|participant|vendor} USER_ID`,
+choosing one role. The example prints only completion or a numeric SDK error.
+With no arguments it prints usage and makes no request; hosted CI registers
+only that usage invocation.
+
 ## Depot service
 
 The `DepotService` example lists its commands with no arguments. It reads the
