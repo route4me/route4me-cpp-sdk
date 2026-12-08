@@ -1262,6 +1262,14 @@ public:
      */
     int get_oa_member_device_stop(const std::string& device_id, const std::string& stop_timestamp);
 
+    /** Read one depot territory page from the separate apps-host endpoint.
+    * The signed 64-bit page is passed through without a local range limit.
+    * Preserves uncharacterized response bytes in
+    * get_raw_resp(); get_json_resp() stays null. Success means HTTP 2xx,
+    * not a decoded application status. No further pages or links are fetched.
+    */
+    int get_depot_territory(Json::Int64 page);
+
     /** Read planned, actual or combined data from the OA route-data proxy.
      * Planned data uses a route ID; actual/combined use an analyzed-route ID.
      * IDs must be nonempty and are encoded as one path component. Complete
@@ -1433,6 +1441,11 @@ public:
     */
     int authenticate_user(const Member* member);
 
+    /** Log in to OA using email and password. The response contains the user and token. */
+    int login_oa_user(const std::string& email, const std::string& password);
+    /** Log out of OA with an optional complete Cookie header value for this request. */
+    int logout_oa_user(std::string session_cookie = {});
+
     /** \brief CRUD operations for member record
      * \param - Json structure with data to be added, edited or deleted
      * \param - http method to apply for this data
@@ -1542,6 +1555,30 @@ public:
     /** \brief List vendors through the separate Route4Me OA endpoint. */
     int get_oa_vendors();
 
+    /** List OA vendor users visible to the administrator or affiliate. */
+    int get_oa_user_vendors();
+
+    /** List active OA vendor users visible to the administrator or affiliate. */
+    int get_oa_active_user_vendors();
+
+    /** Retrieve one OA vendor user by its nonempty directory ID. */
+    int get_oa_user_vendor(const std::string& vendor_id);
+
+    /** List OA administrators, list active administrators, or read one by its directory ID. */
+    int get_oa_user_admins();
+    int get_oa_active_user_admins();
+    int get_oa_user_admin(const std::string& admin_id);
+
+    /** List OA affiliates, optionally limiting the count (-1 omits the limit). */
+    int get_oa_user_affiliates(Json::Int64 limit = -1);
+    int get_oa_active_user_affiliates();
+    int get_oa_user_affiliate(const std::string& affiliate_id);
+
+    /** List plain OA participants. Set either pagination argument to -1 to omit it. */
+    int get_oa_plain_participants(Json::Int64 offset = -1, Json::Int64 limit = -1);
+    int get_oa_inactive_participants();
+    int get_oa_participant(const std::string& participant_id);
+
     /**
      * \brief Batch geocoding
      * \param addresses
@@ -1607,8 +1644,16 @@ public:
      */
     int create_oa_participant(const Json::Value& fields);
     int update_oa_participant(const std::string& participant_id, const Json::Value& fields);
+    /** Register an OA participant using the client's API key and the supplied JSON fields. */
+    int register_oa_participant(const Json::Value& fields);
     int create_oa_user_vendor(const Json::Value& fields);
     int update_oa_user_vendor(const std::string& vendor_id, const Json::Value& fields);
+
+    /** Create an OA administrator using the supplied JSON fields. */
+    int create_oa_user_admin(const Json::Value& fields);
+    /** Update an OA administrator or affiliate using the user's directory ID. */
+    int update_oa_user_admin(const std::string& admin_id, const Json::Value& fields);
+    int update_oa_user_affiliate(const std::string& affiliate_id, const Json::Value& fields);
 
     /** Create a v4 member with a JSON object of member fields. */
     int create_user_v4(const Json::Value& member);
@@ -1824,6 +1869,18 @@ public:
     /** \brief Get a v4 connection using nonempty gateway API and connection tokens. */
     int get_telematics_connection(const char* api_token, const char* connection_token);
 
+    /** Create an OA participant's connection with the supplied JSON fields.
+     * A body api_key belongs to the connection. The constructor key authenticates the request.
+     */
+    int create_oa_participant_telematics_connection(const std::string& participant_id, const Json::Value& fields);
+
+    /** Set the name of an existing OA participant connection. */
+    int rename_oa_participant_telematics_connection(const std::string& participant_id,
+                                                   const std::string& connection_id, const std::string& name);
+
+    /** Delete the specified OA participant connection. The success reply contains null data. */
+    int delete_oa_participant_telematics_connection(const std::string& participant_id, const std::string& connection_id);
+
     /** \brief Create a v4 connection with an unchanged JSON object of vendor credentials.
     * The nonempty api_token is sent in the query; the constructor's API key is not used.
     */
@@ -1860,6 +1917,12 @@ public:
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
     int upload_file(const char* file_name, const char* format = "json");
+
+    /** Upload a file to the v5 team service. The second overload includes the
+     * supplied tags string, even when empty. The response is JSON text or an object.
+     */
+    int upload_team_file(const std::string& file_path);
+    int upload_team_file(const std::string& file_path, const std::string& tags);
 
     int upload_geocoding(const char* id);
 
@@ -1933,14 +1996,18 @@ private:
     int post_registration_form(const char* url, Json::Value& query, const Json::Value& fields);
     int request_legacy_route_form(bool raw_export, const Json::Value& fields);
     int request_team_user(ReqType method, const char* user_id, const Json::Value& data);
-    int deactivate_oa_directory_user(const char* directory, const std::string& user_id);
+    int post_team_file(const std::string& file_path, const std::string* tags);
     int request_route_status(ReqType method, const char* route_id, const char* suffix,
                              const Json::Value& data, const Json::Value& options);
     int request_route_collection_v5(ReqType method, const char* path,
                                      const Json::Value& data, const Json::Value& options);
     int request_route_filter_lookup(bool lookup, const Json::Value& data);
     int write_user_v4(ReqType method, const Json::Value& member);
+    int deactivate_oa_directory_user(const char* directory, const std::string& user_id);
     int write_oa_directory_user(const char* directory, const std::string* id, Json::Value fields);
+    int write_oa_participant_connection(ReqType method, const std::string& participant_id,
+                                        const std::string* connection_id, Json::Value fields);
+    int send_oa_account_write(ReqType method, const std::string& url, Json::Value& fields);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
@@ -1991,7 +2058,7 @@ private:
     int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
                               const std::string& page = "");
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect, optional_json };
     int check_destination_status();
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);
@@ -2012,6 +2079,8 @@ private:
     bool request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
+    int request_oa_directory(const char* path, const std::string* id = nullptr,
+                             Json::Int64 offset = -1, Json::Int64 limit = -1);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
     int request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
                                  const Json::Value& options, bool allow_time_range);

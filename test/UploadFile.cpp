@@ -7,9 +7,12 @@
 int main(int argc, char** argv)
 {
     const std::string operation = argc > 1 ? argv[1] : "";
-    if (argc != 3 || (operation != "upload" && operation != "preview" &&
-                      operation != "geocode" && operation != "addresses")) {
-        std::cout << "Usage: UploadFile upload FILE | preview UPLOAD_ID | geocode UPLOAD_ID | addresses ROWS_JSON_FILE\n";
+    const bool team = operation == "team" && (argc == 3 || argc == 4);
+    const bool geocoding = argc == 3 && (operation == "upload" || operation == "preview" ||
+                                        operation == "geocode" || operation == "addresses");
+    if (!team && !geocoding) {
+        std::cout << "Usage: UploadFile upload FILE | preview UPLOAD_ID | geocode UPLOAD_ID | addresses ROWS_JSON_FILE\n"
+                     "       UploadFile team FILE [TAGS]\n";
         return argc == 1 ? 0 : 1;
     }
     const char* key = std::getenv("ROUTE4ME_API_KEY");
@@ -32,7 +35,9 @@ int main(int argc, char** argv)
     int result;
     {
         CRoute4Me client(key);
-        if (operation == "upload")
+        if (team)
+            result = argc == 4 ? client.upload_team_file(argv[2], argv[3]) : client.upload_team_file(argv[2]);
+        else if (operation == "upload")
             result = client.upload_file(argv[2]);
         else if (operation == "preview")
             result = client.preview_file(argv[2]);
@@ -40,7 +45,9 @@ int main(int argc, char** argv)
             result = client.upload_geocoding(argv[2]);
         else
             result = client.upload_geocoding_addresses(rows);
-        if (result == 0)
+        if (result == 0 && team)
+            std::cout << "Team file uploaded.\n";
+        else if (result == 0)
             std::cout << client.get_json_resp().toStyledString();
         else
             std::cerr << "SDK error " << result << '\n';
