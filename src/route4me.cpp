@@ -5108,16 +5108,85 @@ int CRoute4Me::request_device_history(const Json::Value& filters, bool raw)
     return m_err_code;
 }
 
-int CRoute4Me::get_user_locations()
+int CRoute4Me::read_user_locations(JsonResponseMode mode)
 {
     Json::Value query(Json::objectValue);
     if (!validate(query))
         return m_err_code;
     query["api_key"] = m_key;
     Json::Value body;
-    request_json(REQ_GET, "https://api.route4me.com/api/track/view_user_locations.php",
-                 query, body, JsonResponseMode::strict);
+    perform_request(REQ_GET, "https://api.route4me.com/api/track/view_user_locations.php", query, body,
+                    nullptr, nullptr, true, mode, nullptr, mode == JsonResponseMode::strict ? nullptr : "");
     return m_err_code;
+}
+
+int CRoute4Me::get_user_locations()
+{
+    return read_user_locations(JsonResponseMode::strict);
+}
+
+static bool select_member_positions(const Json::Value& member, const Json::Value& route_id, Json::Value& result)
+{
+    if (member.isNull()) return true;
+    if (!member.isObject()) return false;
+    const auto& tracking = member["tracking"];
+    if (tracking.isNull()) return true;
+
+    Json::Value positions;
+    auto select = [&](const Json::Value& position) {
+        if (position.isNull()) return true;
+        if (!position.isObject()) return false;
+        const auto& id = position["route_id"];
+        if (id.isNull()) return true;
+        if (!id.isString()) return false;
+        if (id == route_id) positions.append(position);
+        return true;
+    };
+    if (tracking.isArray()) {
+        for (const auto& position : tracking)
+            if (!select(position)) return false;
+    } else if (!select(tracking)) {
+        return false;
+    }
+    if (!positions.empty()) {
+        Json::Value match(Json::objectValue);
+        for (auto it = member.begin(); it != member.end(); ++it) {
+            const auto name = it.name();
+            if (name != "tracking") match[name] = *it;
+        }
+        match["tracking"] = std::move(positions);
+        result.append(std::move(match));
+    }
+    return true;
+}
+
+int CRoute4Me::get_user_locations_for_route(const char* route_id, Json::Value& matches)
+{
+    const Json::Value wanted(route_id ? route_id : "");
+    matches = Json::Value();
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    m_err_msg.clear();
+    if (wanted.asCString()[0] == '\0' || m_key.empty()) {
+        m_err_msg = "expect a nonempty API key and route ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (read_user_locations(JsonResponseMode::json_value_200) != 0) return m_err_code;
+
+    const auto& records = m_json_resp;
+    if (!records.isNull() && !records.isArray() && !records.isObject()) {
+        m_err_msg = "expected an array or object of member location records, or null";
+        return m_err_code = ERR_JSON;
+    }
+    Json::Value selected(Json::arrayValue);
+    for (const auto& member : records) {
+        if (!select_member_positions(member, wanted, selected)) {
+            m_err_msg = "expected member location records with tracking positions";
+            return m_err_code = ERR_JSON;
+        }
+    }
+    matches = std::move(selected);
+    return 0;
 }
 
 int CRoute4Me::search_user_locations(const char* search)
@@ -7623,7 +7692,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
                                 JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header)
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
-    const bool strict_200 = mode == JsonResponseMode::strict_200;
+    const bool strict_200 = mode == JsonResponseMode::strict_200 || mode == JsonResponseMode::json_value_200;
     const bool strict_json_response = strict_200 || mode == JsonResponseMode::strict || mode == JsonResponseMode::strict_no_redirect || mode == JsonResponseMode::destination_count ||
                                       mode == JsonResponseMode::json_value || mode == JsonResponseMode::dictionary;
     const bool report_download = mode == JsonResponseMode::report_download;
@@ -7804,7 +7873,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             reader["failIfExtra"] = true;
             if (strict_json_response || (job_response && method == REQ_GET))
                 Json::CharReaderBuilder::strictMode(&reader.settings_);
-            if (mode == JsonResponseMode::destination_count || mode == JsonResponseMode::json_value)
+            if (mode == JsonResponseMode::destination_count || mode == JsonResponseMode::json_value ||
+                mode == JsonResponseMode::json_value_200)
                 reader["strictRoot"] = false;
             std::istringstream input(m_raw_resp);
             std::string errors;
