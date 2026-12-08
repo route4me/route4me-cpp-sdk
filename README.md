@@ -1532,6 +1532,26 @@ member from `GET /modules/api/v5.0/member-configuration-settings`. Its
 `data` array retains the configuration keys, values and visibility flags
 returned by the service. `AccountProfile settings` prints the record count.
 
+## OA participant and vendor writes
+
+`create_oa_participant(fields)` and `create_oa_user_vendor(fields)` POST unchanged
+JSON objects to `/api/v1/user/participants` and `/api/v1/user/vendors` on
+`https://oa.route4me.com`. `update_oa_participant(id, fields)` and
+`update_oa_user_vendor(id, fields)` PUT the unchanged object to `/{id}` using
+an opaque OA user ID, distinct from integer `vendor_id` inside a vendor body.
+All four use the constructor API key in the query, following the pinned participant
+[create](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_create.sh)
+and [update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_update.sh)
+and vendor [create](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_create.sh)
+and [update](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_update.sh)
+examples.
+
+Set `ROUTE4ME_API_KEY` and select
+`OAParticipantVendor {participant|vendor} create FIELDS.json` or
+`OAParticipantVendor {participant|vendor} update USER_ID FIELDS.json`, choosing
+one role and supplying a JSON object file. Output contains only completion or
+a numeric SDK error, never IDs or response data. No arguments print usage only.
+
 ## V4 member changes
 
 `create_user_v4(member)` sends a JSON object to create a member.

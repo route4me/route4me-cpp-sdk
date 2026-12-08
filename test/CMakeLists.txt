@@ -251,6 +251,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME TelematicsGatewayRequestTest COMMAND TelematicsGatewayRequestTest)
 
+            add_executable(OAParticipantVendorRequestTest OAParticipantVendorRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAParticipantVendorRequestTest PRIVATE route4me)
+            target_link_options(OAParticipantVendorRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAParticipantVendorRequestTest COMMAND OAParticipantVendorRequestTest)
+
             add_executable(FacilityRequestTest FacilityRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(FacilityRequestTest PRIVATE route4me)
             target_link_options(FacilityRequestTest PRIVATE "${curl_wrap_flags}"
@@ -997,6 +1003,13 @@ target_link_libraries(OAReportSettings PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OAReportSettingsUsage COMMAND OAReportSettings)
     set_tests_properties(OAReportSettingsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAReportSettings")
+endif()
+
+add_executable(OAParticipantVendor OAParticipantVendor.cpp)
+target_link_libraries(OAParticipantVendor PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAParticipantVendorUsage COMMAND OAParticipantVendor)
+    set_tests_properties(OAParticipantVendorUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAParticipantVendor ")
 endif()
 
 add_executable(OAStopDetection OAStopDetection.cpp)

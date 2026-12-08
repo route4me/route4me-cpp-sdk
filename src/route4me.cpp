@@ -6144,6 +6144,67 @@ int CRoute4Me::get_all_streets(int limit, int offset)
     return m_err_code;
 }
 
+int CRoute4Me::create_oa_participant(const Json::Value& fields)
+{
+    return write_oa_directory_user("participants", nullptr, fields);
+}
+
+int CRoute4Me::update_oa_participant(const std::string& participant_id, const Json::Value& fields)
+{
+    return write_oa_directory_user("participants", &participant_id, fields);
+}
+
+int CRoute4Me::create_oa_user_vendor(const Json::Value& fields)
+{
+    return write_oa_directory_user("vendors", nullptr, fields);
+}
+
+int CRoute4Me::update_oa_user_vendor(const std::string& vendor_id, const Json::Value& fields)
+{
+    return write_oa_directory_user("vendors", &vendor_id, fields);
+}
+
+int CRoute4Me::write_oa_directory_user(const char* directory, const std::string* id, Json::Value fields)
+{
+    // An update can reuse the prior response for both its ID and its fields.
+    const bool missing_input = m_key.empty() || (id && id->empty());
+    std::string encoded_id;
+    const bool encode_failed = id && !missing_input && (!m_curl || !encode_path_segment(m_curl, *id, encoded_id));
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (missing_input) {
+        m_err_msg = "supply an API key and a nonempty OA user ID for updates";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!fields.isObject()) {
+        m_err_msg = "OA account fields must be a JSON object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (encode_failed) {
+        m_err_msg = "cannot encode OA user ID";
+        return m_err_code = ERR_CURL;
+    }
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://oa.route4me.com/api/v1/user/");
+    url += directory;
+    if (id) {
+        url += '/';
+        url += encoded_id;
+    }
+    if (!perform_request(id ? REQ_PUT : REQ_POST, url.c_str(), query, fields, nullptr, nullptr, true,
+                         JsonResponseMode::strict_no_redirect, nullptr, ""))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isObject()) {
+        m_err_msg = "expected an OA account response with a data object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_subusers()
 {
     Json::Value props(Json::objectValue);
@@ -7563,7 +7624,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
     const bool strict_200 = mode == JsonResponseMode::strict_200;
-    const bool strict_json_response = strict_200 || mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count ||
+    const bool strict_json_response = strict_200 || mode == JsonResponseMode::strict || mode == JsonResponseMode::strict_no_redirect || mode == JsonResponseMode::destination_count ||
                                       mode == JsonResponseMode::json_value || mode == JsonResponseMode::dictionary;
     const bool report_download = mode == JsonResponseMode::report_download;
     const bool raw_response = mode == JsonResponseMode::raw || report_download;
@@ -7676,7 +7737,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     };
 
     CURLcode res = transfer(method, req.c_str());
-    if (res == CURLE_OK && method == REQ_PUT && !strict_200) {
+    if (res == CURLE_OK && method == REQ_PUT && !strict_200 && mode != JsonResponseMode::strict_no_redirect) {
         long status = 0;
         res = curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &status);
         if (res == CURLE_OK && (status == 301 || status == 302 || status == 303 ||

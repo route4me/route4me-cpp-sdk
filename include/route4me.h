@@ -1593,6 +1593,15 @@ public:
      */
     int get_subusers();
 
+    /** Create or update an OA participant or vendor user using a JSON object.
+     * Updates take the opaque OA user ID. Each method sends the supplied fields
+     * and exposes the complete response through get_json_resp().
+     */
+    int create_oa_participant(const Json::Value& fields);
+    int update_oa_participant(const std::string& participant_id, const Json::Value& fields);
+    int create_oa_user_vendor(const Json::Value& fields);
+    int update_oa_user_vendor(const std::string& vendor_id, const Json::Value& fields);
+
     /** Create a v4 member with a JSON object of member fields. */
     int create_user_v4(const Json::Value& member);
     /** Update a v4 member. The JSON object must include member_id. */
@@ -1922,6 +1931,7 @@ private:
                                      const Json::Value& data, const Json::Value& options);
     int request_route_filter_lookup(bool lookup, const Json::Value& data);
     int write_user_v4(ReqType method, const Json::Value& member);
+    int write_oa_directory_user(const char* directory, const std::string* id, Json::Value fields);
     int request_address_book_group_item_v4(ReqType method, const char* group_id, const Json::Value& data);
     int request_vehicle_capacity_profile(ReqType method, const char* profile_id, const Json::Value& data);
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
@@ -1972,7 +1982,7 @@ private:
     int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
                               const std::string& page = "");
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200 };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect };
     int check_destination_status();
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);
