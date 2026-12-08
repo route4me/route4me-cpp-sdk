@@ -568,6 +568,11 @@ int CRoute4Me::set_destination_status(ReqType method, const char* endpoint, cons
         }
         return m_err_code;
     }
+    return check_destination_status();
+}
+
+int CRoute4Me::check_destination_status()
+{
     if (!m_json_resp.isObject() || !m_json_resp.isMember("status") || !m_json_resp["status"].isBool()) {
         m_err_msg = "expect boolean status in destination response";
         return m_err_code = ERR_JSON;
@@ -584,6 +589,33 @@ int CRoute4Me::mark_address_visited_action(const char* route_id, const char* add
 {
     return set_destination_status(REQ_PUT, "https://api.route4me.com/actions/address/update_address_visited.php",
                                   route_id, address_id, "is_visited", visited, Json::Value(member_id), JsonResponseMode::strict);
+}
+
+int CRoute4Me::mark_address_visited_put(const char* route_id, const char* address_id, Json::Int64 member_id)
+{
+    if (m_key.empty() || !route_id || !*route_id || !address_id || !*address_id || member_id < 0) {
+        m_json_resp = Json::Value();
+        m_raw_resp.clear();
+        m_err_msg = "supply an API key, route ID, address ID and a nonnegative member ID";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body(Json::objectValue);
+    query["route_id"] = route_id;
+    query["address_id"] = address_id;
+    query["api_key"] = m_key;
+    query["format"] = "json";
+    query["is_visited"] = 1;
+    if (member_id > 0) query["member_id"] = std::to_string(member_id);
+    m_err_msg.clear();
+    if (!validate(query)) {
+        m_json_resp = Json::Value();
+        m_raw_resp.clear();
+        return m_err_code;
+    }
+    if (!perform_request(REQ_PUT, "https://www.route4me.com/api/route/mark_address_visited.php", query, body,
+                         nullptr, nullptr, true, JsonResponseMode::strict_200, nullptr, ""))
+        return m_err_code;
+    return check_destination_status();
 }
 
 int CRoute4Me::mark_address_departed_get(const char* route_id, const char* address_id, bool departed)
@@ -718,6 +750,31 @@ int CRoute4Me::add_address_book_contacts(Json::Value& body)
     if (!validate(props))
         return m_err_code;
     request(CRoute4Me::REQ_POST, CRoute4Me::R4_ADDRESS_BOOK, props, body);
+    return m_err_code;
+}
+
+int CRoute4Me::create_address_book_contact_for_member_v4(const Json::Value& contact)
+{
+    const char* required[] = {"member_id"};
+    if (!validate(contact, nullptr, 0, required, 1))
+        return m_err_code;
+    const auto& member_id = contact["member_id"];
+    if (member_id.type() != Json::intValue && member_id.type() != Json::uintValue) {
+        m_err_msg = "expect member_id as an integer";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (!member_id.isUInt64() || member_id.asUInt64() == 0) {
+        m_err_msg = "expect a positive member_id";
+        return m_err_code = ERR_PARAM;
+    }
+
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["member_id"] = member_id.asString();
+    Json::Value body(contact);
+    // Match the published curl -d request and keep the keyed URL out of verbose output.
+    perform_request(REQ_POST, "https://api.route4me.com/api.v4/address_book.php", query, body,
+                    nullptr, nullptr, false, JsonResponseMode::strict, nullptr, "");
     return m_err_code;
 }
 
@@ -1235,6 +1292,24 @@ int CRoute4Me::get_locations_territories_v5(const Json::Value& options)
 int CRoute4Me::get_locations_export_columns_v5(const Json::Value& options)
 {
     return request_location_read_v5("export/columns", options, true);
+}
+
+int CRoute4Me::export_locations_v5(const Json::Value& options)
+{
+    Json::Value body(options);
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    m_err_msg.clear();
+    if (!validate(body)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for a location export";
+        return m_err_code = ERR_SYNTAX;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    perform_request(REQ_POST, "https://wh.route4me.com/modules/api/v5.0/address-book/locations/export",
+                    query, body, nullptr, nullptr, true, JsonResponseMode::job, nullptr, "");
+    return m_err_code;
 }
 
 int CRoute4Me::get_locations_list_v5(const Json::Value& options)
@@ -4278,6 +4353,69 @@ int CRoute4Me::get_routes_list_v5(const Json::Value& data, const Json::Value& op
     return request_route_collection_v5(REQ_POST, "/list", data, options);
 }
 
+int CRoute4Me::rename_route(const std::string& route_id, const std::string& route_name)
+{
+    Json::Value fields(Json::objectValue);
+    fields["route_id"] = route_id;
+    fields["route_name"] = route_name;
+    return request_legacy_route_form(false, fields);
+}
+
+int CRoute4Me::export_route_legacy(const std::string& route_id, const std::string& format)
+{
+    Json::Value fields(Json::objectValue);
+    fields["route_id"] = route_id;
+    fields["strExportFormat"] = format;
+    return request_legacy_route_form(true, fields);
+}
+
+int CRoute4Me::request_legacy_route_form(bool raw_export, const Json::Value& fields)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    m_err_code = 0;
+    m_err_msg.clear();
+    if (m_key.empty()) {
+        m_err_msg = "expect an API key";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string form;
+    for (auto it = fields.begin(); it != fields.end(); ++it) {
+        const auto value = it->asString();
+        if (value.empty()) {
+            m_err_msg = "expect a nonempty route ID and name or export format";
+            return m_err_code = ERR_PARAM;
+        }
+        std::string encoded;
+        if (!encode_url_component(m_curl, value, encoded)) {
+            m_err_msg = "cannot encode route form value";
+            return m_err_code = ERR_CURL;
+        }
+        if (!form.empty()) form += '&';
+        // Both callers provide fixed ASCII field names.
+        form += it.name() + "=" + encoded;
+    }
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    if (!raw_export) query["format"] = "json";
+    const char* url = raw_export ? "https://api.route4me.com/actions/route/export_current_route.php"
+                                : "https://api.route4me.com/actions/route/rename_route.php";
+    if (!perform_request(REQ_POST, url, query, body, nullptr, nullptr, !raw_export,
+                          raw_export ? JsonResponseMode::raw : JsonResponseMode::strict, &form)) return m_err_code;
+    if (!raw_export) {
+        const Json::Value& reply = m_json_resp;
+        if (!reply.isObject() || !reply["success"].isBool()) {
+            m_err_msg = "expect a boolean route rename success";
+            return m_err_code = ERR_JSON;
+        }
+        if (!reply["success"].asBool()) {
+            m_err_msg = "route rename failed";
+            return m_err_code = ERR_API;
+        }
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::export_route_v5(const std::string& route_id, const std::string& format,
                               bool all_custom_fields, const std::vector<std::string>& columns)
 {
@@ -4822,6 +4960,27 @@ int CRoute4Me::asset_tracking(const char *id)
     return m_err_code;
 }
 
+int CRoute4Me::find_asset_route_raw(const std::string& query)
+{
+    // The caller can pass a reference to the previous raw response or error.
+    const bool missing_input = m_key.empty() || query.empty();
+    Json::Value params(Json::objectValue);
+    params["query"] = query;
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    m_err_msg.clear();
+    if (missing_input) {
+        m_err_msg = "an API key and asset route query are required";
+        return m_err_code = ERR_PARAM;
+    }
+    params["api_key"] = m_key;
+    if (!validate(params)) return m_err_code;
+    Json::Value body;
+    perform_request(REQ_GET, "https://api.route4me.com/api/asset/find_route.php", params, body,
+                    nullptr, nullptr, false, JsonResponseMode::raw, nullptr, "");
+    return m_err_code;
+}
+
 int CRoute4Me::get_device_location(const char *route_id, int start_date, int end_date,
                                    const char *period, bool last_position, const char *format)
 {
@@ -5332,6 +5491,76 @@ int CRoute4Me::request_oa_report_settings(ReqType method, const std::string& use
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_telematics_connections(const Json::Value& pagination)
+{
+    // Pagination may refer to a field in the last parsed response.
+    Json::Value query(pagination);
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (!query.isObject()) {
+        m_err_msg = "expect a pagination object for OA connections";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        const auto name = it.name();
+        if (name != "offset" && name != "limit") {
+            m_err_msg = "unknown OA connection pagination field";
+            return m_err_code = ERR_PARAM;
+        }
+        if (it->type() != Json::intValue && it->type() != Json::uintValue) {
+            m_err_msg = "OA connection pagination fields must be integers";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        *it = it->asString();
+    }
+    return read_oa_connections("https://oa.route4me.com/api/v1/user/telematics-connections", query, Json::arrayValue);
+}
+
+int CRoute4Me::get_oa_participant_telematics_connection(const std::string& participant_id,
+                                                       const std::string& connection_id)
+{
+    // Either ID may be the subclass-visible raw response buffer.
+    const bool missing_id = participant_id.empty() || connection_id.empty();
+    std::string participant, connection;
+    const bool encoded = !missing_id && m_curl && encode_path_segment(m_curl, participant_id, participant) &&
+                         encode_path_segment(m_curl, connection_id, connection);
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (missing_id) {
+        m_err_msg = "supply the OA participant and connection IDs";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!encoded) {
+        m_err_msg = "cannot encode OA participant connection IDs";
+        return m_err_code = ERR_CURL;
+    }
+    const std::string url = "https://oa.route4me.com/api/v1/user/participants/" + participant +
+                            "/telematics-connection/" + connection;
+    Json::Value query(Json::objectValue);
+    return read_oa_connections(url, query, Json::objectValue);
+}
+
+int CRoute4Me::read_oa_connections(const std::string& url, Json::Value& query, Json::ValueType data_type)
+{
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for OA connections";
+        return m_err_code = ERR_PARAM;
+    }
+    m_err_msg.clear();
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    Json::Value body;
+    if (!perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr, true,
+                         JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    const auto& reply = m_json_resp;
+    if (!reply.isObject() || reply["data"].type() != data_type) {
+        m_err_msg = "unexpected OA telematics connection response envelope";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_system_algos()
 {
     m_json_resp = Json::Value();
@@ -5498,6 +5727,86 @@ int CRoute4Me::get_oa_depots(const std::string& member_id, const std::string& al
     return request_oa_depots("", query);
 }
 
+static bool make_arg(CURL* curl, const char* url, const Json::Value& props, std::string& ret,
+                     bool include_empty_strings = false);
+
+int CRoute4Me::get_oa_gps_track_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("gps-track/received", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_analysis_session_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("analysis-session/created", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_depot_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("depot/detected", from_ts, trim_ts, filters, {"group_field", "distinct"});
+}
+
+int CRoute4Me::get_oa_route_creation_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("route/created", from_ts, trim_ts, filters, {"algorithm_type"});
+}
+
+int CRoute4Me::get_oa_route_destination_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("route-destination/created", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_stop_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("stop/detected", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_telematics_connection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts, const Json::Value& filters)
+{
+    return get_oa_grouped_statistics("telematic-connection/created", from_ts, trim_ts, filters);
+}
+
+int CRoute4Me::get_oa_grouped_statistics(const char* resource, Json::Int64 from_ts, Json::Int64 trim_ts,
+                                         const Json::Value& filters, std::initializer_list<const char*> extra_fields)
+{
+    Json::Value query(filters);
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (!validate(query)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for OA statistics";
+        return m_err_code = ERR_PARAM;
+    }
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        const auto name = it.name();
+        if (name != "group_period" && name != "filter_name" && name != "filter_value" &&
+            std::find(extra_fields.begin(), extra_fields.end(), name) == extra_fields.end()) {
+            m_err_msg = "unknown filter for this OA statistics resource";
+            return m_err_code = ERR_PARAM;
+        }
+        if (!it->isString()) {
+            m_err_msg = "OA statistics filters must be strings";
+            return m_err_code = ERR_PARAM_TP;
+        }
+    }
+    query["api_key"] = m_key;
+    query["from_ts"] = std::to_string(from_ts);
+    query["trim_ts"] = std::to_string(trim_ts);
+    const std::string url = std::string("https://oa.route4me.com/api/v1/statistics/") + resource + "/count-grouped";
+    std::string request_url;
+    if (!make_arg(m_curl, url.c_str(), query, request_url, true)) {
+        m_err_msg = "cannot encode OA statistics filters";
+        return m_err_code = ERR_CURL;
+    }
+    Json::Value body, no_query(Json::objectValue);
+    if (!request_json(REQ_GET, request_url.c_str(), no_query, body, JsonResponseMode::strict)) return m_err_code;
+    const auto& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isArray()) {
+        m_err_msg = "expected grouped OA statistics with a data array";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_depot(const std::string& depot_id)
 {
     m_json_resp = Json::Value();
@@ -5532,6 +5841,116 @@ int CRoute4Me::request_oa_depots(const std::string& depot_id, Json::Value& query
     const Json::Value& reply = m_json_resp;
     if (!reply.isObject() || (depot_id.empty() ? !reply["data"].isArray() : !reply["data"].isObject())) {
         m_err_msg = "unexpected OA depot response envelope";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
+int CRoute4Me::get_oa_user_member_devices(const Json::Value& filters)
+{
+    return request_oa_device_read(OADeviceRead::all_devices, "", filters);
+}
+
+int CRoute4Me::get_oa_member_devices(Json::Int64 member_id, const Json::Value& filters)
+{
+    return request_oa_device_read(OADeviceRead::member_devices, std::to_string(member_id), filters);
+}
+
+int CRoute4Me::get_oa_member_device(const std::string& device_id, const Json::Value& filters)
+{
+    return request_oa_device_read(OADeviceRead::device, device_id, filters);
+}
+
+int CRoute4Me::get_oa_member_device_track(const std::string& device_id)
+{
+    return request_oa_device_read(OADeviceRead::track, device_id, Json::Value(Json::objectValue));
+}
+
+int CRoute4Me::get_oa_member_device_stop(const std::string& device_id, const std::string& stop_timestamp)
+{
+    return request_oa_device_read(OADeviceRead::stop, device_id, Json::Value(Json::objectValue), stop_timestamp);
+}
+
+int CRoute4Me::request_oa_device_read(OADeviceRead operation, std::string identifier, const Json::Value& filters,
+                                      std::string stop_timestamp)
+{
+    // Inputs can refer to the previous parsed reply or the protected raw buffer.
+    Json::Value query(filters);
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    m_err_code = 0;
+    m_err_msg.clear();
+    if (m_key.empty() || (operation != OADeviceRead::all_devices && identifier.empty())) {
+        m_err_msg = "supply an API key and a nonempty member or device ID";
+        return m_err_code = ERR_PARAM;
+    }
+    if (operation == OADeviceRead::stop && stop_timestamp.empty()) {
+        m_err_msg = "supply a nonempty OA device stop timestamp";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!query.isObject()) {
+        m_err_msg = "expect an OA device filter object";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    const bool collection = operation == OADeviceRead::all_devices || operation == OADeviceRead::member_devices;
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        const std::string name = it.name();
+        const bool search = collection && name == "search";
+        const bool integer = name == "offset" || (collection && name == "limit") ||
+            name == "created_time_from_ts" || name == "created_time_trim_ts" ||
+            name == "last_moved_at_from_ts" || name == "last_moved_at_trim_ts" ||
+            name == "last_position_received_from_ts" || name == "last_position_received_trim_ts" ||
+            (operation == OADeviceRead::all_devices && name == "member_id");
+        if (!search && !integer) {
+            m_err_msg = "unknown filter for this OA device read";
+            return m_err_code = ERR_PARAM;
+        }
+        if (search ? !it->isString() : (it->type() != Json::intValue && it->type() != Json::uintValue)) {
+            m_err_msg = "OA device search must be a string and numeric filters must be integers";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        if (integer)
+            *it = it->type() == Json::uintValue ? std::to_string(it->asUInt64()) : std::to_string(it->asInt64());
+    }
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://oa.route4me.com/api/v1/user/members");
+    if (operation == OADeviceRead::all_devices) {
+        url += "/devices";
+    } else {
+        std::string encoded;
+        if (!encode_path_segment(m_curl, identifier, encoded)) {
+            m_err_msg = "cannot encode OA member or device ID";
+            return m_err_code = ERR_CURL;
+        }
+        if (operation == OADeviceRead::member_devices) {
+            url += "/" + encoded + "/devices";
+        } else {
+            url += "/devices/" + encoded;
+            if (operation == OADeviceRead::track)
+                url += "/track";
+            if (operation == OADeviceRead::stop) {
+                if (!encode_path_segment(m_curl, stop_timestamp, encoded)) {
+                    m_err_msg = "cannot encode OA device stop timestamp";
+                    return m_err_code = ERR_CURL;
+                }
+                url += "/stops/" + encoded;
+            }
+        }
+    }
+    Json::Value body;
+    if (!perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr,
+                         true, JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (operation == OADeviceRead::stop && reply.isObject() && reply["error"].isString()) {
+        m_err_msg = "OA device stop lookup returned an error";
+        return m_err_code = ERR_API;
+    }
+    const bool valid = operation == OADeviceRead::track ? reply.isArray() :
+        reply.isObject() && (operation == OADeviceRead::stop ? reply["data"].isObject() : reply["data"].isArray());
+    if (!valid) {
+        m_err_msg = "unexpected OA member-device response shape";
         return m_err_code = ERR_JSON;
     }
     return m_err_code;
@@ -6020,6 +6439,48 @@ int CRoute4Me::get_vehicle_track_v5(const char* vehicle_id, const Json::Value& o
     const std::string url = std::string(vehicles_v5) + "/" + encoded + "/track";
     Json::Value body;
     request_json(REQ_GET, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
+int CRoute4Me::get_latest_vehicle_locations_v5(const std::vector<std::string>& vehicle_ids)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for vehicle locations";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string encoded;
+    if (!encode_url_component(m_curl, m_key, encoded)) {
+        m_err_msg = "cannot encode vehicle locations API key";
+        return m_err_code = ERR_CURL;
+    }
+    // Build the repeated ids[] parameters in order; a JSON object cannot retain duplicate keys.
+    std::string url = std::string(vehicles_v5) + "/location?api_key=" + encoded;
+    for (const std::string& id : vehicle_ids) {
+        if (id.empty()) {
+            m_err_msg = "expect a nonempty vehicle ID";
+            return m_err_code = ERR_PARAM;
+        }
+        if (!encode_url_component(m_curl, id, encoded)) {
+            m_err_msg = "cannot encode vehicle ID";
+            return m_err_code = ERR_CURL;
+        }
+        url += "&ids%5B%5D=";
+        url += encoded;
+    }
+    Json::Value body;
+    if (!perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr, true,
+                         JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isArray()) {
+        m_err_msg = "expected a vehicle locations response with a data array";
+        return m_err_code = ERR_JSON;
+    }
     return m_err_code;
 }
 
@@ -6717,7 +7178,7 @@ void CRoute4Me::cleanup()
 }
 
 // make full URL from api entry point and parameters
-static bool make_arg(CURL *curl, const char *url, const Json::Value& props, std::string& ret)
+static bool make_arg(CURL *curl, const char *url, const Json::Value& props, std::string& ret, bool include_empty_strings)
 {
     ret = url;
     bool first = true;
@@ -6751,7 +7212,7 @@ static bool make_arg(CURL *curl, const char *url, const Json::Value& props, std:
             default:
                 val = "";
             }
-            if(val.length() > 0)
+            if (!val.empty() || (include_empty_strings && v.isString()))
             {
                 const char *end = nullptr;
                 const char *name = it.memberName(&end);
@@ -6867,6 +7328,149 @@ bool same_https_origin(const char *original, const char *target)
 }
 } // namespace
 
+static CURLcode add_mime_part(curl_mime* form, const char* name, const char* value, size_t size, bool file)
+{
+    curl_mimepart* part = curl_mime_addpart(form);
+    if (!part) return CURLE_OUT_OF_MEMORY;
+    const CURLcode named = curl_mime_name(part, name);
+    if (named != CURLE_OK) return named;
+    if (!value) return CURLE_BAD_FUNCTION_ARGUMENT;
+    return file ? curl_mime_filedata(part, value) : curl_mime_data(part, value, size);
+}
+
+int CRoute4Me::create_depot_simulation(const std::string& depots_file, const std::string& locations_file,
+                                      const Json::Value& fields)
+{
+    auto fail = [&](int code, const char* message) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+        m_err_msg = message;
+        return m_err_code = code;
+    };
+    if (m_key.empty() || depots_file.empty() || locations_file.empty() ||
+        depots_file.find('\0') != std::string::npos || locations_file.find('\0') != std::string::npos)
+        return fail(ERR_PARAM, "supply an API key and two nonempty CSV file paths without null bytes");
+    if (!fields.isObject()) return fail(ERR_PARAM, "supply a simulation fields object");
+    if (!m_curl) return fail(ERR_CURL, "cannot init curl lib");
+
+    // A caller can reuse the preceding response for paths or fields. libcurl copies them before transfer.
+    std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
+    if (!form) return fail(ERR_CURL, "cannot allocate depot simulation form");
+    CURLcode result = add_mime_part(form.get(), "simulation.api_key", m_key.data(), m_key.size(), false);
+    if (result == CURLE_OK)
+        result = add_mime_part(form.get(), "simulation.depots", depots_file.c_str(), depots_file.size(), true);
+    if (result == CURLE_OK)
+        result = add_mime_part(form.get(), "simulation.locations", locations_file.c_str(), locations_file.size(), true);
+
+    static constexpr std::initializer_list<std::string_view> text_fields = {
+        "fuel", "miles", "work_days", "cost_per_vehicle_per_hour", "cost_per_driver_per_hour",
+        "labor_peak_season", "hours", "drivers", "avg_time", "peak_season_start", "peak_season_stop",
+        "vehicle_cost_per_time_period", "departure_day", "departure_time", "name"
+    };
+    for (auto it = fields.begin(); result == CURLE_OK && it != fields.end(); ++it) {
+        const auto name = it.name();
+        if (std::find(text_fields.begin(), text_fields.end(), name) == text_fields.end())
+            return fail(ERR_PARAM, "unknown depot simulation field");
+        if (!it->isString()) return fail(ERR_PARAM_TP, "depot simulation field values must be strings");
+        const char* begin = nullptr;
+        const char* end = nullptr;
+        const bool has_data = it->getString(&begin, &end);
+        const std::string wire_name = "simulation." + name;
+        result = add_mime_part(form.get(), wire_name.c_str(), has_data ? begin : "",
+                               has_data ? static_cast<size_t>(end - begin) : 0, false);
+    }
+    if (result != CURLE_OK) return fail(ERR_CURL, curl_easy_strerror(result));
+
+    m_err_code = 0;
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue), body;
+    perform_request(REQ_POST, "https://apps.route4me.com/depots/api/v0.1/optimization/", query, body,
+                    form.get(), nullptr, true, JsonResponseMode::json_value, nullptr, "");
+    return m_err_code;
+}
+
+int CRoute4Me::update_simulation_depot(const std::string& depot_id, const Json::Value& fields)
+{
+    return put_depot_form("depot", depot_id, fields,
+                          {"name", "cost_per_driver_per_hour", "cost_per_vehicle_per_hour", "onetime_fee", "recurring_fee"}, "name");
+}
+
+int CRoute4Me::update_depot_simulation_job(const std::string& job_id, const Json::Value& fields)
+{
+    return put_depot_form("job", job_id, fields, {"fuel_cost_per_gallon", "annual_inflation", "miles_per_gallon"});
+}
+
+int CRoute4Me::put_depot_form(const char* resource, const std::string& id, const Json::Value& fields,
+                             std::initializer_list<const char*> allowed_fields, const char* required_field)
+{
+    // Values may refer to our previous parsed response. Stage the fields before clearing it.
+    auto fail = [&](int code, const char* message) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+        m_err_msg = message;
+        return m_err_code = code;
+    };
+    Json::Value query(Json::objectValue), body;
+    if (!validate(query)) return m_err_code;
+    if (id.empty() || m_key.empty() || !fields.isObject())
+        return fail(ERR_PARAM, "supply an API key, depot or job ID and form fields");
+    if (required_field && !fields.isMember(required_field))
+        return fail(ERR_PARAM, "the depot update requires a name");
+    std::string encoded;
+    if (!encode_path_segment(m_curl, id, encoded)) return fail(ERR_CURL, "cannot encode depot service ID");
+    const std::string url = std::string("https://apps.route4me.com/depots/api/v0.1/") + resource + "/" + encoded;
+    std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
+    if (!form) return fail(ERR_CURL, "cannot allocate depot service form");
+    CURLcode result = add_mime_part(form.get(), "api_key", m_key.data(), m_key.size(), false);
+    for (auto it = fields.begin(); it != fields.end() && result == CURLE_OK; ++it) {
+        const auto name = it.name();
+        if (std::find(allowed_fields.begin(), allowed_fields.end(), name) == allowed_fields.end())
+            return fail(ERR_PARAM, "unknown field for this depot service update");
+        if (!it->isString())
+            return fail(ERR_PARAM_TP, "depot service form values must be strings");
+        const char* begin = nullptr;
+        const char* end = nullptr;
+        const bool has_data = it->getString(&begin, &end);
+        result = add_mime_part(form.get(), name.c_str(), has_data ? begin : "",
+                               has_data ? static_cast<size_t>(end - begin) : 0, false);
+    }
+    if (result != CURLE_OK) return fail(ERR_CURL, curl_easy_strerror(result));
+    perform_request(REQ_PUT, url.c_str(), query, body, form.get(), nullptr, false,
+                    JsonResponseMode::raw, nullptr, "");
+    return m_err_code;
+}
+
+int CRoute4Me::update_account_geofence_settings(const std::string& type, const std::string& size,
+                                               const std::string& time_on_site)
+{
+    auto fail = [&](int code, const char* message) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+        m_err_msg = message;
+        return m_err_code = code;
+    };
+    if (m_key.empty()) return fail(ERR_PARAM, "an API key is required for account geofence settings");
+    if (!m_curl) return fail(ERR_CURL, "cannot init curl lib");
+    std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
+    if (!form) return fail(ERR_CURL, "cannot allocate geofence settings form");
+
+    // A field may borrow the prior response or error. Stage all three before clearing it.
+    const std::pair<const char*, const std::string*> fields[] = {
+        {"geofence_type", &type}, {"geofence_size", &size}, {"geofence_time_on_site", &time_on_site}
+    };
+    for (const auto& [name, value] : fields) {
+        const CURLcode result = add_mime_part(form.get(), name, value->data(), value->size(), false);
+        if (result != CURLE_OK) return fail(ERR_CURL, curl_easy_strerror(result));
+    }
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    m_err_code = 0;
+    m_err_msg.clear();
+    perform_request(REQ_POST, "https://api.route4me.com/actions/myAccount_settings_action.php", query, body,
+                    form.get(), nullptr, false, JsonResponseMode::raw, nullptr, "");
+    return m_err_code;
+}
+
 int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields)
 {
     return post_form(url, props, fields, JsonResponseMode::normal);
@@ -6887,16 +7491,7 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
     for (const FormField& field : fields) {
         if (result != CURLE_OK)
             break;
-        curl_mimepart *part = curl_mime_addpart(form.get());
-        result = part ? curl_mime_name(part, field.name) : CURLE_OUT_OF_MEMORY;
-        if (result == CURLE_OK) {
-            if (!field.value)
-                result = CURLE_BAD_FUNCTION_ARGUMENT;
-            else if (field.kind == FormValue::file)
-                result = curl_mime_filedata(part, field.value);
-            else
-                result = curl_mime_data(part, field.value, CURL_ZERO_TERMINATED);
-        }
+        result = add_mime_part(form.get(), field.name, field.value, CURL_ZERO_TERMINATED, field.kind == FormValue::file);
     }
     if (result != CURLE_OK) {
         m_err_msg = curl_easy_strerror(result);
@@ -6935,7 +7530,8 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
                                 JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header)
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
-    const bool strict_json_response = mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count ||
+    const bool strict_200 = mode == JsonResponseMode::strict_200;
+    const bool strict_json_response = strict_200 || mode == JsonResponseMode::strict || mode == JsonResponseMode::destination_count ||
                                       mode == JsonResponseMode::json_value || mode == JsonResponseMode::dictionary;
     const bool report_download = mode == JsonResponseMode::report_download;
     const bool raw_response = mode == JsonResponseMode::raw || report_download;
@@ -7024,7 +7620,10 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             case REQ_DELETE:
             case REQ_PUT:
                 set(CURLOPT_CUSTOMREQUEST, verb == REQ_PUT ? "PUT" : "DELETE");
-                set(CURLOPT_POSTFIELDS, payload.c_str());
+                if (form && verb == REQ_PUT)
+                    set(CURLOPT_MIMEPOST, form);
+                else
+                    set(CURLOPT_POSTFIELDS, payload.c_str());
                 break;
             case REQ_PATCH:
                 set(CURLOPT_CUSTOMREQUEST, "PATCH");
@@ -7045,7 +7644,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     };
 
     CURLcode res = transfer(method, req.c_str());
-    if (res == CURLE_OK && method == REQ_PUT) {
+    if (res == CURLE_OK && method == REQ_PUT && !strict_200) {
         long status = 0;
         res = curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &status);
         if (res == CURLE_OK && (status == 301 || status == 302 || status == 303 ||
@@ -7080,7 +7679,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
         }
         m_raw_resp.swap(body);
         const bool job_result_available = mode == JsonResponseMode::job_status && status == 303;
-        if ((status < 200 || status >= 300) && !job_result_available) {
+        if ((strict_200 && status != 200) || ((status < 200 || status >= 300) && !job_result_available)) {
             m_err_code = ERR_HTTP;
             m_err_msg = "HTTP status " + std::to_string(status);
             return false;

@@ -8,11 +8,13 @@ int main(int argc, char** argv)
 {
     const std::string action = argc > 1 ? argv[1] : "";
     const bool exportFile = action == "export" && argc == 4 && *argv[2] && *argv[3];
-    if (!(exportFile || (action == "users" && argc == 2) ||
+    const bool findAsset = action == "find-asset" && argc == 4 && *argv[2] && *argv[3];
+    if (!(exportFile || findAsset || (action == "users" && argc == 2) ||
           ((action == "history" || action == "raw" || action == "search-users") && argc == 3 && *argv[2]))) {
         std::cout << "Usage: GPSTracking history FILTERS.json | raw FILTERS.json | users | search-users QUERY\n"
                   << "       GPSTracking export FILTERS.json OUTPUT_FILE\n"
-                  << "Set ROUTE4ME_API_KEY. A successful export overwrites OUTPUT_FILE.\n";
+                  << "       GPSTracking find-asset QUERY OUTPUT_FILE\n"
+                  << "Set ROUTE4ME_API_KEY. File output overwrites OUTPUT_FILE on HTTP success.\n";
         return argc == 1 ? 0 : 1;
     }
     Json::Value filters(Json::objectValue);
@@ -37,6 +39,8 @@ int main(int argc, char** argv)
         CRoute4Me sdk(key);
         if (exportFile)
             result = sdk.export_tracking_history_v5(filters);
+        else if (findAsset)
+            result = sdk.find_asset_route_raw(argv[2]);
         else if (action == "history")
             result = sdk.get_device_location_history(filters);
         else if (action == "raw")
@@ -46,13 +50,13 @@ int main(int argc, char** argv)
         else
             result = sdk.search_user_locations(argv[2]);
         if (result == 0) {
-            if (exportFile) {
+            if (exportFile || findAsset) {
                 const auto bytes = sdk.get_raw_resp();
                 std::ofstream output(argv[3], std::ios::binary);
                 output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
                 output.close();
                 if (!output) {
-                    std::cerr << "Could not write the tracking export.\n";
+                    std::cerr << "Could not write the output file.\n";
                     result = 1;
                 }
             } else if (action == "raw") {

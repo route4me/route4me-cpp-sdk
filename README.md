@@ -576,11 +576,19 @@ available. HTTP errors, empty replies and malformed or ambiguous JSON are
 rejected. The existing member and detected status methods keep their original
 request paths and response behavior.
 
+The Go SDK also documents a PUT to `https://www.route4me.com/api/route/mark_address_visited.php`.
+Use `mark_address_visited_put(route_id, address_id[, member_id])` to mark
+a destination visited. It sends `is_visited=1` and `format=json` in the
+query with an empty JSON object in the body. A positive member ID is optional.
+The method expects HTTP 200 and a boolean `status` in the response.
+[Go request implementation](https://github.com/route4me/route4me-go-sdk/blob/725323655d28f11dfdd58fa0ae76a93db9989994/routing/routing.go#L127-L145)
+
 The `DestinationStatusVariants` example requires an explicit operation and
 changes the destination once. Without arguments it only prints usage:
 
 ```text
 DestinationStatusVariants visited-action ROUTE_ID ADDRESS_ID true MEMBER_ID
+DestinationStatusVariants visited-put ROUTE_ID ADDRESS_ID
 DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID false
 DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID true MEMBER_ID
 DestinationStatusVariants visited-get ROUTE_ID ADDRESS_ID true MEMBER_ID
@@ -699,6 +707,26 @@ Create, update and delete change account data. Without arguments the example
 only prints usage. Hosted CI builds it and runs offline request tests with
 synthetic credentials, sharing the simulated transport with the order-field
 regressions. No provider calls are made by the tests.
+
+## Updating simulation depots and jobs
+
+`DepotUpdate depot ID FIELDS.json` and `DepotUpdate job ID FIELDS.json` send
+multipart PUT requests with `ROUTE4ME_API_KEY` in the form. Supply string
+values to preserve the spelling of amounts and rates. A depot update requires
+`name` and accepts `cost_per_driver_per_hour`, `cost_per_vehicle_per_hour`,
+`onetime_fee` and `recurring_fee`. A job update accepts `fuel_cost_per_gallon`,
+`annual_inflation` and `miles_per_gallon`. The SDK preserves successful response
+bytes in `get_raw_resp()`. The published service description gives HTTP 200 for
+both updates and leaves the success body unspecified.
+
+## Submitting a depot simulation with CSV files
+
+Set `ROUTE4ME_API_KEY` and run `DepotSimulation DEPOTS.csv LOCATIONS.csv FIELDS.json`
+to submit the two CSV files in one multipart request. In `FIELDS.json`, use
+unprefixed names and string values, such as `{"name":"Weekday simulation","hours":"8"}`.
+The SDK sends those text fields as `simulation.name` and `simulation.hours`.
+Read the returned job identifier from `sdk.get_json_resp()["result"]["job"]`.
+The file formats and other simulation fields are shown in the [pinned CSV simulation example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Depot%20API/optimization_simulation_create.bat).
 
 ## Address book groups
 
@@ -945,6 +973,13 @@ Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
 `OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
 offline request/error/reuse fixtures and the example's no-argument usage.
 
+Use `OAStatistics RESOURCE FROM_TS TRIM_TS` to read grouped counts for GPS
+tracks, analysis sessions, detected depots, routes, destinations, detected stops
+and telematics connections. Run it without arguments to list the resource names.
+Each SDK method accepts optional string filters `group_period`, `filter_name`
+and `filter_value`. Depot counts also accept `group_field` and `distinct`.
+Route creation accepts `algorithm_type`. The response retains the `data` array.
+
 Download an OA member analysis report with
 `download_oa_analysis_report(member_id, from_ts, trim_ts, format)` or compare
 routes with `download_oa_routes_comparison_report(analyzed_route_id, format)`.
@@ -981,6 +1016,21 @@ Set `ROUTE4ME_API_KEY` and run `OASystemAlgos list`. No arguments print usage
 without a request. Hosted CI checks the example's usage and offline synthetic
 requests, including reuse after an OA administrator-token call. The existing
 OA API-key management methods below retain their separate authentication.
+
+`get_oa_telematics_connections(pagination)` reads
+`https://oa.route4me.com/api/v1/user/telematics-connections`, while
+`get_oa_participant_telematics_connection(participant_id, connection_id)` reads
+`/api/v1/user/participants/{id}/telematics-connection/{id}` on the same host.
+Both send GET requests with the constructor's API key in the query. For a list,
+supply any integer `offset` or `limit` you need, for example `{"offset":0,"limit":10}`.
+Read the complete reply with `get_json_resp()`. Its `data` field holds an array
+for a list and an object for a single connection.
+[List request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_telematics_connections_get.sh),
+[participant connection request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_telematics_connection_get.sh).
+
+Set `ROUTE4ME_API_KEY` and run `OAConnectionReads list [PAGINATION.json]` or
+`OAConnectionReads get PARTICIPANT_ID CONNECTION_ID`. The example prints a
+count or completion message because a connection record can contain credentials.
 
 OA administrators can call `get_oa_api_keys(oa_token, offset, limit)` and
 `create_oa_api_key(oa_token, user_id)` on the OA service. Omit both pagination
@@ -1091,6 +1141,52 @@ The example reports only completion or an error code, since gateway responses ca
 contain credentials. CI runs only its no-argument usage path; offline request tests use
 synthetic tokens and never contact Route4Me or a telematics provider.
 
+## OA member devices
+
+These methods read devices, tracks, and stops with the constructor's API key.
+Each call makes one GET request to `https://oa.route4me.com/api/v1/user/`.
+
+| Method | Path | JSON result |
+| --- | --- | --- |
+| `get_oa_user_member_devices(filters)` | `members/devices` | Object with a `data` array |
+| `get_oa_member_devices(member_id, filters)` | `members/{member_id}/devices` | Object with a `data` array |
+| `get_oa_member_device(device_id, filters)` | `members/devices/{device_id}` | Object with a `data` array |
+| `get_oa_member_device_track(device_id)` | `members/devices/{device_id}/track` | Array of track points |
+| `get_oa_member_device_stop(device_id, stop_timestamp)` | `members/devices/{device_id}/stops/{stop_timestamp}` | Object with a `data` object |
+
+The all-members and member-scoped lists accept an optional JSON object. Use `search` for a device alias or
+external ID. An empty string omits the search filter. Use integer `offset` and
+`limit` for pagination. Timestamp filters
+use integer Unix seconds. The supported pairs are `created_time_from_ts` and
+`created_time_trim_ts`, `last_moved_at_from_ts` and `last_moved_at_trim_ts`,
+and `last_position_received_from_ts` and `last_position_received_trim_ts`.
+The all-members list also accepts an integer `member_id` filter. The scoped
+list takes its member ID as a signed 64-bit argument. A track lookup takes a
+nonempty string device ID. Read the full result with `get_json_resp()`.
+[All-member filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_members_devices.json),
+[member filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_devices.json),
+[track request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_track.sh).
+
+For a single device, the optional filter object accepts `offset` and the six
+timestamp bounds above. Its `data` field is an array even when the request
+identifies one device. A stop lookup takes two nonempty strings. Pass the stop
+timestamp as received so its text survives URL encoding. The response remains
+available through `get_json_resp()`.
+[Device filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_device.json),
+[device reply](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_RESPONSE.json),
+[stop request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_stop.sh).
+
+Set `ROUTE4ME_API_KEY` and use one of the following commands. The example
+prints a count for device and track reads or a confirmation for a stop.
+
+```text
+OAMemberDevices list [FILTERS.json]
+OAMemberDevices member MEMBER_ID [FILTERS.json]
+OAMemberDevices device DEVICE_ID [FILTERS.json]
+OAMemberDevices track DEVICE_ID
+OAMemberDevices stop DEVICE_ID STOP_TIMESTAMP
+```
+
 ## Vendor catalogs
 
 The vendor catalog methods use `https://telematics.route4me.com/api/vendors.php`:
@@ -1136,6 +1232,16 @@ contact["cached_lat"] = 38.0;
 contact["cached_lng"] = -77.0;
 contact["member_id"] = Json::Int64(12345);
 int result = sdk.add_address_book_contacts(contact);
+```
+
+To send the same positive integer `member_id` in both the query and the
+contact body, pass the contact above to
+`sdk.create_address_book_contact_for_member_v4(contact)`. The service checks
+the caller's permissions. The command-line example reads the contact object
+from a file.
+
+```bash
+./build/test/AddressBookOperations create-for-member CONTACT.json
 ```
 
 `search_address_book_contacts(filters)` accepts a JSON object with optional
@@ -1357,6 +1463,19 @@ at `/datafeed/session/validate_session.php`. A successful request can return
 With `ROUTE4ME_API_KEY` and `ROUTE4ME_SESSION_GUID` set, run
 `MemberReads session MEMBER_ID` to print the authentication result.
 
+## Account geofence settings
+
+`update_account_geofence_settings(type, size, time_on_site)` sends the three
+supplied strings as multipart fields named `geofence_type`, `geofence_size`
+and `geofence_time_on_site` with the constructor API key. The service's
+example uses `POST /actions/myAccount_settings_action.php`. A return value
+of zero means the server returned HTTP 2xx. Use `get_raw_resp()` for the
+exact reply, which may be empty. [Account settings request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/UseCase/DynamicArrivalAndDepartureTimes/geofence_setting.bat)
+
+To submit an update, set `ROUTE4ME_API_KEY` and run
+`AccountGeofenceSettings set TYPE SIZE TIME_ON_SITE`. Run the example
+without arguments to display usage.
+
 ## Account profile and preferred unit
 
 `get_account_profile_v5()` reads `GET /modules/api/v5.0/profile-api` and returns
@@ -1537,7 +1656,7 @@ LocationCustomerLists customers REQUEST.json
 Running without arguments only prints usage. Hosted CI builds the example and
 runs offline request/response regressions using synthetic credentials.
 
-## Location data, clustering and export-column reads (v5)
+## Location data, clustering and exports (v5)
 
 These methods send one unchanged JSON object with POST and the constructor API
 key in the query to `https://wh.route4me.com/modules/api/v5.0/address-book/locations/`:
@@ -1570,10 +1689,14 @@ adding defaults, requesting further pages or changing coordinates.
 Complete responses remain available through `get_json_resp()` and
 `get_raw_resp()`. Only the documented root object/array form is required; optional
 model fields are not synthesized. HTTP failures, empty bodies, malformed or
-ambiguous JSON and API `errors` return SDK errors. These calls read data or
-metadata; they do not start an export or follow returned links. The separate
-`locations/export` operation is not implemented here: its exact asynchronous
-response status/body contract still needs confirmation.
+ambiguous JSON and API `errors` return SDK errors.
+
+To submit an export, call `export_locations_v5(options)`. It sends one POST to
+`locations/export` with the supplied JSON object, including any format, filename,
+columns and filters. Read `status`, `jobId`, `location` and `data` through
+`get_json_resp()`. The SDK copies the final response's `X-Job-Id` and `Location`
+header values when present. A 202 response may have an empty body. The service
+generates the export in the background. [Production request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Locations/export_locations.sh) · [Export example](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Locations/ExportLocations.cs#L76-L92)
 
 Set `ROUTE4ME_API_KEY` and supply an object file, for example
 `{"filters":{"search_query":""},"page":1,"per_page":10}`:
@@ -1584,6 +1707,7 @@ LocationReads clusters REQUEST.json
 LocationReads heatmap REQUEST.json
 LocationReads territories REQUEST.json
 LocationReads export-columns REQUEST.json
+LocationReads start-export EXPORT_REQUEST.json
 ```
 
 No arguments prints usage only. Hosted CI builds the example and runs synthetic,
@@ -1864,6 +1988,7 @@ GPSTracking raw FILTERS.json
 GPSTracking export FILTERS.json OUTPUT_FILE
 GPSTracking users
 GPSTracking search-users "Driver name"
+GPSTracking find-asset QUERY OUTPUT_FILE
 ```
 
 `export_tracking_history_v5(filters)` reads the v5 tracking history file
@@ -1879,10 +2004,11 @@ An open-ended range can omit `end_date`. For raw CSV output, add `"format":"csv"
 and select `raw`. Named periods include `today`, `yesterday`, `thismonth`,
 `7days`, `14days`, `30days`, `60days`, `90days` and `all_time`.
 
-The existing `get_device_location()` and `asset_tracking()` behavior is unchanged.
-These additions do not implement vehicle locations, a route-specific user filter,
-or the separate asset-route lookup. CI builds the example, checks its no-argument
-usage and exercises offline request/response fixtures with dummy credentials.
+`find_asset_route_raw(query)` sends the supplied nonempty query and the constructor
+API key to `GET /api/asset/find_route.php`. A zero return code means the service
+returned HTTP 2xx. Read the exact response bytes with `get_raw_resp()`. The service
+example saves them to a file. The `find-asset` command does the same, including for
+an empty reply. [Asset route lookup example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/UseCase/NotifyTrackingInfo/asset_tracking.bat)
 
 ## Vehicle records and pages
 
@@ -1952,11 +2078,20 @@ including empty results. HTTP failures, empty responses, malformed or ambiguous
 JSON and API `errors` return SDK errors. Neither method polls jobs or follows
 response locations. Existing vehicle methods keep their behavior.
 
+`get_latest_vehicle_locations_v5(vehicle_ids)` reads the latest reported
+locations with `GET /modules/api/v5.0/vehicles/location`. Omit the vector to
+request all visible vehicles, or pass one or more nonempty vehicle IDs. Each
+ID is sent as a separate `ids[]` query parameter with the constructor API key.
+The JSON response includes a `data` array with fields such as `vehicle_id`,
+`activity_timestamp`, `lat` and `lng`. Use `get_json_resp()` to read the full
+response. [Production vehicle locations request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/get_vehicle_locations.sh).
+
 Set `ROUTE4ME_API_KEY` and select an action:
 
 ```text
 VehicleTracking track VEHICLE_ID [OPTIONS.json]
 VehicleTracking search DATA.json
+VehicleTracking locations [VEHICLE_ID ...]
 ```
 
 An options file can contain `{"start":"2026-01-01","end":"2026-01-02"}`.
@@ -3113,6 +3248,42 @@ Only `save-columns` changes saved data; it reports status instead of printing
 the response. Other actions print JSON. No arguments print usage without a
 request. Hosted offline fixtures exercise all eight operations and their error
 and reuse paths with simulated transfers and dummy credentials.
+
+### Legacy route form actions
+
+`rename_route(route_id, route_name)` sends one URL-encoded POST to
+`https://api.route4me.com/actions/route/rename_route.php`. The body contains
+`route_id` and `route_name`; the query contains the constructor API key and
+`format=json`. The [Java request](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/RoutingManager.java#L265)
+and [response model](https://github.com/route4me/route4me-java-sdk/blob/40e714958b7eddff351ec92de58939f24fb47974/src/main/java/com/route4me/sdk/services/routing/RouteRenamedStatus.java)
+define this contract; the [official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/rename_route.sh)
+confirms the same production URL and form fields. A boolean `success` is
+required: false returns `ERR_API`; a missing/nonboolean value returns `ERR_JSON`.
+The complete response remains available through the response accessors.
+
+`export_route_legacy(route_id, format)` follows the
+[Python export request](https://github.com/route4me/route4me-python-sdk/blob/ba72e2f1bc3a0e63f921b3ab6212cccac027b6fc/route4me/route.py#L388):
+POST `https://api.route4me.com/actions/route/export_current_route.php` with
+URL-encoded `route_id` and `strExportFormat` in the body and constructor key in
+the query. It returns the response bytes in `get_raw_resp()` and leaves parsed
+JSON null, including for an empty successful export. Python marks this legacy
+operation deprecated and recommends its v5 export; the existing C++
+`export_route_v5` remains a separate method with its own path and fields.
+No endpoint alias or live-service availability is inferred from these sources.
+
+Both methods reject empty required strings, encode reserved/UTF-8/NUL bytes,
+and check HTTP failures. Neither retries a request. Set `ROUTE4ME_API_KEY` and
+choose an explicit action:
+
+```sh
+./build/test/LegacyRouteForms rename ROUTE_ID "New route name"
+./build/test/LegacyRouteForms export ROUTE_ID csv route.csv
+```
+
+Rename changes the selected route's name. Export writes the returned bytes to
+the supplied file. No arguments print usage without a request. The offline
+fixture checks the exact forms, response handling, error recovery and reuse
+with existing JSON, raw and job requests; no provider calls are needed.
 
 ### More examples
 
