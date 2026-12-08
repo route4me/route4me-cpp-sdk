@@ -773,6 +773,20 @@ public:
 
     /** Retrieve depot addresses. On success get_json_resp() holds the server JSON. */
     int get_address_book_depots_v5();
+
+    /** Read depot-service resources on apps.route4me.com. Job views and job file downloads
+     * use the supplied job ID. The jobs directory, item lookup and routes use the account key.
+     * Use get_raw_resp() for file downloads. Other reads return parsed JSON.
+     */
+    int get_depot_service_docs();
+    int get_depot_service_channel();
+    int list_depot_simulation_jobs();
+    int get_depot_simulation_job(const std::string& job_id, const std::string& page = "");
+    int view_depot_simulation_job(const std::string& job_id, const std::string& page = "");
+    int download_depot_simulation_job(const std::string& job_id);
+    int get_depot_simulation_routes(const std::string& depot_id);
+    /** Delete one depot simulation job. Success is an empty HTTP 204. */
+    int delete_depot_simulation_job(const std::string& job_id);
     /** Read the status of an address book job once using its nonempty ID.
     * The envelope also exposes the runningTime header in seconds as a string.
     * HTTP 303 exposes the result location and final job state (processed or failed).
@@ -1822,6 +1836,9 @@ private:
     int get_automatic_territories_job(const char* operation, const char* job_id);
     int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
+    enum class DepotReply { object, array, file, deleted };
+    int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
+                              const std::string& page = "");
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
     enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download };
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,

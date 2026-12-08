@@ -329,6 +329,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME SaveGeocodedRequestTest COMMAND SaveGeocodedRequestTest)
 
+            add_executable(DepotServiceRequestTest DepotServiceRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DepotServiceRequestTest PRIVATE route4me)
+            target_link_options(DepotServiceRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DepotServiceRequestTest COMMAND DepotServiceRequestTest)
+
             add_executable(DestinationStatusVariantsRequestTest DestinationStatusVariantsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(DestinationStatusVariantsRequestTest PRIVATE route4me)
             target_link_options(DestinationStatusVariantsRequestTest PRIVATE "${curl_wrap_flags}"
@@ -939,6 +945,13 @@ target_link_libraries(V4MemberWrite PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME V4MemberWriteUsage COMMAND V4MemberWrite)
     set_tests_properties(V4MemberWriteUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: V4MemberWrite")
+endif()
+
+add_executable(DepotService DepotService.cpp)
+target_link_libraries(DepotService PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DepotServiceUsage COMMAND DepotService)
+    set_tests_properties(DepotServiceUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DepotService")
 endif()
 
 ADD_EXECUTABLE(ValidateSession ValidateSession.cpp)
