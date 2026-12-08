@@ -115,6 +115,21 @@ bool existingOperations(CRoute4Me& sdk)
     if (sdk.update_address("r /&", "5000000000", addressBody) != 0 || addressBody != originalAddressBody ||
         !matches("PUT", address + "?api_key=key%26value&route_destination_id=5000000000&route_id=r%20%2F%26", addressBody)) return false;
 
+    const auto statusUrl = address + "?api_key=key%26value&route_destination_id=stop%2F7&route_id=r%20%2F%26";
+    Json::Value expectedResponse;
+    expectedResponse["extension"]["labels"].append("retained");
+    response = R"({"extension":{"labels":["retained"]}})";
+    for (bool departed : {true, false}) {
+        Json::Value flags(Json::objectValue);
+        flags["is_visited"] = true;
+        flags["is_departed"] = departed;
+        const auto originalFlags = flags;
+        const auto before = transfers;
+        if (sdk.update_address("r /&", "stop/7", flags) != 0 || transfers != before + 1 ||
+            flags != originalFlags || !matches("PUT", statusUrl, originalFlags) ||
+            sdk.get_json_resp() != expectedResponse || sdk.get_raw_resp() != response) return false;
+    }
+
     response = "{\"route_id\":\"r\",\"tracking_history\":[]}";
     Json::Value query(Json::objectValue);
     query["route_id"] = "r /&";
