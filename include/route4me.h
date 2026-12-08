@@ -1232,10 +1232,20 @@ public:
     */
     int get_oa_member_devices(Json::Int64 member_id, const Json::Value& filters = Json::Value(Json::objectValue));
 
+    /** Read one OA device with optional integer offset and timestamp bounds.
+     * Preserves the complete response object with its data array.
+     */
+    int get_oa_member_device(const std::string& device_id, const Json::Value& filters = Json::Value(Json::objectValue));
+
     /** Read a device track as a complete JSON array. The nonempty device ID is
     * encoded as one path component; no timestamp filters or follow-up calls are added.
     */
     int get_oa_member_device_track(const std::string& device_id);
+
+    /** Read one OA device stop. Both nonempty strings are encoded as separate
+     * path components. Preserves the complete response object with its data object.
+     */
+    int get_oa_member_device_stop(const std::string& device_id, const std::string& stop_timestamp);
 
     /** Read planned, actual or combined data from the OA route-data proxy.
      * Planned data uses a route ID; actual/combined use an analyzed-route ID.
@@ -1977,8 +1987,9 @@ private:
     int request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
                                  const Json::Value& options, bool allow_time_range);
     int add_oa_analysis_options(Json::Value& query, const Json::Value& options, bool allow_time_range);
-    enum class OADeviceRead { all_devices, member_devices, track };
-    int request_oa_device_read(OADeviceRead operation, std::string identifier, const Json::Value& filters);
+    enum class OADeviceRead { all_devices, member_devices, track, device, stop };
+    int request_oa_device_read(OADeviceRead operation, std::string identifier, const Json::Value& filters,
+                               std::string stop_timestamp = {});
     int request_oa_route_data(const char* kind, const std::string& id);
     int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
                                    const Json::Value& timestamps, bool single);

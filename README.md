@@ -1143,16 +1143,18 @@ synthetic tokens and never contact Route4Me or a telematics provider.
 
 ## OA member devices
 
-These methods read devices and track points with the constructor's API key.
+These methods read devices, tracks, and stops with the constructor's API key.
 Each call makes one GET request to `https://oa.route4me.com/api/v1/user/`.
 
 | Method | Path | JSON result |
 | --- | --- | --- |
 | `get_oa_user_member_devices(filters)` | `members/devices` | Object with a `data` array |
 | `get_oa_member_devices(member_id, filters)` | `members/{member_id}/devices` | Object with a `data` array |
+| `get_oa_member_device(device_id, filters)` | `members/devices/{device_id}` | Object with a `data` array |
 | `get_oa_member_device_track(device_id)` | `members/devices/{device_id}/track` | Array of track points |
+| `get_oa_member_device_stop(device_id, stop_timestamp)` | `members/devices/{device_id}/stops/{stop_timestamp}` | Object with a `data` object |
 
-Both lists accept an optional JSON object. Use `search` for a device alias or
+The all-members and member-scoped lists accept an optional JSON object. Use `search` for a device alias or
 external ID. An empty string omits the search filter. Use integer `offset` and
 `limit` for pagination. Timestamp filters
 use integer Unix seconds. The supported pairs are `created_time_from_ts` and
@@ -1165,13 +1167,24 @@ nonempty string device ID. Read the full result with `get_json_resp()`.
 [member filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_devices.json),
 [track request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_track.sh).
 
+For a single device, the optional filter object accepts `offset` and the six
+timestamp bounds above. Its `data` field is an array even when the request
+identifies one device. A stop lookup takes two nonempty strings. Pass the stop
+timestamp as received so its text survives URL encoding. The response remains
+available through `get_json_resp()`.
+[Device filters](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_member_device.json),
+[device reply](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_RESPONSE.json),
+[stop request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Devices/User_member_device_stop.sh).
+
 Set `ROUTE4ME_API_KEY` and use one of the following commands. The example
-prints the number of devices or track points returned.
+prints a count for device and track reads or a confirmation for a stop.
 
 ```text
 OAMemberDevices list [FILTERS.json]
 OAMemberDevices member MEMBER_ID [FILTERS.json]
+OAMemberDevices device DEVICE_ID [FILTERS.json]
 OAMemberDevices track DEVICE_ID
+OAMemberDevices stop DEVICE_ID STOP_TIMESTAMP
 ```
 
 ## Vendor catalogs

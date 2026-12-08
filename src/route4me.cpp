@@ -5838,12 +5838,23 @@ int CRoute4Me::get_oa_member_devices(Json::Int64 member_id, const Json::Value& f
     return request_oa_device_read(OADeviceRead::member_devices, std::to_string(member_id), filters);
 }
 
+int CRoute4Me::get_oa_member_device(const std::string& device_id, const Json::Value& filters)
+{
+    return request_oa_device_read(OADeviceRead::device, device_id, filters);
+}
+
 int CRoute4Me::get_oa_member_device_track(const std::string& device_id)
 {
     return request_oa_device_read(OADeviceRead::track, device_id, Json::Value(Json::objectValue));
 }
 
-int CRoute4Me::request_oa_device_read(OADeviceRead operation, std::string identifier, const Json::Value& filters)
+int CRoute4Me::get_oa_member_device_stop(const std::string& device_id, const std::string& stop_timestamp)
+{
+    return request_oa_device_read(OADeviceRead::stop, device_id, Json::Value(Json::objectValue), stop_timestamp);
+}
+
+int CRoute4Me::request_oa_device_read(OADeviceRead operation, std::string identifier, const Json::Value& filters,
+                                      std::string stop_timestamp)
 {
     // Inputs can refer to the previous parsed reply or the protected raw buffer.
     Json::Value query(filters);
@@ -5855,14 +5866,19 @@ int CRoute4Me::request_oa_device_read(OADeviceRead operation, std::string identi
         m_err_msg = "supply an API key and a nonempty member or device ID";
         return m_err_code = ERR_PARAM;
     }
+    if (operation == OADeviceRead::stop && stop_timestamp.empty()) {
+        m_err_msg = "supply a nonempty OA device stop timestamp";
+        return m_err_code = ERR_PARAM;
+    }
     if (!query.isObject()) {
         m_err_msg = "expect an OA device filter object";
         return m_err_code = ERR_PARAM_TP;
     }
+    const bool collection = operation == OADeviceRead::all_devices || operation == OADeviceRead::member_devices;
     for (auto it = query.begin(); it != query.end(); ++it) {
         const std::string name = it.name();
-        const bool search = name == "search";
-        const bool integer = name == "offset" || name == "limit" ||
+        const bool search = collection && name == "search";
+        const bool integer = name == "offset" || (collection && name == "limit") ||
             name == "created_time_from_ts" || name == "created_time_trim_ts" ||
             name == "last_moved_at_from_ts" || name == "last_moved_at_trim_ts" ||
             name == "last_position_received_from_ts" || name == "last_position_received_trim_ts" ||
@@ -5889,14 +5905,33 @@ int CRoute4Me::request_oa_device_read(OADeviceRead operation, std::string identi
             m_err_msg = "cannot encode OA member or device ID";
             return m_err_code = ERR_CURL;
         }
-        url += operation == OADeviceRead::track ? "/devices/" + encoded + "/track" : "/" + encoded + "/devices";
+        if (operation == OADeviceRead::member_devices) {
+            url += "/" + encoded + "/devices";
+        } else {
+            url += "/devices/" + encoded;
+            if (operation == OADeviceRead::track)
+                url += "/track";
+            if (operation == OADeviceRead::stop) {
+                if (!encode_path_segment(m_curl, stop_timestamp, encoded)) {
+                    m_err_msg = "cannot encode OA device stop timestamp";
+                    return m_err_code = ERR_CURL;
+                }
+                url += "/stops/" + encoded;
+            }
+        }
     }
     Json::Value body;
     if (!perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr,
                          true, JsonResponseMode::strict, nullptr, ""))
         return m_err_code;
     const Json::Value& reply = m_json_resp;
-    if (operation == OADeviceRead::track ? !reply.isArray() : (!reply.isObject() || !reply["data"].isArray())) {
+    if (operation == OADeviceRead::stop && reply.isObject() && reply["error"].isString()) {
+        m_err_msg = "OA device stop lookup returned an error";
+        return m_err_code = ERR_API;
+    }
+    const bool valid = operation == OADeviceRead::track ? reply.isArray() :
+        reply.isObject() && (operation == OADeviceRead::stop ? reply["data"].isObject() : reply["data"].isArray());
+    if (!valid) {
         m_err_msg = "unexpected OA member-device response shape";
         return m_err_code = ERR_JSON;
     }
