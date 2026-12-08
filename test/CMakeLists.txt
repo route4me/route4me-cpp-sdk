@@ -317,6 +317,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME VehicleTrackingRequestTest COMMAND VehicleTrackingRequestTest)
 
+            add_executable(LatestVehicleLocationsRequestTest LatestVehicleLocationsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(LatestVehicleLocationsRequestTest PRIVATE route4me)
+            target_link_options(LatestVehicleLocationsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME LatestVehicleLocationsRequestTest COMMAND LatestVehicleLocationsRequestTest)
+
             add_executable(RouteOperationsRequestTest RouteOperationsRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteOperationsRequestTest PRIVATE route4me)
             target_link_options(RouteOperationsRequestTest PRIVATE "${curl_wrap_flags}"

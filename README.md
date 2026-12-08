@@ -1927,11 +1927,20 @@ including empty results. HTTP failures, empty responses, malformed or ambiguous
 JSON and API `errors` return SDK errors. Neither method polls jobs or follows
 response locations. Existing vehicle methods keep their behavior.
 
+`get_latest_vehicle_locations_v5(vehicle_ids)` reads the latest reported
+locations with `GET /modules/api/v5.0/vehicles/location`. Omit the vector to
+request all visible vehicles, or pass one or more nonempty vehicle IDs. Each
+ID is sent as a separate `ids[]` query parameter with the constructor API key.
+The JSON response includes a `data` array with fields such as `vehicle_id`,
+`activity_timestamp`, `lat` and `lng`. Use `get_json_resp()` to read the full
+response. [Production vehicle locations request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Vehicles/get_vehicle_locations.sh).
+
 Set `ROUTE4ME_API_KEY` and select an action:
 
 ```text
 VehicleTracking track VEHICLE_ID [OPTIONS.json]
 VehicleTracking search DATA.json
+VehicleTracking locations [VEHICLE_ID ...]
 ```
 
 An options file can contain `{"start":"2026-01-01","end":"2026-01-02"}`.

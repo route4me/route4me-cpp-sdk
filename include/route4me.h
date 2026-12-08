@@ -1581,6 +1581,11 @@ public:
     int get_vehicle_track_v5(const char* vehicle_id);
     int get_vehicle_track_v5(const char* vehicle_id, const Json::Value& options);
 
+    /** Read the latest v5 vehicle locations. An empty list requests all locations.
+     * Each supplied vehicle ID must be nonempty. The response contains a data array.
+     */
+    int get_latest_vehicle_locations_v5(const std::vector<std::string>& vehicle_ids = {});
+
     /** Search v5 vehicles with an unchanged JSON object containing vehicle_ids,
      * lat and lng. The service validates fields; the response is a vehicle array.
      */
