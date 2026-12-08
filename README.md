@@ -782,6 +782,54 @@ replaces it. If the group was created solely for this lookup, delete it
 with `delete_address_book_group_v4` after consuming the results, including
 when the lookup fails. Keep the ID if deletion fails so the caller can retry.
 
+## Proof-of-delivery workflows
+
+These methods use `https://wh.route4me.com/modules/api/v5.0/workflows`
+with the constructor API key in the query:
+
+| Method | Request |
+| --- | --- |
+| `create_pod_workflow(data)` | POST collection with the supplied JSON object |
+| `get_pod_workflows()` / `get_pod_workflows(options)` | GET one page from the collection |
+| `get_pod_workflow(guid)` | GET `/{guid}` |
+| `update_pod_workflow(guid, data)` | PUT `/{guid}` with the supplied JSON object |
+| `delete_pod_workflow(guid)` | DELETE `/{guid}` with no body |
+
+The [Node resource](https://github.com/route4me/route4me-nodejs-sdk/blob/16eea06670dda25fd48e630a18daf045b59c3d93/src/resources/proof-of-delivery-workflow.js),
+[PHP endpoint constant](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/Enum/Endpoint.php)
+and [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/PodWorkflowManagerV5.cs)
+agree on these five operations. The historical `/pod-workflows` and `/api.v5`
+catalog labels are not separate supported routes. Item GUIDs must be nonempty;
+they are encoded as one path component, preserving caller text.
+
+Create/update bodies are copied unchanged, including `workflow_id`,
+`root_member_id`, `is_enabled`, `is_default`, `title`, `done_actions`,
+`failed_actions`, nested action options and additional fields. The service
+validates workflow field requirements. The path GUID does not replace a
+`workflow_id` in the caller's body.
+
+List options are integer `per_page`, string `cursor` and `search_query`, and
+`order_by` as an array of two-string pairs such as
+`[["title","asc"],["last_updated_timestamp","desc"]]`. Sort pairs use indexed
+query names, preserving their order and duplicates. Full-width integers are
+not narrowed; the service validates limits and sort directions. Other option
+names are rejected, and an `api_key` option cannot override the constructor
+key. The SDK does not follow `next_page_cursor` automatically.
+
+Create/get/update preserve the full object with its `data` object; listing
+preserves its `data` array, cursor, counts and other fields. DELETE follows the
+.NET `StatusResponse` model: boolean `status: true` succeeds, false returns
+`ERR_API`, and missing or non-boolean status returns `ERR_JSON`. Complete
+responses remain available through the usual accessors. Empty replies, HTTP
+errors and malformed JSON remain failures; no empty-204 contract or automatic
+retry is inferred.
+
+Set `ROUTE4ME_API_KEY` and run `PodWorkflows list [OPTIONS.json]`, `get GUID`,
+`create WORKFLOW.json`, `update GUID WORKFLOW.json` or `delete GUID`.
+Writes require the corresponding explicit command; the example does not run a
+create/update/delete sequence automatically. No arguments print usage only.
+Hosted regressions use the shared offline transport, with no provider calls.
+
 ## Operational Assessment reads and API keys
 
 `detect_oa_stops(trace_data)` sends a vehicle trace to `POST /api/v1/stops/detect`
@@ -884,9 +932,26 @@ body. They use strict HTTP/JSON/API errors and reject a response with the wrong
 data envelope. No links are followed or additional pages requested. These OA
 reads are distinct from `get_address_book_depots_v5()`.
 
+The `OAAnalysisReads` example supports `monitor START LENGTH TS_FROM TS_TO`,
+`report REPORT_ID`, `member MEMBER_ID`, `original ROUTE_ID` and
+`analyzed ROUTE_ID`. These OA GET requests use `ROUTE4ME_API_KEY` and preserve
+the full JSON object in `get_json_resp()`. Report and summary calls accept an
+optional object with integer flags `show_savings`, `show_business_summary`,
+`show_location_analysis_summary`, `show_location_analysis` and
+`show_detailed_routes_analysis`. Member and original-route summaries also accept
+`from_ts` and `trim_ts`.
+
 Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
 `OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
 offline request/error/reuse fixtures and the example's no-argument usage.
+
+Download an OA member analysis report with
+`download_oa_analysis_report(member_id, from_ts, trim_ts, format)` or compare
+routes with `download_oa_routes_comparison_report(analyzed_route_id, format)`.
+Both accept CSV and XLS. Member reports also accept PDF. Pass lowercase format
+names and read the bytes with `get_raw_resp()`. With `ROUTE4ME_API_KEY` set,
+`OAAnalysisDownloads member MEMBER_ID FROM_TS TRIM_TS xls` and
+`OAAnalysisDownloads compare ANALYZED_ROUTE_ID csv` print the download size.
 
 OA report settings use the constructor API key and the OA `/api/v1/report/settings/`
 endpoint. Run `OAReportSettings get USER_ID` to read settings, `create SETTINGS.json`
@@ -930,6 +995,15 @@ of returned records. `OAApiKeys create USER_ID` issues a real key when run
 with authorized credentials and prints only the outcome.
 [OA list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/ApiKeys_get_list.sh)
 and [OA create example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/Apikeys_apikey_create.sh).
+
+## Depot service
+
+The `DepotService` example lists its commands with no arguments. It reads the
+depot API description, channel, jobs, job views, routes and job downloads on
+`apps.route4me.com`. Use `get_raw_resp()` for downloaded bytes and
+`get_json_resp()` for the JSON reads. Set `ROUTE4ME_API_KEY` for the job list,
+individual job lookup, depot routes or deletion. `DepotService delete JOB_ID`
+deletes the job and expects an empty HTTP 204.
 
 ## Telematics gateway
 
@@ -1294,6 +1368,12 @@ output argument unchanged.
 
 Set `ROUTE4ME_API_KEY` and run `AccountProfile profile` to print the member IDs
 and profile unit, or `AccountProfile owner-unit` for the owner setting.
+
+To expire a member session, set `ROUTE4ME_SESSION_GUID` and run
+`AccountProfile expire-session USER_ID` with the account API key. The method
+`expire_member_session(session_guid, user_id)` requests JSON from the legacy
+session endpoint and preserves the service reply without assuming a success
+envelope. The example prints only whether the request completed.
 The example selects individual profile fields because the full response can
 include an API key.
 
@@ -2217,6 +2297,56 @@ a conversion. Choose `replace_existing_breaks` deliberately: true requests
 replacement of existing breaks. The example prints only status, and without
 arguments only usage. Hosted offline fixtures cover every listed type, response
 errors and request reuse with dummy credentials and simulated transport.
+
+### Route filtering and insertion lookup
+
+`get_routes_by_filter_v51(body)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.1/routes`. Put filters, timezone,
+ordering and pagination in the object. The complete object response with its
+`data` array, page links, metadata and route IDs is retained. This is distinct
+from the v5.0 route collection/list and webapi endpoints.
+
+`lookup_routes_for_new_destination_v5(body)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.0/routes/lookup-for-new-destination`.
+It returns a candidate array with predicted insertion metrics. It does not
+insert a destination or choose a candidate automatically. Supply the location,
+insertion mode and ranking options, using a scheduled date or explicit route
+IDs as appropriate. Both methods copy the whole object unchanged, add only the
+constructor key in the query, and leave field/range validation to the service.
+No defaults, automatic pagination or follow-up writes are added.
+
+The pinned [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs)
+and [request models](https://github.com/route4me/route4me-net-core/tree/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5)
+define these two distinct operations. Java's timezone route search and dynamic
+insertion lookup use the same respective paths. Official cURL
+[filter](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/get_routes_by_timezone.sh)
+and [lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/lookup_route_for_new_destination.sh)
+requests confirm JSON bodies and API-key query authentication.
+
+`RouteFilterLookup` prints usage without arguments. To explicitly submit a query,
+set `ROUTE4ME_API_KEY` and select one action:
+
+```sh
+./build/test/RouteFilterLookup filter FILTER.json
+./build/test/RouteFilterLookup lookup LOOKUP.json
+```
+
+For example, `FILTER.json` can contain:
+
+```json
+{"filters":{"schedule_date":["2030-01-01","2030-01-31"]},"timezone":"UTC","page":1,"per_page":30,"order_by":[["route_created_unix","desc"]]}
+```
+
+And `LOOKUP.json` can contain:
+
+```json
+{"route_info_server":"v5","scheduled_for":"2030-01-01","lat":39.96,"lng":-83.01,"insert_mode":"optimal_anywhere","recommend_by":"duration","lookup_results_limit":5}
+```
+
+Both calls use strict HTTP/JSON handling, preserve complete raw/parsed replies,
+and reject an unexpected response shape. `RouteFilterLookupRequestTest` uses
+the shared simulated transport for request/body preservation, errors and reuse;
+hosted checks also build the example and exercise its usage without a key.
 
 ### V5 route lists and datatables
 
