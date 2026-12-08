@@ -1532,6 +1532,13 @@ public:
     /** Read all user locations, preserving the service's JSON response. */
     int get_user_locations();
 
+    /** Read account locations once and select positions with this exact route ID.
+     * matches receives an independent array of member records with matching tracking
+     * positions. Member arrays keep their order and keyed members use lexical order.
+     * On error matches is null. The response getters retain the unfiltered reply.
+     */
+    int get_user_locations_for_route(const char* route_id, Json::Value& matches);
+
     /** Search user locations by a nonempty member ID, name or email query. */
     int search_user_locations(const char* query);
 
@@ -2063,7 +2070,8 @@ private:
     int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
                               const std::string& page = "");
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect, optional_json };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect, optional_json, json_value_200 };
+    int read_user_locations(JsonResponseMode mode);
     int check_destination_status();
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);

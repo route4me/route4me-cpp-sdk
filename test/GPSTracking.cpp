@@ -9,9 +9,11 @@ int main(int argc, char** argv)
     const std::string action = argc > 1 ? argv[1] : "";
     const bool exportFile = action == "export" && argc == 4 && *argv[2] && *argv[3];
     const bool findAsset = action == "find-asset" && argc == 4 && *argv[2] && *argv[3];
-    if (!(exportFile || findAsset || (action == "users" && argc == 2) ||
+    const bool routeUsers = action == "route-users" && argc == 3 && *argv[2];
+    if (!(exportFile || findAsset || routeUsers || (action == "users" && argc == 2) ||
           ((action == "history" || action == "raw" || action == "search-users") && argc == 3 && *argv[2]))) {
         std::cout << "Usage: GPSTracking history FILTERS.json | raw FILTERS.json | users | search-users QUERY\n"
+                  << "       GPSTracking route-users ROUTE_ID\n"
                   << "       GPSTracking export FILTERS.json OUTPUT_FILE\n"
                   << "       GPSTracking find-asset QUERY OUTPUT_FILE\n"
                   << "Set ROUTE4ME_API_KEY. File output overwrites OUTPUT_FILE on HTTP success.\n";
@@ -37,6 +39,7 @@ int main(int argc, char** argv)
     int result;
     {
         CRoute4Me sdk(key);
+        Json::Value matches;
         if (exportFile)
             result = sdk.export_tracking_history_v5(filters);
         else if (findAsset)
@@ -47,6 +50,8 @@ int main(int argc, char** argv)
             result = sdk.get_device_location_history_raw(filters);
         else if (action == "users")
             result = sdk.get_user_locations();
+        else if (routeUsers)
+            result = sdk.get_user_locations_for_route(argv[2], matches);
         else
             result = sdk.search_user_locations(argv[2]);
         if (result == 0) {
@@ -63,7 +68,7 @@ int main(int argc, char** argv)
                 const auto& raw = sdk.get_raw_resp();
                 std::cout.write(raw.data(), static_cast<std::streamsize>(raw.size()));
             } else
-                std::cout << Json::StyledWriter().write(sdk.get_json_resp());
+                std::cout << Json::StyledWriter().write(routeUsers ? matches : sdk.get_json_resp());
         } else
             std::cerr << "Location request failed with SDK error " << result << '\n';
     }

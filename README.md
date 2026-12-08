@@ -2197,6 +2197,15 @@ a nonempty member ID, name or email string. These methods and JSON history
 preserve the service's JSON structure in `get_json_resp()` and report HTTP,
 malformed/empty JSON and API `errors` responses as SDK errors.
 
+`get_user_locations_for_route(route_id, matches)` makes one account-wide GET to
+`/api/track/view_user_locations.php` with only the constructor's `api_key` in
+the query. It selects member records locally and keeps only tracking positions
+whose `route_id` exactly matches the supplied nonempty ID. On success, the
+caller owns an independent `matches` array, which is empty when no positions
+match. The SDK keeps the full account response in `get_json_resp()` and
+`get_raw_resp()`. The `route-users` example prints only the matches.
+See the [official C SDK implementation](https://github.com/route4me/route4me-c-sdk/pull/285).
+
 Set `ROUTE4ME_API_KEY` and select a read action:
 
 ```text
@@ -2204,6 +2213,7 @@ GPSTracking history FILTERS.json
 GPSTracking raw FILTERS.json
 GPSTracking export FILTERS.json OUTPUT_FILE
 GPSTracking users
+GPSTracking route-users ROUTE_ID
 GPSTracking search-users "Driver name"
 GPSTracking find-asset QUERY OUTPUT_FILE
 ```
