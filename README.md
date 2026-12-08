@@ -3324,6 +3324,23 @@ The example reports only the request outcome. Running without arguments prints
 usage without a request. Hosted offline tests use simulated transfers and dummy
 credentials to cover both writes, response preservation, errors and handle reuse.
 
+### Move addresses to a route
+
+`move_addresses_from_route(target_route_id, route)` sends the complete route
+object as a single JSON PUT to `https://api.route4me.com/api.v4/route.php`.
+The query carries the API key and the target route ID. The service receives the
+addresses in the supplied order, including their sequence numbers, depot flags
+and any additional fields. Read the updated route through `get_json_resp()` or
+the original response through `get_raw_resp()`. A redirect returns an HTTP error.
+
+Set `ROUTE4ME_API_KEY` and run
+`./build/test/RouteDestinationWrites move TARGET_ROUTE_ID BODY.json`. For example,
+`BODY.json` can contain
+
+```json
+{"addresses":[{"route_destination_id":123,"sequence_no":1,"is_depot":false}]}
+```
+
 ### Existing route query variants
 
 The existing `get_route_directions`, `get_route_path_points` and `get_route`

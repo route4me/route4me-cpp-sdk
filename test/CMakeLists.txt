@@ -515,6 +515,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteDestinationWriteRequestTest COMMAND RouteDestinationWriteRequestTest)
 
+            add_executable(RouteAddressMoveRequestTest RouteAddressMoveRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteAddressMoveRequestTest PRIVATE route4me)
+            target_link_options(RouteAddressMoveRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteAddressMoveRequestTest COMMAND RouteAddressMoveRequestTest)
+
             add_executable(RouteCustomDataRequestTest RouteCustomDataRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(RouteCustomDataRequestTest PRIVATE route4me)
             target_link_options(RouteCustomDataRequestTest PRIVATE "${curl_wrap_flags}"

@@ -184,6 +184,12 @@ public:
     */
     int remove_address_from_route(const char* route_id, const char* destination_id);
 
+    /** Move addresses to the target route with a V4 route JSON update. Supply
+     * the complete caller-defined route object, including ordered addresses and
+     * extension fields. Read the updated route with get_json_resp().
+     */
+    int move_addresses_from_route(const std::string& target_route_id, Json::Value route);
+
     /** Remove one destination from the specified route via the v4 route endpoint.
      * Returns zero when the service confirms deletion with a boolean deleted field.
      */
