@@ -1858,6 +1858,9 @@ public:
     */
     int get_telematics_gateway_connections(const char* api_token);
 
+    /** Read one production gateway connection. A successful JSON null means no connection was found. */
+    int get_telematics_gateway_connection(const char* api_token, const char* connection_token);
+
     /** Read vehicle information with the telematics API token. Lists and tracks
      * return arrays, and the individual vehicle read returns an object.
      */

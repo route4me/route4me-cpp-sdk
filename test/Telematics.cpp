@@ -10,7 +10,7 @@ static void usage()
 {
     std::cout << "Usage: Telematics register MEMBER_ID\n"
               << "       Telematics register-vendor MEMBER_ID true|false\n"
-              << "       Telematics list|gateway-list|get|delete|vendors-info\n"
+              << "       Telematics list|gateway-list|gateway-get|get|delete|vendors-info\n"
               << "       Telematics list-v5 [PAGE PER_PAGE]\n"
               << "       Telematics errors PAGE LIMIT\n"
               << "       Telematics info-vehicles | info-vehicle VEHICLE_ID | info-track VEHICLE_ID\n"
@@ -18,7 +18,7 @@ static void usage()
               << "       Telematics create|update|sync JSON_FILE\n"
               << "Register, register-vendor, list-v5 and sync use ROUTE4ME_API_KEY. Other modes use ROUTE4ME_TELEMATICS_API_TOKEN.\n"
               << "List-v5 can filter by ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
-              << "Get, update, delete and gateway vehicle modes also use ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
+              << "Get, gateway-get, update, delete and gateway vehicle modes also use ROUTE4ME_TELEMATICS_CONNECTION_TOKEN.\n"
               << "Register, register-vendor, create, update, delete, sync and gateway-resync change account data.\n";
 }
 
@@ -35,14 +35,15 @@ int main(int argc, char** argv)
     const std::string operation = argc > 1 ? argv[1] : "";
     const bool hasBody = operation == "create" || operation == "update" || operation == "sync";
     const bool gatewayVehicle = operation == "gateway-vehicles" || operation == "gateway-locations" || operation == "gateway-resync";
-    const bool needsConnection = operation == "get" || operation == "update" || operation == "delete" || gatewayVehicle;
+    const bool gatewayGet = operation == "gateway-get";
+    const bool needsConnection = operation == "get" || gatewayGet || operation == "update" || operation == "delete" || gatewayVehicle;
     const bool registerVendor = operation == "register-vendor" && argc == 4 &&
         (std::string_view(argv[3]) == "true" || std::string_view(argv[3]) == "false");
     const bool listV5 = operation == "list-v5" && (argc == 2 || argc == 4);
     const bool needsKey = operation == "register" || registerVendor || operation == "sync" || listV5;
     const bool infoList = operation == "info-vehicles" && argc == 2;
     const bool infoItem = (operation == "info-vehicle" || operation == "info-track") && argc == 3 && *argv[2];
-    if (!(((operation == "list" || operation == "gateway-list" || operation == "get" || operation == "delete" || operation == "vendors-info" || gatewayVehicle) && argc == 2) ||
+    if (!(((operation == "list" || operation == "gateway-list" || gatewayGet || operation == "get" || operation == "delete" || operation == "vendors-info" || gatewayVehicle) && argc == 2) ||
           ((operation == "register" || hasBody) && argc == 3) || (operation == "errors" && argc == 4) ||
           infoList || infoItem || registerVendor || listV5)) {
         usage();
@@ -104,6 +105,8 @@ int main(int argc, char** argv)
             result = sdk.get_telematics_connections_v5(connectionPage, perPage, connection && *connection ? connection : nullptr);
         else if (operation == "gateway-list")
             result = sdk.get_telematics_gateway_connections(token);
+        else if (gatewayGet)
+            result = sdk.get_telematics_gateway_connection(token, connection);
         else if (infoList)
             result = sdk.get_telematics_info_vehicles(token);
         else if (operation == "info-vehicle")
@@ -136,6 +139,8 @@ int main(int argc, char** argv)
             std::cout << sdk.get_json_resp()["data"].size() << " error records on page " << page << '\n';
         else if (result == 0 && listV5)
             std::cout << sdk.get_json_resp().size() << '\n';
+        else if (result == 0 && gatewayGet)
+            std::cout << (sdk.get_json_resp().isNull() ? "Connection not found.\n" : "Connection found.\n");
         else if (result == 0 && operation == "gateway-resync")
             std::cout << "Vehicle resync request acknowledged; completion was not polled.\n";
         else if (result == 0)

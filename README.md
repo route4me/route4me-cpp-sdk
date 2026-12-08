@@ -1140,6 +1140,13 @@ production gateway, `https://production-api-telematics.route4me.com/api/connecti
 using the same token query authentication. Choose `gateway-list` in the example
 to call this endpoint instead of the v4 connection list.
 
+`get_telematics_gateway_connection(api_token, connection_token)` reads one
+connection from the same gateway. It sends the connection token as one encoded
+URL path segment and the API token in the query. The reply is a JSON object or
+JSON `null`. Set `ROUTE4ME_TELEMATICS_API_TOKEN` and
+`ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`, then run `Telematics gateway-get`.
+The example prints whether the connection was found.
+
 `get_telematics_connections_v5(page, per_page, connection_token)` reads one
 page from `GET https://wh.route4me.com/modules/api/v5.0/telematics/connections`
 using the constructor's API key. Pages start at 1 and `per_page` accepts 1 to
