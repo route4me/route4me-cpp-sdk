@@ -183,12 +183,22 @@ The existing methods also support route tracking history (`get_route` with
 page of routes (`get_multiple_routes`, limit 10 and offset 0), and deletion of
 one or more comma-separated route IDs (`delete_route`).
 
+`remove_route_destination(route_id, destination_id)` removes one destination
+from the specified route with `DELETE https://api.route4me.com/api.v4/route.php`.
+Both IDs are required. The request sends `route_id` and `route_destination_id`
+in the query with the constructor API key and `format=json`. The JSON response
+contains a boolean `deleted` field. The method returns `ERR_API` when the
+service reports `deleted: false`. The older `remove_address_from_route`
+method uses `/api.v4/address.php`. [Official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/remove_route_destination_by_id.sh)
+and [Go response definition](https://github.com/route4me/route4me-go-sdk/blob/725323655d28f11dfdd58fa0ae76a93db9989994/routing/routing.go#L302).
+
 Set `ROUTE4ME_API_KEY` and select one action:
 
 ```text
 RouteOperations tracking ROUTE_ID
 RouteOperations list
 RouteOperations get-address ROUTE_ID DESTINATION_ID
+RouteOperations remove-route-destination ROUTE_ID DESTINATION_ID
 RouteOperations delete-routes ROUTE_ID_1,ROUTE_ID_2
 RouteOperations update ROUTE_ID BODY.json [QUERY.json]
 RouteOperations update-address ROUTE_ID DESTINATION_ID BODY.json
@@ -1077,6 +1087,29 @@ of returned records. `OAApiKeys create USER_ID` issues a real key when run
 with authorized credentials and prints only the outcome.
 [OA list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/ApiKeys_get_list.sh)
 and [OA create example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/Apikeys_apikey_create.sh).
+
+## OA user deactivation
+
+`deactivate_oa_user_admin(id)`, `deactivate_oa_user_affiliate(id)`,
+`deactivate_oa_participant(id)` and `deactivate_oa_user_vendor(id)` send one
+PATCH to `https://oa.route4me.com/api/v1/user/{role}/{id}`, with role paths
+`admins`, `affiliates`, `participants` and `vendors`, respectively. Each uses
+the constructor API key in the query, encodes the string ID as one path
+component, and sends the constant JSON body `{"is_active":false}`. The pinned
+[admin](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Windows/Route4Me%20OA/User/User_admin_deactivate.bat),
+[affiliate](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Affiliates/User_affiliate_deactivate.sh),
+[participant](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participant_deactivate.sh)
+and [vendor](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Vendors/User_telematics_vendor_deactivate.sh)
+examples establish the routes and query authentication. Their payload files
+contain `true`, which activates according to the
+[schema](https://github.com/route4me/route4me-json-schemas/blob/af8c169776ecf14fd9d565ba0ea411dcdae358a3/oa/User_admin_deactivate_data.json);
+these deactivation methods send `false`.
+
+For an explicit manual request, set `ROUTE4ME_API_KEY` and run
+`OAUserDeactivation deactivate {admin|affiliate|participant|vendor} USER_ID`,
+choosing one role. The example prints only completion or a numeric SDK error.
+With no arguments it prints usage and makes no request; hosted CI registers
+only that usage invocation.
 
 ## Depot service
 
@@ -3328,6 +3361,15 @@ The three-argument `update_route` sends the flag in the query and keeps the body
 unchanged. `ADDRESS.json` may contain both `parameters` and an `addresses` array,
 as accepted by `update_address` and the
 [PHP reference](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Route.php#L659).
+
+To mark one destination as both visited and departed, save
+`{"is_visited":true,"is_departed":true}` as `VISIT.json`. Supply both IDs
+to send the flags in one PUT to `/api.v4/address.php`.
+[Official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addresses/mark_address_visited_and_departed.sh)
+
+```text
+./build/test/RouteOperations update-address ROUTE_ID DESTINATION_ID VISIT.json
+```
 These calls change account data. No defaults for member IDs or address values
 are supplied. Hosted offline checks verify these exact existing request variants;
 their public interfaces and response handling are unchanged.

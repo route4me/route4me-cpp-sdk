@@ -190,6 +190,11 @@ public:
      */
     int move_addresses_from_route(const std::string& target_route_id, Json::Value route);
 
+    /** Remove one destination from the specified route via the v4 route endpoint.
+     * Returns zero when the service confirms deletion with a boolean deleted field.
+     */
+    int remove_route_destination(const char* route_id, const char* destination_id);
+
     /** Move a destination using the documented multipart POST operation.
      * An omitted after_destination_id leaves placement to the service.
      */
@@ -1168,6 +1173,14 @@ public:
     /** Create an OA API key for user_id using an OA administrator's session token. */
     int create_oa_api_key(const std::string& auth_token, const std::string& user_id);
 
+    /** Deactivate the identified OA user by setting is_active to false.
+     * Each method takes a nonempty user ID for its respective directory.
+     */
+    int deactivate_oa_user_admin(const std::string& admin_id);
+    int deactivate_oa_user_affiliate(const std::string& affiliate_id);
+    int deactivate_oa_participant(const std::string& participant_id);
+    int deactivate_oa_user_vendor(const std::string& vendor_id);
+
     /** List system algorithms at the OA /api/v1/algos/ endpoint.
      * Uses the nonempty constructor API key in the query. Preserves the full
      * JSON object with its data array and applies strict HTTP/JSON errors.
@@ -2001,6 +2014,7 @@ private:
                                      const Json::Value& data, const Json::Value& options);
     int request_route_filter_lookup(bool lookup, const Json::Value& data);
     int write_user_v4(ReqType method, const Json::Value& member);
+    int deactivate_oa_directory_user(const char* directory, const std::string& user_id);
     int write_oa_directory_user(const char* directory, const std::string* id, Json::Value fields);
     int write_oa_participant_connection(ReqType method, const std::string& participant_id,
                                         const std::string* connection_id, Json::Value fields);

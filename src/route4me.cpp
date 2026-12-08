@@ -705,6 +705,37 @@ int CRoute4Me::remove_address_from_route(const char* route_id, const char* route
     return m_err_code;
 }
 
+int CRoute4Me::remove_route_destination(const char* route_id, const char* destination_id)
+{
+    if (m_key.empty() || !route_id || !*route_id || !destination_id || !*destination_id) {
+        m_json_resp = Json::Value();
+        m_raw_resp.clear();
+        m_err_msg = "an API key, route ID and destination ID are required";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["format"] = "json";
+    query["route_id"] = route_id;
+    query["route_destination_id"] = destination_id;
+    m_err_msg.clear();
+    if (!validate(query)) return m_err_code;
+
+    Json::Value body;
+    if (!perform_request(REQ_DELETE, "https://api.route4me.com/api.v4/route.php", query, body,
+                         nullptr, nullptr, true, JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    if (!m_json_resp.isObject() || !m_json_resp.isMember("deleted") || !m_json_resp["deleted"].isBool()) {
+        m_err_msg = "expected a boolean deleted field in the route destination response";
+        return m_err_code = ERR_JSON;
+    }
+    if (!m_json_resp["deleted"].asBool()) {
+        m_err_msg = "route destination was not deleted";
+        return m_err_code = ERR_API;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::move_route_destination(const char* to_route_id, const char* destination_id,
                                      const char* after_destination_id)
 {
@@ -5390,6 +5421,62 @@ int CRoute4Me::compare_telematics_vendors(const char* vendor_ids)
     Json::Value filters(Json::objectValue);
     filters["vendors"] = vendor_ids;
     return search_telematics_vendors(filters);
+}
+
+int CRoute4Me::deactivate_oa_user_admin(const std::string& admin_id)
+{
+    return deactivate_oa_directory_user("admins", admin_id);
+}
+
+int CRoute4Me::deactivate_oa_user_affiliate(const std::string& affiliate_id)
+{
+    return deactivate_oa_directory_user("affiliates", affiliate_id);
+}
+
+int CRoute4Me::deactivate_oa_participant(const std::string& participant_id)
+{
+    return deactivate_oa_directory_user("participants", participant_id);
+}
+
+int CRoute4Me::deactivate_oa_user_vendor(const std::string& vendor_id)
+{
+    return deactivate_oa_directory_user("vendors", vendor_id);
+}
+
+int CRoute4Me::deactivate_oa_directory_user(const char* directory, const std::string& user_id)
+{
+    // A subclass can pass its raw response buffer as the next ID.
+    const bool missing_input = user_id.empty() || m_key.empty();
+    std::string encoded_id;
+    const bool encoded = !missing_input && m_curl && encode_path_segment(m_curl, user_id, encoded_id);
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (missing_input) {
+        m_err_msg = "an API key and OA user ID are required";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!encoded) {
+        m_err_msg = "cannot encode OA user ID";
+        return m_err_code = ERR_CURL;
+    }
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue), body(Json::objectValue);
+    query["api_key"] = m_key;
+    body["is_active"] = false;
+    if (!validate(query)) return m_err_code;
+    std::string url("https://oa.route4me.com/api/v1/user/");
+    url += directory;
+    url += '/';
+    url += encoded_id;
+    if (!perform_request(REQ_PATCH, url.c_str(), query, body, nullptr, nullptr, true,
+                         JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isObject()) {
+        m_err_msg = "expected an OA user response with a data object";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
 }
 
 int CRoute4Me::get_oa_api_keys(const std::string& auth_token, int offset, int limit)

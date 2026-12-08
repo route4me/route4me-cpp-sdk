@@ -125,6 +125,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_mime_init,--wrap=curl_mime_name,--wrap=curl_mime_data")
             add_test(NAME AccountGeofenceSettingsRequestTest COMMAND AccountGeofenceSettingsRequestTest)
 
+            add_executable(OAUserDeactivationRequestTest OAUserDeactivationRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAUserDeactivationRequestTest PRIVATE route4me)
+            target_link_options(OAUserDeactivationRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAUserDeactivationRequestTest COMMAND OAUserDeactivationRequestTest)
+
             add_executable(UserLicensePurchaseRequestTest UserLicensePurchaseRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(UserLicensePurchaseRequestTest PRIVATE route4me)
             target_link_options(UserLicensePurchaseRequestTest PRIVATE "${curl_wrap_flags}"
@@ -1227,6 +1233,13 @@ target_link_libraries(TeamUsers PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME TeamUsersUsage COMMAND TeamUsers)
     set_tests_properties(TeamUsersUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: TeamUsers ")
+endif()
+
+add_executable(OAUserDeactivation OAUserDeactivation.cpp)
+target_link_libraries(OAUserDeactivation PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAUserDeactivationUsage COMMAND OAUserDeactivation)
+    set_tests_properties(OAUserDeactivationUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAUserDeactivation ")
 endif()
 
 add_executable(CustomNoteTypes CustomNoteTypes.cpp)
