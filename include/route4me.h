@@ -1203,6 +1203,13 @@ public:
     int get_oa_analyzed_route_summary(const std::string& analyzed_route_id,
                                       const Json::Value& options = Json::Value(Json::objectValue));
 
+    /** Request one OA participant or telematics connection page using the required
+     * multipart fields start (zero-based), length and draw. The JSON reply
+     * contains a data array and may include draw, recordsTotal and recordsFiltered.
+     */
+    int draw_oa_plain_participants(Json::Int64 start, Json::Int64 length, Json::Int64 draw);
+    int draw_oa_telematics_connections(Json::Int64 start, Json::Int64 length, Json::Int64 draw);
+
     /** Create OA report settings with the caller's JSON object. */
     int create_oa_report_settings(const Json::Value& settings);
     /** Read or delete settings for one OA user using the constructor API key. */
@@ -1975,6 +1982,9 @@ private:
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields);
     int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
                   JsonResponseMode mode);
+    int post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
+                  JsonResponseMode mode, bool suppress_verbose);
+    int post_oa_draw_page(const char* url, Json::Int64 start, Json::Int64 length, Json::Int64 draw);
     int request_vehicle_lifecycle(const char* action, const Json::Value& vehicle_ids);
     int request_vehicle_v5(ReqType method, const char* vehicle_id, const Json::Value& data);
     int request_vehicle_job(const char* kind, const char* job_id);

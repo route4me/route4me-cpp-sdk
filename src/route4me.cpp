@@ -5442,6 +5442,49 @@ int CRoute4Me::create_oa_report_settings(const Json::Value& settings)
     return request_oa_report_settings(REQ_POST, "", body);
 }
 
+int CRoute4Me::draw_oa_plain_participants(Json::Int64 start, Json::Int64 length, Json::Int64 draw)
+{
+    return post_oa_draw_page("https://oa.route4me.com/api/v1/user/participants/plain", start, length, draw);
+}
+
+int CRoute4Me::draw_oa_telematics_connections(Json::Int64 start, Json::Int64 length, Json::Int64 draw)
+{
+    return post_oa_draw_page("https://oa.route4me.com/api/v1/user/telematics-connections", start, length, draw);
+}
+
+int CRoute4Me::post_oa_draw_page(const char* url, Json::Int64 start, Json::Int64 length, Json::Int64 draw)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for an OA draw request";
+        return m_err_code = ERR_PARAM;
+    }
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    const std::string start_text = std::to_string(start);
+    const std::string length_text = std::to_string(length);
+    const std::string draw_text = std::to_string(draw);
+    if (post_form(url, query, {{"start", start_text.c_str()}, {"length", length_text.c_str()},
+                              {"draw", draw_text.c_str()}}, JsonResponseMode::strict, true) != 0)
+        return m_err_code;
+
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["data"].isArray()) {
+        m_err_msg = "expected an OA draw response with a data array";
+        return m_err_code = ERR_JSON;
+    }
+    for (std::string_view name : {"recordsTotal", "recordsFiltered", "draw"}) {
+        const Json::Value* count = reply.find(name.data(), name.data() + name.size());
+        if (count && count->type() != Json::intValue && count->type() != Json::uintValue) {
+            m_err_msg = "expected an integer OA draw response field: " + std::string(name);
+            return m_err_code = ERR_JSON;
+        }
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_report_settings(const std::string& user_id)
 {
     Json::Value body;
@@ -7461,6 +7504,12 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
 int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
                         JsonResponseMode mode)
 {
+    return post_form(url, props, fields, mode, false);
+}
+
+int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields,
+                        JsonResponseMode mode, bool suppress_verbose)
+{
     if (!validate(props))
         return m_err_code;
     if (mode != JsonResponseMode::normal) {
@@ -7482,7 +7531,8 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
     }
 
     Json::Value null;
-    perform_request(REQ_POST, url, props, null, form.get(), nullptr, mode != JsonResponseMode::normal, mode);
+    perform_request(REQ_POST, url, props, null, form.get(), nullptr, mode != JsonResponseMode::normal,
+                    mode, nullptr, suppress_verbose ? "" : nullptr);
     return m_err_code;
 }
 

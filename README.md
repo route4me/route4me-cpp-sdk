@@ -858,6 +858,27 @@ Writes require the corresponding explicit command; the example does not run a
 create/update/delete sequence automatically. No arguments print usage only.
 Hosted regressions use the shared offline transport, with no provider calls.
 
+## Draw a page of OA participants or telematics connections
+
+`draw_oa_plain_participants(start, length, draw)` and
+`draw_oa_telematics_connections(start, length, draw)` select one page on
+`https://oa.route4me.com`. Each sends a multipart/form-data POST with the
+constructor API key in the query. The form carries the zero-based starting row
+(`start`), requested row count (`length`) and request counter (`draw`) as
+decimal integers. The public arguments use `Json::Int64`.
+[Participant request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_participants_draw.sh),
+[connection request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Participants/User_teleamtics_connections_draw.sh).
+
+Read the complete reply with `get_json_resp()`. The page rows are in the
+`data` array alongside top-level `recordsTotal`, `recordsFiltered` and `draw`.
+Set `ROUTE4ME_API_KEY` and select one command. The example prints the row
+count because connection records can contain credentials.
+
+```text
+OAAccountDraw participants draw START LENGTH DRAW
+OAAccountDraw connections draw START LENGTH DRAW
+```
+
 ## Operational Assessment reads and API keys
 
 `detect_oa_stops(trace_data)` sends a vehicle trace to `POST /api/v1/stops/detect`
