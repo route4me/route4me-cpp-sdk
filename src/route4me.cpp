@@ -5410,6 +5410,76 @@ int CRoute4Me::request_oa_report_settings(ReqType method, const std::string& use
     return m_err_code;
 }
 
+int CRoute4Me::get_oa_telematics_connections(const Json::Value& pagination)
+{
+    // Pagination may refer to a field in the last parsed response.
+    Json::Value query(pagination);
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (!query.isObject()) {
+        m_err_msg = "expect a pagination object for OA connections";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    for (auto it = query.begin(); it != query.end(); ++it) {
+        const auto name = it.name();
+        if (name != "offset" && name != "limit") {
+            m_err_msg = "unknown OA connection pagination field";
+            return m_err_code = ERR_PARAM;
+        }
+        if (it->type() != Json::intValue && it->type() != Json::uintValue) {
+            m_err_msg = "OA connection pagination fields must be integers";
+            return m_err_code = ERR_PARAM_TP;
+        }
+        *it = it->asString();
+    }
+    return read_oa_connections("https://oa.route4me.com/api/v1/user/telematics-connections", query, Json::arrayValue);
+}
+
+int CRoute4Me::get_oa_participant_telematics_connection(const std::string& participant_id,
+                                                       const std::string& connection_id)
+{
+    // Either ID may be the subclass-visible raw response buffer.
+    const bool missing_id = participant_id.empty() || connection_id.empty();
+    std::string participant, connection;
+    const bool encoded = !missing_id && m_curl && encode_path_segment(m_curl, participant_id, participant) &&
+                         encode_path_segment(m_curl, connection_id, connection);
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (missing_id) {
+        m_err_msg = "supply the OA participant and connection IDs";
+        return m_err_code = ERR_PARAM;
+    }
+    if (!encoded) {
+        m_err_msg = "cannot encode OA participant connection IDs";
+        return m_err_code = ERR_CURL;
+    }
+    const std::string url = "https://oa.route4me.com/api/v1/user/participants/" + participant +
+                            "/telematics-connection/" + connection;
+    Json::Value query(Json::objectValue);
+    return read_oa_connections(url, query, Json::objectValue);
+}
+
+int CRoute4Me::read_oa_connections(const std::string& url, Json::Value& query, Json::ValueType data_type)
+{
+    if (m_key.empty()) {
+        m_err_msg = "an API key is required for OA connections";
+        return m_err_code = ERR_PARAM;
+    }
+    m_err_msg.clear();
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    Json::Value body;
+    if (!perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr, true,
+                         JsonResponseMode::strict, nullptr, ""))
+        return m_err_code;
+    const auto& reply = m_json_resp;
+    if (!reply.isObject() || reply["data"].type() != data_type) {
+        m_err_msg = "unexpected OA telematics connection response envelope";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_system_algos()
 {
     m_json_resp = Json::Value();

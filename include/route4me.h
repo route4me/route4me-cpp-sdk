@@ -1118,6 +1118,14 @@ public:
     /** Read the OA activity feed without filters. */
     int get_oa_activity_feed();
 
+    /** List OA telematics connections. The optional object accepts integer
+     * offset and limit. The full data-array envelope is available in get_json_resp().
+     */
+    int get_oa_telematics_connections(const Json::Value& pagination = Json::Value(Json::objectValue));
+
+    /** Read one OA participant connection using its two nonempty directory IDs. */
+    int get_oa_participant_telematics_connection(const std::string& participant_id, const std::string& connection_id);
+
     /** List OA API keys using an OA administrator's session token. -1 omits a pagination field. */
     int get_oa_api_keys(const std::string& auth_token, int offset = -1, int limit = -1);
     /** Create an OA API key for user_id using an OA administrator's session token. */
@@ -1922,6 +1930,7 @@ private:
     int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
                                    const Json::Value& timestamps, bool single);
     int request_oa_report_settings(ReqType method, const std::string& user_id, Json::Value& body);
+    int read_oa_connections(const std::string& url, Json::Value& query, Json::ValueType data_type);
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers = false,
                          JsonResponseMode mode = JsonResponseMode::normal,
