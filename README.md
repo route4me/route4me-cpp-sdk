@@ -1096,6 +1096,16 @@ production gateway, `https://production-api-telematics.route4me.com/api/connecti
 using the same token query authentication. Choose `gateway-list` in the example
 to call this endpoint instead of the v4 connection list.
 
+`get_telematics_connections_v5(page, per_page, connection_token)` reads one
+page from `GET https://wh.route4me.com/modules/api/v5.0/telematics/connections`
+using the constructor's API key. Pages start at 1 and `per_page` accepts 1 to
+100. `Telematics list-v5` defaults to page 1 with 10 records per page. Use
+`Telematics list-v5 2 25` for explicit pagination and optionally set
+`ROUTE4ME_TELEMATICS_CONNECTION_TOKEN` to select a connection. Success requires
+HTTP 200 with a JSON array. The example prints only its size because individual
+records can contain credentials. [API reference](https://integrate.route4me.com/reference/list-telematics-connections)
+and [official cURL example](https://github.com/route4me/route4me-curl/blob/5494a590060fd2fa25c130a59f797adfda410582/API_5/Linux/Telematics/get_connections.sh).
+
 `get_telematics_connection_vehicles(api_token, connection_token)` and
 `get_telematics_vehicle_locations(api_token, connection_token)` read the vehicle
 and location arrays for one connection at `/api/connections/{token}/vehicles`
@@ -1130,7 +1140,7 @@ constructor's API key. Supply `vehicle_alias`, `r4m_telematics_gateway_connectio
 and `r4m_telematics_gateway_vehicle_id` with any additional vehicle fields.
 
 The `Telematics` example prints usage with no arguments. To run one operation,
-set `ROUTE4ME_API_KEY` for `register`, `register-vendor` or `sync`, or
+set `ROUTE4ME_API_KEY` for `register`, `register-vendor`, `list-v5` or `sync`, or
 `ROUTE4ME_TELEMATICS_API_TOKEN` for the other modes. The `get`, `update` and
 `delete`, `gateway-vehicles`, `gateway-locations` and `gateway-resync` modes also
 require `ROUTE4ME_TELEMATICS_CONNECTION_TOKEN`.
@@ -1142,6 +1152,7 @@ and track return arrays. The single-vehicle read returns an object.
 Telematics register MEMBER_ID
 Telematics register-vendor MEMBER_ID true|false
 Telematics list
+Telematics list-v5 [PAGE PER_PAGE]
 Telematics gateway-list
 Telematics info-vehicles
 Telematics info-vehicle VEHICLE_ID
@@ -1158,8 +1169,8 @@ Telematics sync VEHICLE_JSON_FILE
 ```
 
 Registration, creation, updates, deletion, synchronization and resync change account data.
-The example reports only completion or an error code, since gateway responses can
-contain credentials. CI runs only its no-argument usage path; offline request tests use
+The example reports a count, completion message or SDK error code so that connection
+credentials stay out of its output. CI runs only its no-argument usage path; offline request tests use
 synthetic tokens and never contact Route4Me or a telematics provider.
 
 ## OA member devices
