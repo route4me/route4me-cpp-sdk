@@ -576,11 +576,19 @@ available. HTTP errors, empty replies and malformed or ambiguous JSON are
 rejected. The existing member and detected status methods keep their original
 request paths and response behavior.
 
+The Go SDK also documents a PUT to `https://www.route4me.com/api/route/mark_address_visited.php`.
+Use `mark_address_visited_put(route_id, address_id[, member_id])` to mark
+a destination visited. It sends `is_visited=1` and `format=json` in the
+query with an empty JSON object in the body. A positive member ID is optional.
+The method expects HTTP 200 and a boolean `status` in the response.
+[Go request implementation](https://github.com/route4me/route4me-go-sdk/blob/725323655d28f11dfdd58fa0ae76a93db9989994/routing/routing.go#L127-L145)
+
 The `DestinationStatusVariants` example requires an explicit operation and
 changes the destination once. Without arguments it only prints usage:
 
 ```text
 DestinationStatusVariants visited-action ROUTE_ID ADDRESS_ID true MEMBER_ID
+DestinationStatusVariants visited-put ROUTE_ID ADDRESS_ID
 DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID false
 DestinationStatusVariants departed-get ROUTE_ID ADDRESS_ID true MEMBER_ID
 DestinationStatusVariants visited-get ROUTE_ID ADDRESS_ID true MEMBER_ID

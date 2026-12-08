@@ -1785,6 +1785,11 @@ public:
      */
     int mark_address_visited_action(const char* route_id, const char* address_id, bool visited,
                                     Json::Int64 member_id);
+    /** Mark the address visited using PUT /api/route/mark_address_visited.php.
+     * A positive member ID selects the member. Zero omits it. Success requires
+     * an HTTP 200 response with Boolean status true.
+     */
+    int mark_address_visited_put(const char* route_id, const char* address_id, Json::Int64 member_id = 0);
     /** GET /api/route/mark_address_departed.php. The three-argument overload
      * omits member_id; the other sends the explicit full-width member ID.
      * Uses the same response rules as mark_address_visited_action.
@@ -1881,7 +1886,8 @@ private:
     int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
                               const std::string& page = "");
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200 };
+    int check_destination_status();
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,
