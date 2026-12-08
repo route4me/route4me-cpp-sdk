@@ -66,6 +66,62 @@ bool validation(CRoute4Me& sdk)
     return true;
 }
 
+bool routeVisitedPut(CRoute4Me& sdk)
+{
+    const char* route = "route /&+\xc3\xa9";
+    const char* address = "00042 /&+";
+    const std::string base = "https://www.route4me.com/api/route/mark_address_visited.php"
+        "?address_id=00042%20%2F%26%2B&api_key=key%26value&format=json&is_visited=1";
+    const std::string routeParam = "&route_id=route%20%2F%26%2B%C3%A9";
+    auto call = [&] { return sdk.mark_address_visited_put(route, address); };
+    status = 200;
+    response = R"({"status":true,"detail":{"retained":true},"extension":null})";
+    const auto before = transfers;
+    CHECK(call() == 0 && captured.url == base + routeParam);
+    CHECK(captured.method == "PUT" && captured.payload == "{}\n");
+    CHECK(captured.headers == (std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}));
+    CHECK(!usedVerbose && !usedMime && !usedHeaderCallback && detached());
+    CHECK(sdk.get_raw_resp() == response && sdk.get_json_resp()["detail"]["retained"] == true);
+    CHECK(sdk.get_json_resp().isMember("extension"));
+    CHECK(sdk.mark_address_visited_put(route, address, 0) == 0 && captured.url == base + routeParam);
+    CHECK(sdk.mark_address_visited_put(route, address, Json::Int64(9223372036854775807LL)) == 0);
+    CHECK(captured.url == base + "&member_id=9223372036854775807" + routeParam && transfers == before + 3);
+
+    const auto beforeInvalid = transfers;
+    for (const char* bad : {static_cast<const char*>(nullptr), ""}) {
+        CHECK(sdk.mark_address_visited_put(bad, address) == CRoute4Me::ERR_PARAM);
+        CHECK(sdk.mark_address_visited_put(route, bad) == CRoute4Me::ERR_PARAM);
+    }
+    CHECK(sdk.mark_address_visited_put(route, address, -1) == CRoute4Me::ERR_PARAM);
+    CHECK(transfers == beforeInvalid && detached());
+
+    for (long code : {201L, 204L, 307L, 403L}) {
+        status = code;
+        const auto beforeFailure = transfers;
+        CHECK(call() == CRoute4Me::ERR_HTTP && transfers == beforeFailure + 1);
+        CHECK(sdk.get_raw_resp() == response && sdk.get_json_resp().isNull() && !usedVerbose && detached());
+    }
+    status = 200;
+    for (const char* invalid : {"{}", "[]", R"({"status":1})", R"({"status":"true"})",
+                                R"({"status":true,"status":false})", "{} trailing"}) {
+        response = invalid;
+        CHECK(call() == CRoute4Me::ERR_JSON && sdk.get_raw_resp() == response && detached());
+    }
+    response = R"({"status":false,"detail":"retained"})";
+    CHECK(call() == CRoute4Me::ERR_API && sdk.get_raw_resp() == response);
+    CHECK(sdk.get_json_resp()["status"] == false && sdk.get_json_resp()["detail"] == "retained");
+    response = R"({"errors":["denied"]})";
+    CHECK(call() == CRoute4Me::ERR_API && sdk.get_json_resp()["errors"][0] == "denied");
+
+    // Reusing this verbose client still exercises the established GET count contract.
+    response = "1";
+    CHECK(sdk.mark_address_visited_get(route, address, false) == 0 && sdk.get_json_resp() == 1);
+    CHECK(matches("GET", "actions/address/update_address_visited.php", "is_visited=0") && usedVerbose);
+    response = R"({"status":true})";
+    CHECK(call() == 0 && !usedVerbose && sdk.get_json_resp()["status"] == true && detached());
+    return true;
+}
+
 bool errorsAndReuse(CRoute4Me& sdk)
 {
     for (int operation = 0; operation < 3; ++operation) {
@@ -210,6 +266,8 @@ int main()
     {
         CRoute4Me sdk("key&value");
         passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk) && integerResponses(sdk);
+        CRoute4Me verbose("key&value", true);
+        passed = passed && routeVisitedPut(verbose);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
