@@ -1131,6 +1131,22 @@ public:
     /** Submit an OA vehicle trace and read the returned stops array. */
     int detect_oa_stops(const Json::Value& trace_data);
 
+    /** Read grouped OA statistics for a timestamp range. Each result preserves the data array. */
+    int get_oa_gps_track_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_analysis_session_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_depot_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_route_creation_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_route_destination_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_stop_detection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+    int get_oa_telematics_connection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
+        const Json::Value& filters = Json::Value(Json::objectValue));
+
     /** Read OA analysis monitoring rows with integer pagination and timestamp bounds. */
     int get_oa_analysis_monitoring(Json::Int64 start, Json::Int64 length, Json::Int64 ts_from, Json::Int64 ts_to);
     /** Read an OA analysis report or summary. Options are integer show_* flags.
@@ -1850,6 +1866,8 @@ private:
     int request_optimization_profile_v5(ReqType method, const char* profile_id,
                                         const Json::Value& data, const char* collection_path = nullptr);
     int request_optimization_profile_entities_v5(const char* path, const Json::Value& data);
+    int get_oa_grouped_statistics(const char* resource, Json::Int64 from_ts, Json::Int64 trim_ts,
+                                  const Json::Value& filters, std::initializer_list<const char*> extra_fields = {});
     int request_pod_workflow(ReqType method, const std::string* workflow_guid, const Json::Value& values);
     int get_automatic_territories_job(const char* operation, const char* job_id);
     int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
