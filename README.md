@@ -943,6 +943,15 @@ body. They use strict HTTP/JSON/API errors and reject a response with the wrong
 data envelope. No links are followed or additional pages requested. These OA
 reads are distinct from `get_address_book_depots_v5()`.
 
+The `OAAnalysisReads` example supports `monitor START LENGTH TS_FROM TS_TO`,
+`report REPORT_ID`, `member MEMBER_ID`, `original ROUTE_ID` and
+`analyzed ROUTE_ID`. These OA GET requests use `ROUTE4ME_API_KEY` and preserve
+the full JSON object in `get_json_resp()`. Report and summary calls accept an
+optional object with integer flags `show_savings`, `show_business_summary`,
+`show_location_analysis_summary`, `show_location_analysis` and
+`show_detailed_routes_analysis`. Member and original-route summaries also accept
+`from_ts` and `trim_ts`.
+
 Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
 `OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
 offline request/error/reuse fixtures and the example's no-argument usage.
@@ -997,6 +1006,15 @@ of returned records. `OAApiKeys create USER_ID` issues a real key when run
 with authorized credentials and prints only the outcome.
 [OA list example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/ApiKeys_get_list.sh)
 and [OA create example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route4Me%20OA/API%20Keys/Apikeys_apikey_create.sh).
+
+## Depot service
+
+The `DepotService` example lists its commands with no arguments. It reads the
+depot API description, channel, jobs, job views, routes and job downloads on
+`apps.route4me.com`. Use `get_raw_resp()` for downloaded bytes and
+`get_json_resp()` for the JSON reads. Set `ROUTE4ME_API_KEY` for the job list,
+individual job lookup, depot routes or deletion. `DepotService delete JOB_ID`
+deletes the job and expects an empty HTTP 204.
 
 ## Telematics gateway
 
@@ -1529,6 +1547,60 @@ LocationCustomerLists customers REQUEST.json
 
 Running without arguments only prints usage. Hosted CI builds the example and
 runs offline request/response regressions using synthetic credentials.
+
+## Location data, clustering and export-column reads (v5)
+
+These methods send one unchanged JSON object with POST and the constructor API
+key in the query to `https://wh.route4me.com/modules/api/v5.0/address-book/locations/`:
+
+| Method | Endpoint suffix | Response |
+| --- | --- | --- |
+| `get_locations_combined_v5(options)` | `list/combined` | Object containing location data and display configuration |
+| `get_locations_clustering_v5(options)` | `clustering` | Object containing clusters and individual locations |
+| `get_locations_heatmap_v5(options)` | `heatmap` | Object containing heatmap data and field names |
+| `get_locations_territories_v5(options)` | `territories` | Object containing territories, counts and pagination |
+| `get_locations_export_columns_v5(options)` | `export/columns` | Array of export-column metadata |
+
+The [official cURL scripts and JSON files](https://github.com/route4me/route4me-curl/tree/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Locations)
+confirm the production paths, query-key authentication and POST bodies. The
+[.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/LocationManagerV5.cs)
+and [response models](https://github.com/route4me/route4me-net-core/tree/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Locations)
+establish the object/array response forms. The matching methods on the
+[older facade](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs#L2611-L2724)
+delegate to these POST methods; they do not establish separate GET operations.
+
+Supply `filters`, `order_by`, `page`, `per_page`, `group_by` and
+`selected_fields` as needed. Clustering can include `clustering.zoom` and
+`with_clusters`; heatmap uses `zoom`; territory reads support
+`territories_page`, `territories_per_page`, `territories_search_query` and
+`territories_order_by`; export-column reads can include `address_ids` and
+`excluded_ids`. The SDK requires an object and leaves field/range validation to
+the service. It preserves nested filters, nulls, arrays and extensions without
+adding defaults, requesting further pages or changing coordinates.
+
+Complete responses remain available through `get_json_resp()` and
+`get_raw_resp()`. Only the documented root object/array form is required; optional
+model fields are not synthesized. HTTP failures, empty bodies, malformed or
+ambiguous JSON and API `errors` return SDK errors. These calls read data or
+metadata; they do not start an export or follow returned links. The separate
+`locations/export` operation is not implemented here: its exact asynchronous
+response status/body contract still needs confirmation.
+
+Set `ROUTE4ME_API_KEY` and supply an object file, for example
+`{"filters":{"search_query":""},"page":1,"per_page":10}`:
+
+```text
+LocationReads combined REQUEST.json
+LocationReads clusters REQUEST.json
+LocationReads heatmap REQUEST.json
+LocationReads territories REQUEST.json
+LocationReads export-columns REQUEST.json
+```
+
+No arguments prints usage only. Hosted CI builds the example and runs synthetic,
+offline request/response tests, including failure recovery and reuse with legacy
+and asynchronous methods. Existing location-list and facility methods retain
+their behavior.
 
 ## Order custom field definitions (v4)
 
@@ -2231,6 +2303,56 @@ a conversion. Choose `replace_existing_breaks` deliberately: true requests
 replacement of existing breaks. The example prints only status, and without
 arguments only usage. Hosted offline fixtures cover every listed type, response
 errors and request reuse with dummy credentials and simulated transport.
+
+### Route filtering and insertion lookup
+
+`get_routes_by_filter_v51(body)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.1/routes`. Put filters, timezone,
+ordering and pagination in the object. The complete object response with its
+`data` array, page links, metadata and route IDs is retained. This is distinct
+from the v5.0 route collection/list and webapi endpoints.
+
+`lookup_routes_for_new_destination_v5(body)` sends one JSON POST to
+`https://wh.route4me.com/modules/api/v5.0/routes/lookup-for-new-destination`.
+It returns a candidate array with predicted insertion metrics. It does not
+insert a destination or choose a candidate automatically. Supply the location,
+insertion mode and ranking options, using a scheduled date or explicit route
+IDs as appropriate. Both methods copy the whole object unchanged, add only the
+constructor key in the query, and leave field/range validation to the service.
+No defaults, automatic pagination or follow-up writes are added.
+
+The pinned [.NET manager](https://github.com/route4me/route4me-net-core/blob/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs)
+and [request models](https://github.com/route4me/route4me-net-core/tree/084c583ffa66cc7d9266db81384e578a73caaf8a/route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5)
+define these two distinct operations. Java's timezone route search and dynamic
+insertion lookup use the same respective paths. Official cURL
+[filter](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/get_routes_by_timezone.sh)
+and [lookup](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/API_5/Linux/Routes/lookup_route_for_new_destination.sh)
+requests confirm JSON bodies and API-key query authentication.
+
+`RouteFilterLookup` prints usage without arguments. To explicitly submit a query,
+set `ROUTE4ME_API_KEY` and select one action:
+
+```sh
+./build/test/RouteFilterLookup filter FILTER.json
+./build/test/RouteFilterLookup lookup LOOKUP.json
+```
+
+For example, `FILTER.json` can contain:
+
+```json
+{"filters":{"schedule_date":["2030-01-01","2030-01-31"]},"timezone":"UTC","page":1,"per_page":30,"order_by":[["route_created_unix","desc"]]}
+```
+
+And `LOOKUP.json` can contain:
+
+```json
+{"route_info_server":"v5","scheduled_for":"2030-01-01","lat":39.96,"lng":-83.01,"insert_mode":"optimal_anywhere","recommend_by":"duration","lookup_results_limit":5}
+```
+
+Both calls use strict HTTP/JSON handling, preserve complete raw/parsed replies,
+and reject an unexpected response shape. `RouteFilterLookupRequestTest` uses
+the shared simulated transport for request/body preservation, errors and reuse;
+hosted checks also build the example and exercise its usage without a key.
 
 ### V5 route lists and datatables
 
