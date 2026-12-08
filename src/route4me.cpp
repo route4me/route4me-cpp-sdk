@@ -7341,6 +7341,38 @@ int CRoute4Me::get_telematics_gateway_connections(const char* api_token)
     return m_err_code;
 }
 
+int CRoute4Me::get_telematics_gateway_connection(const char* api_token, const char* connection_token)
+{
+    // Both tokens may point into the previous response.
+    Json::Value query(Json::objectValue);
+    if (api_token && *api_token) query["api_token"] = api_token;
+    const std::string connection = connection_token ? connection_token : "";
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    m_err_msg.clear();
+    if (!validate(query)) return m_err_code;
+    if (query.empty() || connection.empty() || connection == "." || connection == "..") {
+        m_err_msg = "expected a telematics API token and a valid connection token";
+        return m_err_code = ERR_PARAM;
+    }
+    std::string encoded;
+    if (!encode_path_segment(m_curl, connection, encoded)) {
+        m_err_msg = "cannot encode telematics connection token";
+        return m_err_code = ERR_CURL;
+    }
+    const std::string url = std::string(TELEMATICS_GATEWAY_CONNECTIONS_HOST) + "/" + encoded;
+    Json::Value body;
+    if (perform_request(REQ_GET, url.c_str(), query, body, nullptr, nullptr, true,
+                        JsonResponseMode::json_value, nullptr, "")) {
+        if (m_json_resp.isNull() || m_json_resp.isObject()) return m_err_code;
+        m_err_msg = "expected a telematics gateway connection object or null";
+        m_err_code = ERR_JSON;
+    }
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    return m_err_code;
+}
+
 int CRoute4Me::get_telematics_connection(const char* api_token, const char* connection_token)
 {
     return request_telematics_connection(REQ_GET, api_token, connection_token, Json::Value(), true);

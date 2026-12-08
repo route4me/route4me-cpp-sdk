@@ -158,6 +158,57 @@ bool v5Connections()
     return true;
 }
 
+bool gatewayConnection()
+{
+    CRoute4Me sdk("constructor&key", true);
+    const auto url = base + "/conn%2F%3F%20%26?api_token=api%20%26%2B";
+    response = R"({"api_token":"api &+","connection_token":"conn/? &","extra":{"retained":true}})";
+    auto before = transfers;
+    CHECK(sdk.get_telematics_gateway_connection("api &+", "conn/? &") == 0 && transfers == before + 1);
+    CHECK(captured.method == "GET" && captured.url == url && captured.payload.empty() && !usedVerbose && detached());
+    CHECK((captured.headers == std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}));
+    CHECK(sdk.get_raw_resp() == response && sdk.get_json_resp()["extra"]["retained"] == true);
+
+    const auto& saved = sdk.get_json_resp();
+    response = "null";
+    status = 202;
+    before = transfers;
+    CHECK(sdk.get_telematics_gateway_connection(saved["api_token"].asCString(), saved["connection_token"].asCString()) == 0 &&
+          transfers == before + 1 && captured.url == url && !usedVerbose && detached());
+    CHECK(sdk.get_json_resp().isNull() && sdk.get_raw_resp() == response);
+
+    before = transfers;
+    for (const char* missing : {static_cast<const char*>(nullptr), ""})
+        CHECK(sdk.get_telematics_gateway_connection(missing, "connection") == CRoute4Me::ERR_PARAM);
+    for (const char* invalid : {static_cast<const char*>(nullptr), "", ".", ".."})
+        CHECK(sdk.get_telematics_gateway_connection("api", invalid) == CRoute4Me::ERR_PARAM);
+    CHECK(transfers == before && sdk.get_json_resp().isNull() && sdk.get_raw_resp().empty());
+
+    struct Failure { long http; const char* body; int error; };
+    for (const auto& failure : {Failure{403, "{}", CRoute4Me::ERR_HTTP}, Failure{302, "{}", CRoute4Me::ERR_HTTP},
+            Failure{204, "", CRoute4Me::ERR_CURL_EMPTY}, Failure{200, R"({"errors":["denied"]})", CRoute4Me::ERR_API},
+            Failure{200, "[]", CRoute4Me::ERR_JSON}, Failure{200, "true", CRoute4Me::ERR_JSON},
+            Failure{200, "{", CRoute4Me::ERR_JSON}}) {
+        status = 200;
+        response = R"({"previous":true})";
+        CHECK(sdk.get_telematics_gateway_connection("api", "connection") == 0);
+        status = failure.http;
+        response = failure.body;
+        before = transfers;
+        CHECK(sdk.get_telematics_gateway_connection("api", "connection") == failure.error &&
+              transfers == before + 1 && !usedVerbose && detached());
+        CHECK(sdk.get_json_resp().isNull() && sdk.get_raw_resp().empty());
+    }
+    status = 200;
+    response = "{}";
+    CHECK(sdk.get_telematics_gateway_connection("api &+", "conn/? &") == 0 && sdk.get_json_resp().isObject() &&
+          sdk.get_json_resp().empty() && captured.url == url && !usedVerbose && detached());
+    CRoute4Me gatewayOnly("", true);
+    CHECK(gatewayOnly.get_telematics_gateway_connection("api &+", "conn/? &") == 0 &&
+          captured.url == url && !usedVerbose && detached());
+    return true;
+}
+
 bool errorsAndReuse(CRoute4Me& sdk)
 {
     for (int operation = 0; operation < 3; ++operation) {
@@ -223,7 +274,7 @@ int main()
     {
         CRoute4Me sdk("constructor&key");
         passed = requests(sdk) && validation(sdk) && errorsAndReuse(sdk) && infoReads(sdk) &&
-                 registerVendor(sdk) && v5Connections();
+                 registerVendor(sdk) && v5Connections() && gatewayConnection();
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
