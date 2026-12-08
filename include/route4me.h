@@ -1425,6 +1425,11 @@ public:
     */
     int authenticate_user(const Member* member);
 
+    /** Log in to OA using email and password. The response contains the user and token. */
+    int login_oa_user(const std::string& email, const std::string& password);
+    /** Log out of OA with an optional complete Cookie header value for this request. */
+    int logout_oa_user(std::string session_cookie = {});
+
     /** \brief CRUD operations for member record
      * \param - Json structure with data to be added, edited or deleted
      * \param - http method to apply for this data
@@ -1623,6 +1628,8 @@ public:
      */
     int create_oa_participant(const Json::Value& fields);
     int update_oa_participant(const std::string& participant_id, const Json::Value& fields);
+    /** Register an OA participant using the client's API key and the supplied JSON fields. */
+    int register_oa_participant(const Json::Value& fields);
     int create_oa_user_vendor(const Json::Value& fields);
     int update_oa_user_vendor(const std::string& vendor_id, const Json::Value& fields);
 
@@ -2034,7 +2041,7 @@ private:
     int request_depot_service(const char* path, const std::string* id, bool use_key, DepotReply shape,
                               const std::string& page = "");
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_200, strict_no_redirect, optional_json };
     int check_destination_status();
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);

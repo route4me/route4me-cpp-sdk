@@ -4871,6 +4871,53 @@ int CRoute4Me::get_users()
     return m_err_code;
 }
 
+int CRoute4Me::logout_oa_user(std::string session_cookie)
+{
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    m_err_msg.clear();
+    if (std::any_of(session_cookie.begin(), session_cookie.end(), [](unsigned char c) {
+            return c < 0x20 || c == 0x7f;
+        })) {
+        m_err_msg = "OA session cookie contains a control character";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body;
+    if (!validate(query)) return m_err_code;
+    if (!session_cookie.empty()) session_cookie.insert(0, "Cookie: ");
+    perform_request(REQ_GET, "https://oa.route4me.com/api/v1/user/logout", query, body, nullptr, nullptr,
+                    true, JsonResponseMode::optional_json, nullptr, session_cookie.c_str());
+    return m_err_code;
+}
+
+int CRoute4Me::login_oa_user(const std::string& email, const std::string& password)
+{
+    const bool missing_credentials = email.empty() || password.empty();
+    Json::Value fields(Json::objectValue);
+    if (!missing_credentials) {
+        fields["email"] = email;
+        fields["password"] = password;
+    }
+    m_raw_resp.clear();
+    m_json_resp = Json::Value();
+    if (missing_credentials) {
+        m_err_msg = "an email and password are required for OA login";
+        return m_err_code = ERR_PARAM;
+    }
+    m_err_msg.clear();
+    Json::Value query(Json::objectValue);
+    if (!validate(query)) return m_err_code;
+    if (!perform_request(REQ_POST, "https://oa.route4me.com/api/v1/user/login", query, fields, nullptr, nullptr, true,
+                         JsonResponseMode::strict_no_redirect, nullptr, ""))
+        return m_err_code;
+    const Json::Value& reply = m_json_resp;
+    if (!reply.isObject() || !reply["user"].isObject() || !reply["token"].isString()) {
+        m_err_msg = "expected an OA login response with a user object and token string";
+        return m_err_code = ERR_JSON;
+    }
+    return m_err_code;
+}
+
 int CRoute4Me::authenticate_user(const Member* pMember)
 {
     if (pMember == nullptr) {
@@ -6250,6 +6297,11 @@ int CRoute4Me::get_all_streets(int limit, int offset)
 int CRoute4Me::create_oa_participant(const Json::Value& fields)
 {
     return write_oa_directory_user("participants", nullptr, fields);
+}
+
+int CRoute4Me::register_oa_participant(const Json::Value& fields)
+{
+    return write_oa_directory_user("participants/register", nullptr, fields);
 }
 
 int CRoute4Me::update_oa_participant(const std::string& participant_id, const Json::Value& fields)
@@ -7848,8 +7900,10 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
                                 JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header)
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
+    const bool optional_json = mode == JsonResponseMode::optional_json;
     const bool strict_200 = mode == JsonResponseMode::strict_200;
-    const bool strict_json_response = strict_200 || mode == JsonResponseMode::strict || mode == JsonResponseMode::strict_no_redirect || mode == JsonResponseMode::destination_count ||
+    const bool strict_json_response = optional_json || strict_200 || mode == JsonResponseMode::strict ||
+                                      mode == JsonResponseMode::strict_no_redirect || mode == JsonResponseMode::destination_count ||
                                       mode == JsonResponseMode::json_value || mode == JsonResponseMode::dictionary;
     const bool report_download = mode == JsonResponseMode::report_download;
     const bool raw_response = mode == JsonResponseMode::raw || report_download;
@@ -7895,7 +7949,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     } else if (json_headers) {
         // libcurl supplies the multipart Content-Type and boundary for MIME
         // forms. New form calls request a JSON response without overriding it.
-        const char* content_type = form ? nullptr : encoded_form ?
+        const char* content_type = (form || optional_json) ? nullptr : encoded_form ?
             "Content-Type: application/x-www-form-urlencoded" : "Content-Type: application/json";
         for (const char* header : {content_type, "Accept: application/json", sensitive_header}) {
             if (!header || !*header) continue;
@@ -8017,6 +8071,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             }
             return true;
         }
+        if (optional_json && m_raw_resp.empty()) return true;
         Json::Value data;
         if (m_raw_resp.empty()) {
             if (!(job_response && status == 202) && !(job_result_available && !job_headers->location.empty())) {
@@ -8029,7 +8084,7 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             reader["failIfExtra"] = true;
             if (strict_json_response || (job_response && method == REQ_GET))
                 Json::CharReaderBuilder::strictMode(&reader.settings_);
-            if (mode == JsonResponseMode::destination_count || mode == JsonResponseMode::json_value)
+            if (optional_json || mode == JsonResponseMode::destination_count || mode == JsonResponseMode::json_value)
                 reader["strictRoot"] = false;
             std::istringstream input(m_raw_resp);
             std::string errors;
