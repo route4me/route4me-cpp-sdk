@@ -1,6 +1,7 @@
 #include "SimulatedCurl.h"
 
 #include <iostream>
+#include <memory>
 #include <utility>
 #include <route4me.h>
 
@@ -165,6 +166,39 @@ bool errorsAndRecovery(CRoute4Me& sdk)
           captured.headers == (std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}));
     return sdk.move_route_destination("r", "1") == 0 && detached() && !freedAttached;
 }
+
+bool clientDestructionOrder(bool destroyOlderFirst)
+{
+    auto older = std::make_unique<CRoute4Me>("older");
+    auto newer = std::make_unique<CRoute4Me>("newer");
+    const std::string olderReply = R"({"client":"older"})";
+    const std::string newerReply = R"({"client":"newer"})";
+    const auto before = transfers, freed = freedForms;
+
+    response = olderReply;
+    CHECK(older->move_route_destination("r", "1") == 0 && detached());
+    response = newerReply;
+    CHECK(newer->move_route_destination("r", "2") == 0 && detached());
+    CHECK(older->get_raw_resp() == olderReply && older->get_json_resp()["client"] == "older");
+    CHECK(newer->get_raw_resp() == newerReply && newer->get_json_resp()["client"] == "newer");
+
+    auto& departing = destroyOlderFirst ? older : newer;
+    CRoute4Me& survivor = destroyOlderFirst ? *newer : *older;
+    const char* survivorKey = destroyOlderFirst ? "newer" : "older";
+    response = "{";
+    CHECK(departing->move_route_destination("r", "3") == CRoute4Me::ERR_JSON);
+    CHECK(departing->get_raw_resp() == response && departing->get_json_resp().isNull() && detached());
+    departing.reset();
+
+    CHECK(survivor.get_raw_resp() == (destroyOlderFirst ? newerReply : olderReply));
+    CHECK(survivor.get_json_resp()["client"] == survivorKey);
+    response = R"({"reused":true})";
+    CHECK(survivor.move_route_destination("r", "4") == 0);
+    CHECK(captured.url == base + "move_route_destination.php?api_key=" + survivorKey);
+    CHECK(survivor.get_raw_resp() == response && survivor.get_json_resp()["reused"] == true);
+    CHECK(transfers == before + 4 && freedForms == freed + 4 && detached() && !freedAttached);
+    return true;
+}
 }
 
 extern "C" curl_mime* __real_curl_mime_init(CURL*);
@@ -206,6 +240,7 @@ int main()
         CRoute4Me verboseSdk("key&value", true);
         passed = requests(sdk) && validation(sdk) && errorsAndRecovery(sdk) && depotUpdates(verboseSdk);
     }
+    passed = passed && clientDestructionOrder(true) && clientDestructionOrder(false);
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
 }
