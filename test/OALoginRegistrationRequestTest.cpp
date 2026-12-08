@@ -93,6 +93,56 @@ bool validation(AccountClient& sdk)
     return true;
 }
 
+bool logoutRequests(AccountClient& sdk)
+{
+    const std::string cookie = "oa_session=fixture%2Bvalue; theme=dark";
+    const std::vector<std::string> cookie_headers = {"Accept: application/json", "Cookie: " + cookie};
+    // Reuse the client's prior response buffer as input. Logout clears it before transport.
+    status = 200;
+    response = cookie;
+    CHECK(sdk.login_oa_user("e", "p") == CRoute4Me::ERR_JSON && sdk.raw() == cookie);
+    response = R"({"status":"logout","extra":{"enabled":false}})";
+    const auto first = transfers;
+    CHECK(sdk.logout_oa_user(sdk.raw()) == 0 && transfers == first + 1);
+    CHECK(captured.method == "GET" && captured.url == base + "logout" && captured.payload.empty());
+    CHECK(captured.headers == cookie_headers && !usedVerbose && !usedMime && !usedHeaderCallback && detached());
+    CHECK(sdk.raw() == response && sdk.get_json_resp()["extra"]["enabled"] == false);
+
+    AccountClient keyless("", true);
+    for (long code : {200L, 204L}) {
+        status = code; response.clear();
+        CHECK(keyless.logout_oa_user(cookie) == 0 && captured.headers == cookie_headers);
+        CHECK(keyless.raw().empty() && keyless.get_json_resp().isNull() && !usedVerbose && detached());
+        CHECK(sdk.logout_oa_user() == 0 && captured.headers == std::vector<std::string>{"Accept: application/json"});
+        CHECK(sdk.raw().empty() && sdk.get_json_resp().isNull() && !usedVerbose && detached());
+    }
+
+    status = 200;
+    response = loginReply;
+    CHECK(sdk.login_oa_user("e", "p") == 0 && posted("login", credentials("e", "p")));
+    const auto before_invalid = transfers;
+    for (int c = 0; c <= 127; ++c) {
+        if (c >= 32 && c != 127) continue;
+        CHECK(sdk.logout_oa_user(cookie + static_cast<char>(c)) == CRoute4Me::ERR_PARAM);
+        CHECK(sdk.get_err_msg().find("fixture") == std::string::npos);
+    }
+    CHECK(transfers == before_invalid && sdk.raw().empty() && sdk.get_json_resp().isNull());
+
+    struct Failure { long status; const char* body; int error; };
+    redirectUrl = "https://other.example.invalid/";
+    for (const auto& f : {Failure{302, "", CRoute4Me::ERR_HTTP}, Failure{401, "denied", CRoute4Me::ERR_HTTP},
+                          Failure{200, "not-json", CRoute4Me::ERR_JSON},
+                          Failure{200, R"({"errors":["fixture failure"]})", CRoute4Me::ERR_API}}) {
+        status = f.status; response = f.body;
+        const auto before = transfers;
+        CHECK(sdk.logout_oa_user(cookie) == f.error && transfers == before + 1);
+        CHECK(captured.url == base + "logout" && captured.headers == cookie_headers);
+        CHECK(sdk.get_err_msg().find("fixture") == std::string::npos && !usedVerbose && detached());
+    }
+    status = 200; response = "false";
+    return sdk.logout_oa_user() == 0 && sdk.get_json_resp().isBool() && !sdk.get_json_resp().asBool();
+}
+
 bool failures(AccountClient& sdk)
 {
     struct Failure { bool login; long http; const char* reply; int code; };
@@ -128,7 +178,7 @@ int main()
     bool passed;
     {
         AccountClient sdk("fixture&key", true);
-        passed = requestsAndReuse(sdk) && validation(sdk) && failures(sdk);
+        passed = requestsAndReuse(sdk) && validation(sdk) && failures(sdk) && logoutRequests(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;

@@ -1281,6 +1281,8 @@ public:
 
     /** Log in to OA using email and password. The response contains the user and token. */
     int login_oa_user(const std::string& email, const std::string& password);
+    /** Log out of OA with an optional complete Cookie header value for this request. */
+    int logout_oa_user(std::string session_cookie = {});
 
     /** \brief CRUD operations for member record
      * \param - Json structure with data to be added, edited or deleted
@@ -1815,7 +1817,7 @@ private:
     int download_oa_analysis(const std::string* route_id, const std::string& format, Json::Value& query);
     enum class FormValue { text, file };
     struct FormField { const char *name; const char *value; FormValue kind = FormValue::text; };
-    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_no_redirect };
+    enum class JsonResponseMode { normal, strict, job, raw, job_status, destination_count, empty_204, json_value, dictionary, report_download, strict_no_redirect, optional_json };
     int request_route_custom_data_v5(ReqType method, const char* route_id, const Json::Value& data,
                                       const char* collection_path = nullptr);
     int set_destination_status(ReqType method, const char* endpoint, const char* route_id,

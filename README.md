@@ -1317,7 +1317,7 @@ Existing v4 lookup, search, update and deletion methods are unchanged. CI
 builds the example, checks its no-argument usage path and runs offline
 request/response fixtures without provider calls.
 
-## OA login and participant registration
+## OA login, logout and participant registration
 
 `login_oa_user(email, password)` sends the login fields to
 `POST https://oa.route4me.com/api/v1/user/login` without an API key.
@@ -1325,6 +1325,14 @@ Read the complete JSON reply with `get_json_resp()`. A successful reply
 contains a `user` object and a `token` string. The caller can retain the
 token for operations that accept an OA session token.
 [OA login request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Login%20and%20Logout/User_login.sh).
+
+`logout_oa_user(session_cookie)` sends a bodyless GET to
+`https://oa.route4me.com/api/v1/user/logout`. Supply an existing OA session's
+Cookie header value, or omit the argument to send a request without a cookie.
+The cookie applies to this request only. Redirects and verbose tracing are disabled.
+An empty successful response leaves `get_json_resp()` null. A JSON reply remains
+available through `get_json_resp()`. To run the example, set
+`ROUTE4ME_OA_SESSION_COOKIE` for your session and run `OALoginRegistration logout`.
 
 `register_oa_participant(fields)` sends the caller's JSON object to
 `POST https://oa.route4me.com/api/v1/user/participants/register` with the
