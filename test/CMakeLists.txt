@@ -89,6 +89,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME AddressBookGroupV4RequestTest COMMAND AddressBookGroupV4RequestTest)
 
+            add_executable(AddressBookMemberRequestTest AddressBookMemberRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(AddressBookMemberRequestTest PRIVATE route4me)
+            target_link_options(AddressBookMemberRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME AddressBookMemberRequestTest COMMAND AddressBookMemberRequestTest)
+
             add_executable(AddressBookExportRequestTest AddressBookExportRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(AddressBookExportRequestTest PRIVATE route4me)
             target_link_options(AddressBookExportRequestTest PRIVATE "${curl_wrap_flags}"

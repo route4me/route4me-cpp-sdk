@@ -753,6 +753,31 @@ int CRoute4Me::add_address_book_contacts(Json::Value& body)
     return m_err_code;
 }
 
+int CRoute4Me::create_address_book_contact_for_member_v4(const Json::Value& contact)
+{
+    const char* required[] = {"member_id"};
+    if (!validate(contact, nullptr, 0, required, 1))
+        return m_err_code;
+    const auto& member_id = contact["member_id"];
+    if (member_id.type() != Json::intValue && member_id.type() != Json::uintValue) {
+        m_err_msg = "expect member_id as an integer";
+        return m_err_code = ERR_PARAM_TP;
+    }
+    if (!member_id.isUInt64() || member_id.asUInt64() == 0) {
+        m_err_msg = "expect a positive member_id";
+        return m_err_code = ERR_PARAM;
+    }
+
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    query["member_id"] = member_id.asString();
+    Json::Value body(contact);
+    // Match the published curl -d request and keep the keyed URL out of verbose output.
+    perform_request(REQ_POST, "https://api.route4me.com/api.v4/address_book.php", query, body,
+                    nullptr, nullptr, false, JsonResponseMode::strict, nullptr, "");
+    return m_err_code;
+}
+
 int CRoute4Me::get_address_book_contacts_by_text(const char* searchText)
 {
     Json::Value props(Json::objectValue);

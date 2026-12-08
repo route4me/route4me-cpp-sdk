@@ -1153,6 +1153,16 @@ contact["member_id"] = Json::Int64(12345);
 int result = sdk.add_address_book_contacts(contact);
 ```
 
+To send the same positive integer `member_id` in both the query and the
+contact body, pass the contact above to
+`sdk.create_address_book_contact_for_member_v4(contact)`. The service checks
+the caller's permissions. The command-line example reads the contact object
+from a file.
+
+```bash
+./build/test/AddressBookOperations create-for-member CONTACT.json
+```
+
 `search_address_book_contacts(filters)` accepts a JSON object with optional
 `query`, `fields` (comma-separated) and `display` strings, plus nonnegative
 integer `offset` and `limit`. Use `display` values `routed` or `unrouted` to
