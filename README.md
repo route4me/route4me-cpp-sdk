@@ -932,6 +932,15 @@ body. They use strict HTTP/JSON/API errors and reject a response with the wrong
 data envelope. No links are followed or additional pages requested. These OA
 reads are distinct from `get_address_book_depots_v5()`.
 
+The `OAAnalysisReads` example supports `monitor START LENGTH TS_FROM TS_TO`,
+`report REPORT_ID`, `member MEMBER_ID`, `original ROUTE_ID` and
+`analyzed ROUTE_ID`. These OA GET requests use `ROUTE4ME_API_KEY` and preserve
+the full JSON object in `get_json_resp()`. Report and summary calls accept an
+optional object with integer flags `show_savings`, `show_business_summary`,
+`show_location_analysis_summary`, `show_location_analysis` and
+`show_detailed_routes_analysis`. Member and original-route summaries also accept
+`from_ts` and `trim_ts`.
+
 Set `ROUTE4ME_API_KEY`, then run `OADepots list MEMBER_ID [ALGO_ID]` or
 `OADepots get DEPOT_ID`. No arguments print usage only. Hosted CI uses synthetic
 offline request/error/reuse fixtures and the example's no-argument usage.
@@ -1357,6 +1366,12 @@ output argument unchanged.
 
 Set `ROUTE4ME_API_KEY` and run `AccountProfile profile` to print the member IDs
 and profile unit, or `AccountProfile owner-unit` for the owner setting.
+
+To expire a member session, set `ROUTE4ME_SESSION_GUID` and run
+`AccountProfile expire-session USER_ID` with the account API key. The method
+`expire_member_session(session_guid, user_id)` requests JSON from the legacy
+session endpoint and preserves the service reply without assuming a success
+envelope. The example prints only whether the request completed.
 The example selects individual profile fields because the full response can
 include an API key.
 

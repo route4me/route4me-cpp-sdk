@@ -149,6 +149,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OADepotRequestTest COMMAND OADepotRequestTest)
 
+            add_executable(OAAnalysisReadsRequestTest OAAnalysisReadsRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAAnalysisReadsRequestTest PRIVATE route4me)
+            target_link_options(OAAnalysisReadsRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAAnalysisReadsRequestTest COMMAND OAAnalysisReadsRequestTest)
+
             add_executable(OARouteDataRequestTest OARouteDataRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OARouteDataRequestTest PRIVATE route4me)
             target_link_options(OARouteDataRequestTest PRIVATE "${curl_wrap_flags}"
@@ -881,6 +887,13 @@ target_link_libraries(OASystemAlgos PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OASystemAlgosUsage COMMAND OASystemAlgos)
     set_tests_properties(OASystemAlgosUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OASystemAlgos")
+endif()
+
+add_executable(OAAnalysisReads OAAnalysisReads.cpp)
+target_link_libraries(OAAnalysisReads PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAAnalysisReadsUsage COMMAND OAAnalysisReads)
+    set_tests_properties(OAAnalysisReadsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAAnalysisReads")
 endif()
 
 add_executable(OAAnalysisDownloads OAAnalysisDownloads.cpp)

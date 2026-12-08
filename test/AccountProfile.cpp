@@ -6,21 +6,30 @@
 int main(int argc, char** argv)
 {
     const std::string_view action = argc > 1 ? argv[1] : "";
-    if (argc != 2 || (action != "profile" && action != "owner-unit" &&
-                      action != "capabilities" && action != "auth-history-config" && action != "settings")) {
-        std::cout << "Usage: AccountProfile profile | owner-unit | capabilities | auth-history-config | settings\n";
+    const bool expire = action == "expire-session" && argc == 3 && *argv[2];
+    if (!expire && (argc != 2 || (action != "profile" && action != "owner-unit" &&
+                      action != "capabilities" && action != "auth-history-config" && action != "settings"))) {
+        std::cout << "Usage: AccountProfile profile | owner-unit | capabilities | auth-history-config | settings | expire-session USER_ID\n";
         return argc == 1 ? 0 : 1;
     }
     const char* key = std::getenv("ROUTE4ME_API_KEY");
     if (!key || !*key) {
-        std::cerr << "Set ROUTE4ME_API_KEY to read the account profile.\n";
+        std::cerr << "Set ROUTE4ME_API_KEY for this operation.\n";
+        return 1;
+    }
+    const char* session = std::getenv("ROUTE4ME_SESSION_GUID");
+    if (expire && (!session || !*session)) {
+        std::cerr << "Set ROUTE4ME_SESSION_GUID to the session to expire.\n";
         return 1;
     }
     CRoute4Me::init();
     int result;
     {
         CRoute4Me sdk(key);
-        if (action == "capabilities" || action == "auth-history-config") {
+        if (expire) {
+            result = sdk.expire_member_session(session, argv[2]);
+            if (!result) std::cout << "Session expiry request completed.\n";
+        } else if (action == "capabilities" || action == "auth-history-config") {
             result = action == "capabilities" ? sdk.get_member_capabilities_v4() : sdk.get_auth_history_config_v5();
             if (result == 0) {
                 const auto& groups = sdk.get_json_resp();
@@ -48,7 +57,7 @@ int main(int argc, char** argv)
                 std::cout << unit << '\n';
         }
         if (result != 0)
-            std::cerr << "Account read failed with SDK error " << result << '\n';
+            std::cerr << "Account request failed with SDK error " << result << '\n';
     }
     CRoute4Me::cleanup();
     return result == 0 ? 0 : 1;

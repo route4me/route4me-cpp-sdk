@@ -1107,6 +1107,18 @@ public:
     int get_oa_telematics_connection_statistics(Json::Int64 from_ts, Json::Int64 trim_ts,
         const Json::Value& filters = Json::Value(Json::objectValue));
 
+    /** Read OA analysis monitoring rows with integer pagination and timestamp bounds. */
+    int get_oa_analysis_monitoring(Json::Int64 start, Json::Int64 length, Json::Int64 ts_from, Json::Int64 ts_to);
+    /** Read an OA analysis report or summary. Options are integer show_* flags.
+     * Member and original-route summaries also accept from_ts and trim_ts.
+     */
+    int get_oa_analysis_report(const std::string& report_id, const Json::Value& options = Json::Value(Json::objectValue));
+    int get_oa_member_analysis_summary(Json::Int64 member_id, const Json::Value& options = Json::Value(Json::objectValue));
+    int get_oa_original_route_analysis_summary(const std::string& original_route_id,
+                                              const Json::Value& options = Json::Value(Json::objectValue));
+    int get_oa_analyzed_route_summary(const std::string& analyzed_route_id,
+                                      const Json::Value& options = Json::Value(Json::objectValue));
+
     /** Create OA report settings with the caller's JSON object. */
     int create_oa_report_settings(const Json::Value& settings);
     /** Read or delete settings for one OA user using the constructor API key. */
@@ -1473,6 +1485,8 @@ public:
      * \return \c 0 if the response was successfully received, \c error code if an error occurred.
      */
     int validate_session(const char* session_id, const char* member_id, const char* format = "json");
+    /** Expire the supplied member session and read the JSON reply through get_json_resp(). */
+    int expire_member_session(const std::string& session_guid, const std::string& user_id);
 
     /** \brief Get configuration data
      * \param key - get all configuration data if NULL
@@ -1834,6 +1848,9 @@ private:
                       JsonResponseMode mode = JsonResponseMode::normal);
     int request_oa_api_keys(ReqType method, const std::string& auth_token, Json::Value& query, Json::Value& body);
     int request_oa_depots(const std::string& depot_id, Json::Value& query);
+    int request_oa_analysis_read(const char* path, const std::string* id, Json::Value& query,
+                                 const Json::Value& options, bool allow_time_range);
+    int add_oa_analysis_options(Json::Value& query, const Json::Value& options, bool allow_time_range);
     int request_oa_route_data(const char* kind, const std::string& id);
     int request_oa_detected_routes(const Json::Value& member_id, const std::string& internal_route_id,
                                    const Json::Value& timestamps, bool single);
