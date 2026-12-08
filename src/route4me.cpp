@@ -7387,6 +7387,37 @@ int CRoute4Me::put_depot_form(const char* resource, const std::string& id, const
     return m_err_code;
 }
 
+int CRoute4Me::update_account_geofence_settings(const std::string& type, const std::string& size,
+                                               const std::string& time_on_site)
+{
+    auto fail = [&](int code, const char* message) {
+        m_raw_resp.clear();
+        m_json_resp = Json::Value();
+        m_err_msg = message;
+        return m_err_code = code;
+    };
+    if (m_key.empty()) return fail(ERR_PARAM, "an API key is required for account geofence settings");
+    if (!m_curl) return fail(ERR_CURL, "cannot init curl lib");
+    std::unique_ptr<curl_mime, decltype(&curl_mime_free)> form(curl_mime_init(m_curl), curl_mime_free);
+    if (!form) return fail(ERR_CURL, "cannot allocate geofence settings form");
+
+    // A field may borrow the prior response or error. Stage all three before clearing it.
+    const std::pair<const char*, const std::string*> fields[] = {
+        {"geofence_type", &type}, {"geofence_size", &size}, {"geofence_time_on_site", &time_on_site}
+    };
+    for (const auto& [name, value] : fields) {
+        const CURLcode result = add_mime_part(form.get(), name, value->data(), value->size(), false);
+        if (result != CURLE_OK) return fail(ERR_CURL, curl_easy_strerror(result));
+    }
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    m_err_code = 0;
+    m_err_msg.clear();
+    perform_request(REQ_POST, "https://api.route4me.com/actions/myAccount_settings_action.php", query, body,
+                    form.get(), nullptr, false, JsonResponseMode::raw, nullptr, "");
+    return m_err_code;
+}
+
 int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_list<FormField> fields)
 {
     return post_form(url, props, fields, JsonResponseMode::normal);

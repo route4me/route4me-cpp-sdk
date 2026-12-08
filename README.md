@@ -1450,6 +1450,19 @@ at `/datafeed/session/validate_session.php`. A successful request can return
 With `ROUTE4ME_API_KEY` and `ROUTE4ME_SESSION_GUID` set, run
 `MemberReads session MEMBER_ID` to print the authentication result.
 
+## Account geofence settings
+
+`update_account_geofence_settings(type, size, time_on_site)` sends the three
+supplied strings as multipart fields named `geofence_type`, `geofence_size`
+and `geofence_time_on_site` with the constructor API key. The service's
+example uses `POST /actions/myAccount_settings_action.php`. A return value
+of zero means the server returned HTTP 2xx. Use `get_raw_resp()` for the
+exact reply, which may be empty. [Account settings request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/UseCase/DynamicArrivalAndDepartureTimes/geofence_setting.bat)
+
+To submit an update, set `ROUTE4ME_API_KEY` and run
+`AccountGeofenceSettings set TYPE SIZE TIME_ON_SITE`. Run the example
+without arguments to display usage.
+
 ## Account profile and preferred unit
 
 `get_account_profile_v5()` reads `GET /modules/api/v5.0/profile-api` and returns
