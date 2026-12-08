@@ -1386,6 +1386,11 @@ public:
      */
     int asset_tracking(const char* id);
 
+    /** Find an asset route with the constructor API key and a nonempty query.
+     * get_raw_resp() holds the response bytes. An empty 2xx response succeeds.
+     */
+    int find_asset_route_raw(const std::string& query);
+
     /**
      * \brief get_device_location
      * \param route_id

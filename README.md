@@ -1857,6 +1857,7 @@ GPSTracking raw FILTERS.json
 GPSTracking export FILTERS.json OUTPUT_FILE
 GPSTracking users
 GPSTracking search-users "Driver name"
+GPSTracking find-asset QUERY OUTPUT_FILE
 ```
 
 `export_tracking_history_v5(filters)` reads the v5 tracking history file
@@ -1872,10 +1873,11 @@ An open-ended range can omit `end_date`. For raw CSV output, add `"format":"csv"
 and select `raw`. Named periods include `today`, `yesterday`, `thismonth`,
 `7days`, `14days`, `30days`, `60days`, `90days` and `all_time`.
 
-The existing `get_device_location()` and `asset_tracking()` behavior is unchanged.
-These additions do not implement vehicle locations, a route-specific user filter,
-or the separate asset-route lookup. CI builds the example, checks its no-argument
-usage and exercises offline request/response fixtures with dummy credentials.
+`find_asset_route_raw(query)` sends the supplied nonempty query and the constructor
+API key to `GET /api/asset/find_route.php`. A zero return code means the service
+returned HTTP 2xx. Read the exact response bytes with `get_raw_resp()`. The service
+example saves them to a file. The `find-asset` command does the same, including for
+an empty reply. [Asset route lookup example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/UseCase/NotifyTrackingInfo/asset_tracking.bat)
 
 ## Vehicle records and pages
 
