@@ -25,11 +25,9 @@ int write(CRoute4Me& sdk, unsigned operation, const Json::Value& fields, const s
     }
 }
 
-bool matches(unsigned operation, const Json::Value& fields, const std::string& encoded = "id")
+bool matchesRequest(const char* method, const std::string& path, const Json::Value& fields)
 {
-    std::string path = operation < 2 ? "participants" : "vendors";
-    if (operation % 2) path += "/" + encoded;
-    CHECK(captured.method == (operation % 2 ? "PUT" : "POST"));
+    CHECK(captured.method == method);
     CHECK(captured.url == "https://oa.route4me.com/api/v1/user/" + path + "?api_key=key%26value");
     CHECK(captured.headers == (std::vector<std::string>{"Content-Type: application/json", "Accept: application/json"}));
     Json::Value sent;
@@ -37,6 +35,45 @@ bool matches(unsigned operation, const Json::Value& fields, const std::string& e
     std::istringstream input(captured.payload);
     CHECK(Json::parseFromStream(Json::CharReaderBuilder(), input, &sent, &errors) && sent == fields);
     return !usedVerbose && !usedHeaderCallback && !usedMime && detached();
+}
+
+bool matches(unsigned operation, const Json::Value& fields, const std::string& encoded = "id")
+{
+    std::string path = operation < 2 ? "participants" : "vendors";
+    if (operation % 2) path += "/" + encoded;
+    return matchesRequest(operation % 2 ? "PUT" : "POST", path, fields);
+}
+
+bool adminAndAffiliateWrites(CRoute4Me& sdk)
+{
+    const auto before = transfers;
+    Json::Value admin(Json::objectValue);
+    admin["first_name"] = "Offline";
+    admin["email"] = "admin@example.invalid";
+    response = reply;
+    status = 201;
+    CHECK(sdk.create_oa_user_admin(admin) == 0 && matchesRequest("POST", "admins", admin));
+
+    // The published update example also uses fields omitted by the admin payload schema.
+    Json::Value changes(Json::objectValue);
+    changes["is_active"] = false;
+    changes["locale"] = "en";
+    changes["timezone"] = "UTC";
+    status = 200;
+    CHECK(sdk.update_oa_user_admin("001 /+", changes) == 0 && matchesRequest("PUT", "admins/001%20%2F%2B", changes));
+
+    Json::Value affiliate(Json::objectValue);
+    affiliate["is_active"] = true;
+    affiliate["email"] = "affiliate@example.invalid";
+    CHECK(sdk.update_oa_user_affiliate("..", affiliate) == 0 && matchesRequest("PUT", "affiliates/%2E%2E", affiliate));
+    CHECK(transfers == before + 3 && sdk.get_raw_resp() == reply);
+    const auto& received = sdk.get_json_resp();
+    CHECK(received["data"]["id"] == "retained" && received["metadata"]["wide"].asUInt64() == std::numeric_limits<Json::UInt64>::max());
+    CHECK(received.isMember("extra") && received["extra"].isNull());
+
+    CHECK(sdk.update_oa_user_admin("", changes) == CRoute4Me::ERR_PARAM);
+    CHECK(sdk.update_oa_user_affiliate("", affiliate) == CRoute4Me::ERR_PARAM);
+    return transfers == before + 3 && sdk.get_raw_resp().empty() && sdk.get_json_resp().isNull();
 }
 
 bool requestsAndAliases(AccountClient& sdk)
@@ -158,7 +195,7 @@ int main()
     bool passed;
     {
         AccountClient sdk("key&value", true);
-        passed = requestsAndAliases(sdk) && validation(sdk) && errorsAndReuse(sdk);
+        passed = requestsAndAliases(sdk) && adminAndAffiliateWrites(sdk) && validation(sdk) && errorsAndReuse(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;

@@ -53,6 +53,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_mime_name,--wrap=curl_mime_filedata")
             add_test(NAME FileUploadRequestTest COMMAND FileUploadRequestTest)
 
+            add_executable(TeamFileUploadRequestTest TeamFileUploadRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(TeamFileUploadRequestTest PRIVATE route4me)
+            target_link_options(TeamFileUploadRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_mime_init,--wrap=curl_mime_name,--wrap=curl_mime_filedata,--wrap=curl_mime_data,--wrap=curl_mime_free")
+            add_test(NAME TeamFileUploadRequestTest COMMAND TeamFileUploadRequestTest)
+
             add_executable(RequestLifetimeTest RequestLifetimeTest.cpp)
             target_link_libraries(RequestLifetimeTest PRIVATE route4me)
             target_link_options(RequestLifetimeTest PRIVATE "${curl_wrap_flags}"
@@ -143,6 +149,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAStatisticsRequestTest COMMAND OAStatisticsRequestTest)
 
+            add_executable(OAUserDirectoriesRequestTest OAUserDirectoriesRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAUserDirectoriesRequestTest PRIVATE route4me)
+            target_link_options(OAUserDirectoriesRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAUserDirectoriesRequestTest COMMAND OAUserDirectoriesRequestTest)
+
             add_executable(OAStopDetectionRequestTest OAStopDetectionRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OAStopDetectionRequestTest PRIVATE route4me)
             target_link_options(OAStopDetectionRequestTest PRIVATE "${curl_wrap_flags}"
@@ -179,6 +191,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OASystemAlgosRequestTest COMMAND OASystemAlgosRequestTest)
 
+            add_executable(OAUserVendorRequestTest OAUserVendorRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAUserVendorRequestTest PRIVATE route4me)
+            target_link_options(OAUserVendorRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAUserVendorRequestTest COMMAND OAUserVendorRequestTest)
+
             add_executable(OADepotRequestTest OADepotRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OADepotRequestTest PRIVATE route4me)
             target_link_options(OADepotRequestTest PRIVATE "${curl_wrap_flags}"
@@ -190,6 +208,12 @@ if(BUILD_TESTING)
             target_link_options(OAAnalysisReadsRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAAnalysisReadsRequestTest COMMAND OAAnalysisReadsRequestTest)
+
+            add_executable(DepotTerritoryRequestTest DepotTerritoryRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(DepotTerritoryRequestTest PRIVATE route4me)
+            target_link_options(DepotTerritoryRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME DepotTerritoryRequestTest COMMAND DepotTerritoryRequestTest)
 
             add_executable(OARouteDataRequestTest OARouteDataRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(OARouteDataRequestTest PRIVATE route4me)
@@ -257,6 +281,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OAParticipantVendorRequestTest COMMAND OAParticipantVendorRequestTest)
 
+            add_executable(OALoginRegistrationRequestTest OALoginRegistrationRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OALoginRegistrationRequestTest PRIVATE route4me)
+            target_link_options(OALoginRegistrationRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OALoginRegistrationRequestTest COMMAND OALoginRegistrationRequestTest)
+
             add_executable(FacilityRequestTest FacilityRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(FacilityRequestTest PRIVATE route4me)
             target_link_options(FacilityRequestTest PRIVATE "${curl_wrap_flags}"
@@ -268,6 +298,12 @@ if(BUILD_TESTING)
             target_link_options(OptimizationProfileRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME OptimizationProfileRequestTest COMMAND OptimizationProfileRequestTest)
+
+            add_executable(OAParticipantConnectionWritesRequestTest OAParticipantConnectionWritesRequestTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(OAParticipantConnectionWritesRequestTest PRIVATE route4me)
+            target_link_options(OAParticipantConnectionWritesRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME OAParticipantConnectionWritesRequestTest COMMAND OAParticipantConnectionWritesRequestTest)
 
             add_executable(PodWorkflowRequestTest PodWorkflowRequestTest.cpp SimulatedCurl.cpp)
             target_link_libraries(PodWorkflowRequestTest PRIVATE route4me)
@@ -662,6 +698,13 @@ if(BUILD_TESTING)
     set_tests_properties(AddressBookExportsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: AddressBookExports ")
 endif()
 
+add_executable(OAParticipantConnectionWrites OAParticipantConnectionWrites.cpp)
+target_link_libraries(OAParticipantConnectionWrites PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAParticipantConnectionWritesUsage COMMAND OAParticipantConnectionWrites)
+    set_tests_properties(OAParticipantConnectionWritesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAParticipantConnectionWrites ")
+endif()
+
 ADD_EXECUTABLE(Notes Notes.cpp)
 TARGET_LINK_LIBRARIES(Notes route4me)
 
@@ -897,6 +940,13 @@ if(BUILD_TESTING)
     set_tests_properties(LoginUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: Login authenticate")
 endif()
 
+add_executable(OALoginRegistration OALoginRegistration.cpp)
+target_link_libraries(OALoginRegistration PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OALoginRegistrationUsage COMMAND OALoginRegistration)
+    set_tests_properties(OALoginRegistrationUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OALoginRegistration ")
+endif()
+
 ADD_EXECUTABLE(Register Register.cpp)
 TARGET_LINK_LIBRARIES(Register route4me)
 
@@ -1059,6 +1109,13 @@ target_link_libraries(OADepots PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME OADepotsUsage COMMAND OADepots)
     set_tests_properties(OADepotsUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OADepots")
+endif()
+
+add_executable(DepotTerritory DepotTerritory.cpp)
+target_link_libraries(DepotTerritory PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME DepotTerritoryUsage COMMAND DepotTerritory)
+    set_tests_properties(DepotTerritoryUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: DepotTerritory ")
 endif()
 
 add_executable(OADetectedRoutes OADetectedRoutes.cpp)
@@ -1227,10 +1284,21 @@ TARGET_LINK_LIBRARIES(PreviewFile route4me)
 
 ADD_EXECUTABLE(UploadFile UploadFile.cpp)
 TARGET_LINK_LIBRARIES(UploadFile route4me)
+if(BUILD_TESTING)
+    add_test(NAME UploadTeamFileUsage COMMAND UploadFile)
+    set_tests_properties(UploadTeamFileUsage PROPERTIES PASS_REGULAR_EXPRESSION "UploadFile team FILE")
+endif()
 
 add_executable(SaveGeocodedAddresses SaveGeocodedAddresses.cpp)
 target_link_libraries(SaveGeocodedAddresses PRIVATE route4me)
 if(BUILD_TESTING)
     add_test(NAME SaveGeocodedAddressesUsage COMMAND SaveGeocodedAddresses)
     set_tests_properties(SaveGeocodedAddressesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: SaveGeocodedAddresses save ")
+endif()
+
+add_executable(OAUserDirectories OAUserDirectories.cpp)
+target_link_libraries(OAUserDirectories PRIVATE route4me)
+if(BUILD_TESTING)
+    add_test(NAME OAUserDirectoriesUsage COMMAND OAUserDirectories)
+    set_tests_properties(OAUserDirectoriesUsage PROPERTIES PASS_REGULAR_EXPRESSION "Usage: OAUserDirectories ")
 endif()
