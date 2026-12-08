@@ -1196,6 +1196,47 @@ int CRoute4Me::get_facility_type_v5(Json::Int64 facility_type_id)
     return m_err_code;
 }
 
+int CRoute4Me::request_location_read_v5(const char* suffix, const Json::Value& options,
+                                       bool array_response)
+{
+    Json::Value body(options);
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    if (!validate(body)) return m_err_code;
+    if (m_key.empty()) return m_err_code = ERR_SYNTAX;
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    const std::string url = std::string("https://wh.route4me.com/modules/api/v5.0/address-book/locations/") + suffix;
+    if (!request_json(REQ_POST, url.c_str(), query, body, JsonResponseMode::strict)) return m_err_code;
+    if (array_response ? !m_json_resp.isArray() : !m_json_resp.isObject()) return m_err_code = ERR_API;
+    return m_err_code;
+}
+
+int CRoute4Me::get_locations_combined_v5(const Json::Value& options)
+{
+    return request_location_read_v5("list/combined", options);
+}
+
+int CRoute4Me::get_locations_clustering_v5(const Json::Value& options)
+{
+    return request_location_read_v5("clustering", options);
+}
+
+int CRoute4Me::get_locations_heatmap_v5(const Json::Value& options)
+{
+    return request_location_read_v5("heatmap", options);
+}
+
+int CRoute4Me::get_locations_territories_v5(const Json::Value& options)
+{
+    return request_location_read_v5("territories", options);
+}
+
+int CRoute4Me::get_locations_export_columns_v5(const Json::Value& options)
+{
+    return request_location_read_v5("export/columns", options, true);
+}
+
 int CRoute4Me::get_locations_list_v5(const Json::Value& options)
 {
     if (!validate(options))
