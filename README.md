@@ -3344,6 +3344,15 @@ The three-argument `update_route` sends the flag in the query and keeps the body
 unchanged. `ADDRESS.json` may contain both `parameters` and an `addresses` array,
 as accepted by `update_address` and the
 [PHP reference](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/Route.php#L659).
+
+To mark one destination as both visited and departed, save
+`{"is_visited":true,"is_departed":true}` as `VISIT.json`. Supply both IDs
+to send the flags in one PUT to `/api.v4/address.php`.
+[Official cURL example](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addresses/mark_address_visited_and_departed.sh)
+
+```text
+./build/test/RouteOperations update-address ROUTE_ID DESTINATION_ID VISIT.json
+```
 These calls change account data. No defaults for member IDs or address values
 are supplied. Hosted offline checks verify these exact existing request variants;
 their public interfaces and response handling are unchanged.
