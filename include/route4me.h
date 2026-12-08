@@ -1685,6 +1685,12 @@ public:
     */
     int get_vehicles(int offset, int limit);
 
+    /** Read one page from the legacy modules vehicle collection. The optional
+     * integer query fields are page and perPage. Read the complete response
+     * object with get_json_resp() or its original bytes with get_raw_resp().
+     */
+    int get_vehicles_paginated_legacy(const Json::Value& options = Json::Value(Json::objectValue));
+
     /** Read v5 vehicles by state: active, all, pending or deleted.
      * An optional search_query filters the list. Read JSON with get_json_resp().
      */
