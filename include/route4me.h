@@ -1254,6 +1254,14 @@ public:
      */
     int get_oa_member_device_stop(const std::string& device_id, const std::string& stop_timestamp);
 
+    /** Read one depot territory page from the separate apps-host endpoint.
+    * The signed 64-bit page is passed through without a local range limit.
+    * Preserves uncharacterized response bytes in
+    * get_raw_resp(); get_json_resp() stays null. Success means HTTP 2xx,
+    * not a decoded application status. No further pages or links are fetched.
+    */
+    int get_depot_territory(Json::Int64 page);
+
     /** Read planned, actual or combined data from the OA route-data proxy.
      * Planned data uses a route ID; actual/combined use an analyzed-route ID.
      * IDs must be nonempty and are encoded as one path component. Complete

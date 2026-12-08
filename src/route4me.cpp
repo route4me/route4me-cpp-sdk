@@ -5775,6 +5775,24 @@ int CRoute4Me::get_oa_system_algos()
     return m_err_code;
 }
 
+int CRoute4Me::get_depot_territory(Json::Int64 page)
+{
+    m_json_resp = Json::Value();
+    m_raw_resp.clear();
+    m_err_code = 0;
+    m_err_msg.clear();
+    if (m_key.empty()) {
+        m_err_msg = "expect an API key";
+        return m_err_code = ERR_PARAM;
+    }
+    Json::Value query(Json::objectValue), body;
+    query["api_key"] = m_key;
+    query["page"] = std::to_string(page);
+    perform_request(REQ_GET, "https://apps.route4me.com/depots/territory/api/v1.0/territory/",
+                    query, body, nullptr, nullptr, false, JsonResponseMode::raw);
+    return m_err_code;
+}
+
 int CRoute4Me::get_oa_route_data(const std::string& route_id)
 {
     return request_oa_route_data("", route_id);
