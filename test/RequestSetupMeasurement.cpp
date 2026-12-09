@@ -539,6 +539,12 @@ void printRows()
 #endif
 #else
         std::cout << ",\"mode\":\"thread_cpu\"";
+        if (key.first == "optimization_public") {
+            std::int64_t cpu = 0, elapsed = 0;
+            for (const auto value : row.total) cpu += value;
+            for (const auto value : row.elapsed) elapsed += value;
+            std::cout << ",\"sdk_cpu_ns_total\":" << cpu << ",\"sdk_elapsed_ns_total\":" << elapsed;
+        }
         const bool lifecycle = key.first == "construct" || key.first == "destroy";
         const bool construction = key.first.starts_with("address_array_") || key.first.starts_with("optimization_body_");
         const char* scope = construction ? "operation_cpu" : lifecycle ? "lifecycle_cpu" :

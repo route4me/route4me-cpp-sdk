@@ -15,6 +15,8 @@ CURLcode transferResult = CURLE_OK;
 bool failInfo = false, failSetopt = false;
 bool usedMime = false;
 curl_mime* attachedMime = nullptr;
+curl_httppost* attachedLegacyForm = nullptr;
+bool usedLegacyForm = false;
 bool usedHeaderCallback = false;
 bool usedVerbose = false;
 unsigned transfers = 0;
@@ -27,7 +29,7 @@ void* receiverData = nullptr;
 curl_write_callback headerReceiver = nullptr;
 void* headerData = nullptr;
 }
-bool detached() { return !receiver && !receiverData && !attachedMime && !headerReceiver && !headerData; }
+bool detached() { return !receiver && !receiverData && !attachedMime && !attachedLegacyForm && !headerReceiver && !headerData; }
 }
 
 extern "C" void __real_curl_easy_reset(CURL*);
@@ -40,6 +42,7 @@ extern "C" void __wrap_curl_easy_reset(CURL* handle)
     receiver = nullptr;
     receiverData = nullptr;
     attachedMime = nullptr;
+    attachedLegacyForm = nullptr;
     headerReceiver = nullptr;
     headerData = nullptr;
     __real_curl_easy_reset(handle);
@@ -52,6 +55,8 @@ extern "C" CURLcode __wrap_curl_easy_setopt(CURL*, CURLoption option, ...)
         return CURLE_OUT_OF_MEMORY;
     va_list args;
     va_start(args, option);
+    bool legacyFormOption = false;
+    CURL_IGNORE_DEPRECATION(legacyFormOption = option == CURLOPT_HTTPPOST;)
     if (option == CURLOPT_URL)
         pending.url = va_arg(args, const char*);
     else if (option == CURLOPT_VERBOSE)
@@ -68,6 +73,9 @@ extern "C" CURLcode __wrap_curl_easy_setopt(CURL*, CURLoption option, ...)
     } else if (option == CURLOPT_MIMEPOST) {
         attachedMime = va_arg(args, curl_mime*);
         if (attachedMime) pending.method = "POST";
+    } else if (legacyFormOption) {
+        attachedLegacyForm = va_arg(args, curl_httppost*);
+        if (attachedLegacyForm) pending.method = "POST";
     } else if (option == CURLOPT_WRITEFUNCTION)
         receiver = va_arg(args, curl_write_callback);
     else if (option == CURLOPT_WRITEDATA)
@@ -91,6 +99,7 @@ extern "C" CURLcode __wrap_curl_easy_perform(CURL*)
     captured = pending;
     usedVerbose = pendingVerbose;
     usedMime = attachedMime != nullptr;
+    usedLegacyForm = attachedLegacyForm != nullptr;
     usedHeaderCallback = headerReceiver != nullptr;
     if (!customMethod.empty())
         captured.method = customMethod;

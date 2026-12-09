@@ -3230,10 +3230,7 @@ int CRoute4Me::run_optimization(const CAddressArray& addr, Json::Value& content)
         return m_err_code;
     Json::Value props;
     props["api_key"] = m_key;
-    Json::Value byformat;
-    byformat["addresses"] = addr.m_list;
-    Json::Value& parameters = byformat["parameters"];
-    parameters = content;
+    Json::Value parameters(content);
     for (const char* field : {"directions", "optimized_callback_url"})
     {
         if (parameters.isMember(field))
@@ -3242,7 +3239,7 @@ int CRoute4Me::run_optimization(const CAddressArray& addr, Json::Value& content)
             parameters.removeMember(field);
         }
     }
-    request(CRoute4Me::REQ_POST, CRoute4Me::R4_API_HOST, props, byformat);
+    request_with_optimization_addresses(REQ_POST, R4_API_HOST, props, parameters, &addr.m_list);
     return m_err_code;
 }
 
@@ -8227,10 +8224,17 @@ int CRoute4Me::post_form(const char *url, Json::Value& props, std::initializer_l
 
 bool CRoute4Me::request(ReqType method, const char *url, Json::Value& props, Json::Value& content)
 {
+    return request_with_optimization_addresses(method, url, props, content, nullptr);
+}
+
+bool CRoute4Me::request_with_optimization_addresses(ReqType method, const char* url, Json::Value& props,
+                                                  Json::Value& content, const Json::Value* addresses)
+{
     // A form staged by a subclass belongs to its next POST only.
     std::unique_ptr<curl_httppost, decltype(&free_legacy_form)> legacy_form(
         method == REQ_POST ? std::exchange(formpost, nullptr) : nullptr, free_legacy_form);
-    return perform_request(method, url, props, content, nullptr, legacy_form.get());
+    return perform_request(method, url, props, content, nullptr, legacy_form.get(), false,
+                           JsonResponseMode::normal, nullptr, nullptr, addresses);
 }
 
 bool CRoute4Me::request_json(ReqType method, const char *url, Json::Value& props, Json::Value& content,
@@ -8249,6 +8253,15 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
 bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                                 curl_mime *form, curl_httppost *legacy_form, bool json_headers,
                                 JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header)
+{
+    return perform_request(method, url, props, content, form, legacy_form, json_headers, mode,
+                           encoded_form, sensitive_header, nullptr);
+}
+
+bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
+                                curl_mime *form, curl_httppost *legacy_form, bool json_headers,
+                                JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header,
+                                const Json::Value* optimization_addresses)
 {
     const bool job_response = mode == JsonResponseMode::job || mode == JsonResponseMode::job_status;
     const bool optional_json = mode == JsonResponseMode::optional_json;
@@ -8284,6 +8297,21 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
     }
     if (encoded_form)
         payload = *encoded_form;
+    else if (optimization_addresses) {
+        // FastWriter orders these two fixed members as addresses, parameters.
+        // Serialize their values with the same writer, without copying the
+        // borrowed address tree into a temporary JSON object. Only the complete
+        // object receives the default writer's terminating newline.
+        Json::FastWriter writer;
+        writer.omitEndingLineFeed();
+        const std::string addresses = writer.write(*optimization_addresses);
+        const std::string parameters = writer.write(content);
+        payload = "{\"addresses\":";
+        payload += addresses;
+        payload += ",\"parameters\":";
+        payload += parameters;
+        payload += "}\n";
+    }
     else if (!content.isNull())
         payload = Json::FastWriter().write(content);
 

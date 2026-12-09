@@ -20,6 +20,8 @@ extern CURLcode transferResult;
 extern bool failInfo, failSetopt;
 extern bool usedMime;
 extern curl_mime* attachedMime;
+extern curl_httppost* attachedLegacyForm;
+extern bool usedLegacyForm;
 extern bool usedHeaderCallback;
 extern bool usedVerbose;
 extern unsigned transfers;

@@ -2082,6 +2082,8 @@ protected:
     bool request(CRoute4Me::ReqType method, const char *url, Json::Value& props, Json::Value& content);
 
 private:
+    bool request_with_optimization_addresses(ReqType method, const char* url, Json::Value& props,
+                                            Json::Value& content, const Json::Value* addresses);
     enum class VehicleInfoRead { list, vehicle, track };
     int request_telematics_info(VehicleInfoRead operation, const char* api_token, const char* vehicle_id);
     int request_telematics_gateway_vehicles(const char* api_token, const char* connection_token,
@@ -2208,6 +2210,10 @@ private:
     bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
                          curl_mime *form, curl_httppost *legacy_form, bool json_headers,
                          JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header);
+    bool perform_request(ReqType method, const char *url, Json::Value& props, Json::Value& content,
+                         curl_mime *form, curl_httppost *legacy_form, bool json_headers,
+                         JsonResponseMode mode, const std::string* encoded_form, const char* sensitive_header,
+                         const Json::Value* optimization_addresses);
 
 public:
     static key2tp get_route_q_req[], set_gps_req[], get_route_address_req[],\

@@ -203,6 +203,29 @@ and libcurl. `payload_bytes` measures serialized output, not internal bytes copi
 This workload does not establish SIMD suitability or an avoidable copy; a
 production change requires a separate justified candidate and comparison.
 
+The optimization-body candidate avoids the temporary deep address-tree copy
+inside `run_optimization`. It retains an owned parameter copy, removes the same
+two query parameters, and uses FastWriter for each value of the fixed
+`addresses`/`parameters` object. Addresses are borrowed only during synchronous
+serialization; existing transport, response and staged subclass form behavior
+remain unchanged. `OptimizationBodyRequestTest` checks exact bytes, aliases,
+form consumption and URL/serialization/transfer failure cleanup in ordinary CI.
+
+Performance-labeled PRs and manual native-workflow runs compare the actual public
+call against SDK commit `650e43ab4ed16de4bab3fa81bdaa0da2349ad415` using the same
+`RequestSetupMeasurement.cpp` and release toolchain on one worker. The separate
+`ROUTE4ME_ROUTE_ASSEMBLY_BASELINE_DIR` CMake option builds both SDKs and a consumer
+compiled with the baseline headers but linked to the candidate. After their
+golden regressions and an empty-selection rejection,
+`python3 test/compare_route_assembly.py BASELINE_EXECUTABLE CANDIDATE_EXECUTABLE`
+runs 32 alternating baseline/candidate process pairs. Each process rotates the
+same eight sparse/dense cardinalities and makes 32 timed public calls per case.
+It reports raw paired CPU/elapsed totals and candidate/baseline quartiles.
+Preparation controls still run outside public-call timers; synthetic response
+and request capture costs are included. This comparison does not count internal
+JsonCpp copy bytes or measure production/network throughput, and it makes no
+automatic speedup decision.
+
 The batch-copy experiment builds the same `BatchCopyMeasurement.cpp` against
 the candidate SDK and the pinned pre-change SDK at
 `cacf7bc64f42a976e169e24da45bdb83afad9be0`, on the same hosted worker with the
