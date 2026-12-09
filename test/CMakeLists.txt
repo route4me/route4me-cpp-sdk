@@ -120,6 +120,12 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_mime_free,--wrap=curl_slist_free_all")
             add_test(NAME RequestLifetimeTest COMMAND RequestLifetimeTest)
 
+            add_executable(ResponseFailureLifetimeTest ResponseFailureLifetimeTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(ResponseFailureLifetimeTest PRIVATE route4me)
+            target_link_options(ResponseFailureLifetimeTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_slist_free_all")
+            add_test(NAME ResponseFailureLifetimeTest COMMAND ResponseFailureLifetimeTest)
+
             add_executable(AddressBookV5RequestTest AddressBookV5RequestTest.cpp)
             target_link_libraries(AddressBookV5RequestTest PRIVATE route4me)
             target_link_options(AddressBookV5RequestTest PRIVATE "${curl_wrap_flags}"
