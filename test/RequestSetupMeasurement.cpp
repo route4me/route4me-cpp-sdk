@@ -21,8 +21,22 @@ struct Counts {
     unsigned handle_init{}, handle_cleanup{}, header_append{}, header_free{};
     unsigned form_init{}, form_part{}, form_data{}, form_free{}, transfers{}, json_bodies{};
     std::size_t json_bytes{};
+#ifdef ROUTE4ME_COUNT_DIRECT_NEW
+    std::uint64_t direct_new_calls{}, direct_new_bytes{};
+#endif
 };
 Counts* observing = nullptr;
+
+#ifdef ROUTE4ME_COUNT_DIRECT_NEW
+void* recordAllocation(void* memory, std::size_t bytes)
+{
+    if (observing) {
+        ++observing->direct_new_calls;
+        observing->direct_new_bytes += bytes;
+    }
+    return memory;
+}
+#endif
 
 void atTransfer(const CapturedRequest& request)
 {
@@ -77,6 +91,7 @@ int measure(Row& row, Operation operation)
 }
 
 enum class Kind { read, json, form };
+const std::vector<std::string> jsonHeaders{"Content-Type: application/json", "Accept: application/json"};
 struct Workload {
     const char* name;
     Kind kind;
@@ -96,7 +111,6 @@ bool request(CRoute4Me& sdk, const Workload& task, const char* phase, bool fail 
         return sdk.create_vehicle_v5(task.body);
     });
     transferResult = CURLE_OK;
-    static const std::vector<std::string> jsonHeaders{"Content-Type: application/json", "Accept: application/json"};
     static const std::vector<std::string> formHeaders{"Accept: application/json"};
     if (transfers != before + 1 || !detached() || captured.url != task.url ||
         captured.method != (task.kind == Kind::read ? "GET" : "POST") || captured.payload != task.expectedPayload ||
@@ -110,6 +124,154 @@ bool request(CRoute4Me& sdk, const Workload& task, const char* phase, bool fail 
     if (!expected)
         std::cerr << phase << ' ' << task.name << ": unexpected response, SDK result " << result << '\n';
     return expected;
+}
+
+struct PageCase {
+    const char* name;
+    Json::Value options;
+    std::string url;
+    int result{};
+    const char* error{};
+};
+
+PageCase sortedPage(const char* name, unsigned pairs)
+{
+    PageCase task{name, Json::Value(Json::objectValue),
+                  "https://wh.route4me.com/modules/api/v5.0/vehicles/paginate?api_key=fixture%26key"};
+    auto& order = task.options["order_by"];
+    order = Json::Value(Json::arrayValue);
+    std::map<std::string, std::string> terms;
+    for (unsigned i = 0; i < pairs; ++i) {
+        const std::string index = std::to_string(i);
+        auto& pair = order[i];
+        pair.append("fleet /" + index);
+        pair.append("asc");
+        const std::string prefix = "&order_by%5B" + index + "%5D%5B";
+        // The wire order follows the original keys, before URL encoding.
+        terms["order_by[" + index + "]"] = prefix + "0%5D=fleet%20%2F" + index + prefix + "1%5D=asc";
+    }
+    for (const auto& term : terms) task.url += term.second;
+    return task;
+}
+
+bool pageTransfer(const PageCase& task, bool verbose)
+{
+    return captured.method == "GET" && captured.url == task.url && captured.payload.empty() &&
+           captured.headers == jsonHeaders && usedVerbose == verbose && !usedMime && !usedHeaderCallback;
+}
+
+bool measurePage(CRoute4Me& sdk, const PageCase& task, const PageCase& empty, bool verbose)
+{
+    const std::string seed = R"({"page":1})";
+    response = seed;
+    if (sdk.get_vehicles_paginated_v5(empty.options) != 0 || !pageTransfer(empty, verbose) ||
+        sdk.get_raw_resp() != seed || sdk.get_json_resp()["page"] != 1) return false;
+    Json::Value options(task.options);
+    response = R"({"page":2})";
+    const auto before = transfers;
+    Row& row = rows[{verbose ? "validation_verbose" : "validation_quiet", task.name}];
+    const int result = measure(row, [&] { return sdk.get_vehicles_paginated_v5(options); });
+    if (result != task.result || sdk.get_err_code() != result || options != task.options || !detached()) return false;
+    if (result != 0) {
+        // Local validation returns before transfer setup. The prior reply is still observable.
+        if (transfers != before || sdk.get_err_msg() != task.error ||
+            sdk.get_raw_resp() != seed || sdk.get_json_resp()["page"] != 1) return false;
+        if (sdk.get_vehicles_paginated_v5(empty.options) != 0 || sdk.get_err_code() != 0 ||
+            !pageTransfer(empty, verbose)) return false;
+    } else if (!pageTransfer(task, verbose)) {
+        return false;
+    }
+    return transfers == before + 1 && sdk.get_raw_resp() == response &&
+           sdk.get_json_resp()["page"] == 2 && detached();
+}
+
+bool validationCases()
+{
+    const auto empty = sortedPage("sort_empty_0", 0);
+    const auto large = sortedPage("sort_large_64", 64);
+    auto invalidSort = [&](const char* name, Json::ArrayIndex index) {
+        PageCase task{name, large.options, {}, CRoute4Me::ERR_PARAM,
+                      "expect order_by pairs of field and asc/desc direction"};
+        task.options["order_by"][index][1] = "bad";
+        return task;
+    };
+    Json::Value wrongPage(Json::objectValue);
+    wrongPage["page"] = "1";
+    auto twoErrors = invalidSort("invalid_sort_and_page", 0);
+    twoErrors.options["page"] = "1";
+    const std::array<PageCase, 8> cases{{
+        empty, sortedPage("sort_small_1", 1), large,
+        {"null", Json::Value(), {}, CRoute4Me::ERR_SYNTAX, "expect valid json object"},
+        {"page_wrong_type", wrongPage, {}, CRoute4Me::ERR_PARAM_TP, "invalid vehicle page query type: page"},
+        invalidSort("invalid_first_of_64", 0), invalidSort("invalid_last_of_64", 63), twoErrors
+    }};
+    CRoute4Me quiet("fixture&key"), verbose("fixture&key", true);
+    for (unsigned sample = 0; sample < 31; ++sample) {
+        for (std::size_t i = 0; i < cases.size(); ++i) {
+            const auto& task = cases[(sample + i) % cases.size()];
+            for (unsigned turn = 0; turn < 2; ++turn) {
+                const bool trace = (sample + i + turn) % 2 != 0;
+                if (!measurePage(trace ? verbose : quiet, task, empty, trace)) {
+                    std::cerr << "Vehicle pagination check failed for " << task.name << " verbose=" << trace << '\n';
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+bool batchOrderScaling()
+{
+    struct Batch {
+        std::string name;
+        Json::Value orders{Json::arrayValue};
+        Json::Value expectedBody{Json::objectValue};
+        std::string payload;
+    };
+    std::vector<Batch> batches;
+    for (unsigned size : {0U, 1U, 16U, 256U}) {
+        Batch batch;
+        batch.name = "orders_" + std::to_string(size);
+        for (unsigned i = 0; i < size; ++i) {
+            // Each pair is identical. Alternate sparse and nested objects.
+            auto& order = batch.orders[i];
+            order["address_alias"] = "Depot / caf\xc3\xa9 " + std::to_string(i / 2);
+            if ((i / 2) % 2 == 0) {
+                order["is_pending"] = false;
+                auto& details = order["extension"];
+                details["amount"] = 0;
+                details["unset"] = Json::Value();
+                details["id"] = Json::UInt64(9007199254740993ULL);
+            }
+        }
+        batch.expectedBody["data"] = batch.orders;
+        batch.payload = Json::FastWriter().write(batch.expectedBody);
+        batches.push_back(std::move(batch));
+    }
+
+    CRoute4Me sdk("fixture&key");
+    response = R"({"status":true,"async":true})";
+    const std::string url = "https://wh.route4me.com/modules/api/v5.0/orders-platform/batch-create?api_key=fixture%26key";
+    for (unsigned sample = 0; sample < 32; ++sample) {
+        for (std::size_t offset = 0; offset < batches.size(); ++offset) {
+            const auto& batch = batches[(sample + offset) % batches.size()];
+            const auto before = transfers;
+            auto& row = rows[{"batch_create", batch.name}];
+            const int result = measure(row, [&] { return sdk.batch_create_orders_v5(batch.orders); });
+            const bool matches = batch.orders.empty()
+                ? result == CRoute4Me::ERR_PARAM && transfers == before
+                : result == 0 && transfers == before + 1 && captured.method == "POST" &&
+                  captured.url == url && captured.headers == jsonHeaders && captured.payload == batch.payload &&
+                  !usedMime && !usedHeaderCallback && sdk.get_raw_resp() == response &&
+                  sdk.get_json_resp()["status"] == true && sdk.get_json_resp()["async"] == true;
+            if (!matches || !detached() || batch.orders != batch.expectedBody["data"]) {
+                std::cerr << "Unexpected batch-create result for " << batch.name << '\n';
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 bool serialClientReuse(const std::string& vehicles)
@@ -212,9 +374,16 @@ void printRows()
                   << ",\"mime_addpart\":" << c.form_part << ",\"mime_data\":" << c.form_data
                   << ",\"mime_free\":" << c.form_free << ",\"transfers\":" << c.transfers
                   << ",\"json_body_submissions\":" << c.json_bodies << ",\"json_submitted_bytes\":" << c.json_bytes;
+#ifdef ROUTE4ME_COUNT_DIRECT_NEW
+        std::cout << ",\"direct_new_calls\":" << c.direct_new_calls
+                  << ",\"direct_new_requested_bytes\":" << c.direct_new_bytes;
+#endif
 #else
         std::cout << ",\"mode\":\"thread_cpu\"";
-        printQuartiles(row.toTransfer.empty() ? "lifecycle_cpu" : "mock_end_to_end_cpu", row.total);
+        const bool lifecycle = key.first == "construct" || key.first == "destroy";
+        const char* scope = lifecycle ? "lifecycle_cpu" :
+                            row.toTransfer.empty() ? "pre_transfer_rejection_cpu" : "mock_end_to_end_cpu";
+        printQuartiles(scope, row.total);
         printQuartiles("through_request_capture_cpu", row.toTransfer);
 #endif
         std::cout << "}\n";
@@ -225,6 +394,16 @@ void printRows()
 #ifdef ROUTE4ME_MEASURE_CURL_COUNTS
 // Forward calls to libcurl; measure the SDK's direct setup and teardown calls.
 extern "C" {
+#ifdef ROUTE4ME_COUNT_DIRECT_NEW
+void* __real__Znwm(std::size_t);
+void* __wrap__Znwm(std::size_t bytes) {
+    return recordAllocation(__real__Znwm(bytes), bytes);
+}
+void* __real__Znam(std::size_t);
+void* __wrap__Znam(std::size_t bytes) {
+    return recordAllocation(__real__Znam(bytes), bytes);
+}
+#endif
 CURL* __real_curl_easy_init();
 CURL* __wrap_curl_easy_init() {
     if (observing) ++observing->handle_init;
@@ -271,7 +450,7 @@ void __wrap_curl_mime_free(curl_mime* form) {
 int main()
 {
     CRoute4Me::init();
-    const bool ok = run();
+    const bool ok = run() && validationCases() && batchOrderScaling();
     CRoute4Me::cleanup();
     if (!ok) {
         std::cerr << "Unexpected offline request, response or recovery\n";

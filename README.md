@@ -129,6 +129,27 @@ setup calls, transfers and submitted JSON bytes across the same sequence.
 Construction, first use, repeated and alternating calls, transfer failure,
 recovery and destruction are reported separately.
 
+The vehicle pagination measurements compare valid options with rejected inputs,
+including a bad sort pair at either end of an otherwise identical list. Each
+workload runs with verbose mode enabled and disabled. The mock records the
+libcurl verbose option without writing a transfer log. Rejected-call CPU covers
+the SDK call until it returns the validation error. Accepted-call CPU includes
+the simulated transfer and response processing. The fixture checks the exact
+error message, transfer count and caller-visible response outside the timer.
+
+On x86-64 Linux, the counting executable also reports `direct_new_calls` and
+`direct_new_requested_bytes` for successful calls to ordinary scalar and
+array `operator new` that reach the linker wrappers from SDK and fixture objects.
+Allocations internal to shared libraries, aligned allocations and direct C
+allocator calls are outside those counters.
+
+The batch-create measurement rotates through 0, 1, 16 and 256 orders with
+duplicates, UTF-8 text and nested fields. Fixture construction and comparison
+run outside the timed call. An empty batch must fail before transfer. Accepted
+batches must send the exact expected bytes, preserve the caller's array and
+parse the same fixed response. The reported payload size describes bytes
+submitted to the simulated transport. Internal copy traffic is unmeasured.
+
 ### Legacy endpoints
 
 The public header records **April 1, 2027** as the deprecation date for methods
@@ -152,6 +173,10 @@ that treat warnings as errors can migrate at their own pace.
 | Legacy route export and rename, v3 resequencing, older route pagination and fallback reads | Use `export_route_v5` for v5 export. For other operations, compare the request fields and result format before migrating. |
 | Member-session expiry through `/datafeed/session/expire_session.php` | This operation targets the supplied member session. |
 | Depot territory creation through `/depot.php/territory/api/v1.0/territory/` | Existing callers can continue submitting their multipart vendor and store fields with `create_depot_territory`. |
+| Territory CRUD and listing through `/api.v4/territory.php` | For the v5 list, use `get_territories` and choose whether to include addresses. |
+| Order CRUD, listing and search through `www.route4me.com/api.v4/order.php` | Compare the v5 order methods with the fields and response shape your application uses. |
+| Route notes, the matching destination read in `get_address`, and v4 custom note types | For v5 notes, use `create_note_v5` or `get_notes_by_destination_v5`. V5 custom types have their own request and response fields. |
+| Legacy optimization queue and lookup, address insertion, reoptimization and removal requests | For settings and address updates, compare `update_optimization` with the existing request. The legacy queue and lookup methods retain their original response handling. |
 
 `TerritoryOperations` demonstrates territory updates, automatic-territory job
 creation, job status and result retrieval, and the v5 territory list. Set
