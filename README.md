@@ -139,10 +139,12 @@ error message, transfer count and caller-visible response outside the timer.
 
 On the `perf/vehicle-sort-prevalidation-287` investigation branch, the
 `performance` PR label opts into a controlled comparison of the
-sort-validation candidate with public baseline
-`5acb7756ccfbffd605f86122aebd101eda6c4886`. Both SDK sources link the same
+sort-validation candidate with the original method from public baseline
+`5acb7756ccfbffd605f86122aebd101eda6c4886`. The baseline arm substitutes only
+that method into the current SDK source, retaining all other current source
+and headers. Both SDK sources link the same
 `RequestSetupMeasurement.cpp` fixture and dependencies in the same Release
-build on one hosted runner; unchanged headers are checked before compilation.
+build on one hosted runner.
 The `--validation-only` mode preserves the normal measurement executable's
 default workloads. Sixteen process pairs alternate baseline/candidate order,
 with 31 calls per case and verbose setting in each process. Logs retain every
@@ -169,6 +171,23 @@ run outside the timed call. An empty batch must fail before transfer. Accepted
 batches must send the exact expected bytes, preserve the caller's array and
 parse the same fixed response. The reported payload size describes bytes
 submitted to the simulated transport. Internal copy traffic is unmeasured.
+
+### Offline response memory measurements
+
+Pull requests labeled `performance` and manual runs of the native build
+measure a strict v5 route read with synthetic JSON delivered in chunks.
+Separate processes run small responses, a large response,
+and a mixed sequence with failures and recovery. Each phase reports delivered
+payload bytes and the size and capacity of the SDK's raw response buffer.
+The native run times the SDK call and records process RSS from Linux
+`smaps_rollup` between requests.
+
+The second run uses Valgrind Massif. Its phase totals include live heap bytes
+and blocks (`curB`, `curBk`) and cumulative allocations and frees across the
+process. The log includes the selected peak heap snapshot (0.5% peak tolerance)
+and its allocation stacks. Compare live bytes at client creation, after each
+request sequence, and after destruction. RSS includes allocator arenas, code
+and mappings, so it can stay elevated after live heap allocations fall.
 
 ### Legacy endpoints
 

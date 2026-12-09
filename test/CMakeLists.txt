@@ -9,6 +9,11 @@ if(BUILD_TESTING)
         check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
         if(ROUTE4ME_LINKER_HAS_WRAP)
             add_subdirectory(compatibility)
+            add_executable(ResponseMemoryMeasurement EXCLUDE_FROM_ALL ResponseMemoryMeasurement.cpp SimulatedCurl.cpp)
+            target_link_libraries(ResponseMemoryMeasurement PRIVATE route4me)
+            target_link_options(ResponseMemoryMeasurement PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+
             function(add_request_measurements suffix sdk_library)
                 foreach(kind IN ITEMS Timing Counts)
                     set(measurement "RequestSetup${kind}${suffix}")

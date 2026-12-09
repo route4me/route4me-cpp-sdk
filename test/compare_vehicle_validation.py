@@ -49,8 +49,25 @@ def quartiles(values):
 
 
 def main():
+    if len(sys.argv) == 5 and sys.argv[1] == "--prepare-baseline":
+        current, pinned = (Path(name).read_text(encoding="utf-8") for name in sys.argv[2:4])
+        start = "int CRoute4Me::get_vehicles_paginated_v5(const Json::Value& options)"
+        end = "int CRoute4Me::get_vehicle_profile_by_license_plate("
+        def bounds(source):
+            if source.count(start) != 1 or source.count(end) != 1:
+                raise RuntimeError("Vehicle pagination source boundary changed")
+            first, last = source.index(start), source.index(end)
+            if first >= last:
+                raise RuntimeError("Vehicle pagination source order changed")
+            return first, last
+        first, last = bounds(current)
+        old_first, old_last = bounds(pinned)
+        # Every byte outside this one method comes from the candidate source.
+        Path(sys.argv[4]).write_text(current[:first] + pinned[old_first:old_last] + current[last:], encoding="utf-8")
+        emit({"baseline_scope": "pinned original vehicle pagination method; all other source and headers current"})
+        return
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: compare_vehicle_validation.py BUILD_TEST_DIRECTORY")
+        raise SystemExit("Usage: compare_vehicle_validation.py BUILD_TEST_DIRECTORY | --prepare-baseline CURRENT PINNED OUTPUT")
     directory = Path(sys.argv[1]).resolve()
     emit({"comparison": "vehicle_sort_validation", "pairs": PAIRS,
           "samples_per_case_per_process": 31, "order": "alternating AB/BA",
