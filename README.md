@@ -133,6 +133,13 @@ array `operator new` that reach the linker wrappers from SDK and fixture objects
 Allocations internal to shared libraries, aligned allocations and direct C
 allocator calls are outside those counters.
 
+The batch-create measurement rotates through 0, 1, 16 and 256 orders with
+duplicates, UTF-8 text and nested fields. Fixture construction and comparison
+run outside the timed call. An empty batch must fail before transfer. Accepted
+batches must send the exact expected bytes, preserve the caller's array and
+parse the same fixed response. The reported payload size describes bytes
+submitted to the simulated transport. Internal copy traffic is unmeasured.
+
 ### Legacy endpoints
 
 The public header records **April 1, 2027** as the deprecation date for methods
