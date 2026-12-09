@@ -18,6 +18,16 @@ if(BUILD_TESTING)
             target_link_options(ResponseMemoryMeasurement PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
 
+            if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+                add_executable(ResponseOwnershipMeasurement EXCLUDE_FROM_ALL
+                    ResponseMemoryMeasurement.cpp ResponseOwnershipCounters.cpp SimulatedCurl.cpp)
+                target_compile_definitions(ResponseOwnershipMeasurement PRIVATE ROUTE4ME_RESPONSE_OWNERSHIP_COUNTS=1)
+                target_link_libraries(ResponseOwnershipMeasurement PRIVATE route4me)
+                target_link_options(ResponseOwnershipMeasurement PRIVATE "${curl_wrap_flags}"
+                    "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape"
+                    "LINKER:--wrap=_ZN4Json5ValueaSERKS0_,--wrap=_ZN4Json5ValueaSEOS0_")
+            endif()
+
             add_executable(ClientReuseMeasurement ClientReuseMeasurement.cpp SimulatedCurl.cpp)
             add_executable(ClientReuseProfile EXCLUDE_FROM_ALL ClientReuseMeasurement.cpp SimulatedCurl.cpp)
             foreach(reuse_target IN ITEMS ClientReuseMeasurement ClientReuseProfile)
@@ -35,6 +45,11 @@ if(BUILD_TESTING)
                     "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             endforeach()
             target_compile_definitions(RequestSetupCounts PRIVATE ROUTE4ME_MEASURE_CURL_COUNTS=1)
+            add_executable(RouteConstructionRequestTest RequestSetupMeasurement.cpp SimulatedCurl.cpp)
+            target_link_libraries(RouteConstructionRequestTest PRIVATE route4me)
+            target_link_options(RouteConstructionRequestTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME RouteConstructionRequestTest COMMAND RouteConstructionRequestTest route-address-check)
             # The hosted x86-64 Linux build uses these Itanium C++ ABI symbols
             # for the ordinary throwing scalar and array allocation functions.
             if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)

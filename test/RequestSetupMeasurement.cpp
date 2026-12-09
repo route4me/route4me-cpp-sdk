@@ -48,17 +48,20 @@ void atTransfer(const CapturedRequest& request)
     }
 }
 #else
-std::int64_t cpuNs()
+std::int64_t clockNs(clockid_t clock)
 {
     timespec now{};
-    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now) != 0)
-        throw std::runtime_error("thread CPU clock unavailable");
+    if (clock_gettime(clock, &now) != 0)
+        throw std::runtime_error("measurement clock unavailable");
     return static_cast<std::int64_t>(now.tv_sec) * 1000000000 + now.tv_nsec;
 }
+std::int64_t cpuNs() { return clockNs(CLOCK_THREAD_CPUTIME_ID); }
+std::int64_t wallNs() { return clockNs(CLOCK_MONOTONIC); }
 
-std::int64_t transferStart{};
+std::int64_t transferStart{}, transferWall{};
+bool recordElapsed = false;
 // SimulatedCurl has captured the request here and has yet to deliver the reply.
-void atTransfer(const CapturedRequest&) { transferStart = cpuNs(); }
+void atTransfer(const CapturedRequest&) { transferStart = cpuNs(); if (recordElapsed) transferWall = wallNs(); }
 #endif
 
 struct Row {
@@ -66,7 +69,7 @@ struct Row {
 #ifdef ROUTE4ME_MEASURE_CURL_COUNTS
     Counts counts;
 #else
-    std::vector<std::int64_t> total, toTransfer;
+    std::vector<std::int64_t> total, toTransfer, elapsed, elapsedToTransfer;
 #endif
 };
 std::map<std::pair<std::string, std::string>, Row> rows;
@@ -79,12 +82,16 @@ int measure(Row& row, Operation operation)
     const int result = operation();
     observing = nullptr;
 #else
-    transferStart = 0;
+    transferStart = transferWall = 0;
+    const auto wallStart = recordElapsed ? wallNs() : 0;
     const auto start = cpuNs();
     const int result = operation();
     const auto end = cpuNs();
+    const auto wallEnd = recordElapsed ? wallNs() : 0;
     row.total.push_back(end - start);
+    if (recordElapsed) row.elapsed.push_back(wallEnd - wallStart);
     if (transferStart) row.toTransfer.push_back(transferStart - start);
+    if (transferWall) row.elapsedToTransfer.push_back(transferWall - wallStart);
 #endif
     ++row.samples;
     return result;
@@ -274,6 +281,157 @@ bool batchOrderScaling()
     return true;
 }
 
+class AddressView : public CAddressArray {
+public:
+    using CAddressArray::CAddressArray;
+    const Json::Value& value() const { return m_list; }
+};
+
+// Diagnostic control only: the same protected transport, with the public
+// wrapper's body and query already assembled. This is not a new client API.
+class PreparedOptimization : public CRoute4Me {
+public:
+    using CRoute4Me::CRoute4Me;
+    int send(Json::Value& query, Json::Value& body) {
+        m_err_code = 0;
+        request(REQ_POST, R4_API_HOST, query, body);
+        return m_err_code;
+    }
+};
+
+#define ROUTE_CHECK(condition) do { if (!(condition)) { \
+    std::cerr << "Route construction check failed at line " << __LINE__ << '\n'; return false; } } while (false)
+
+bool routeAddressConstruction(bool checksOnly)
+{
+    struct Case {
+        std::string name;
+        Json::Value stops{Json::arrayValue}, parameters{Json::objectValue}, body{Json::objectValue};
+        std::string payload;
+    };
+    std::vector<Case> cases;
+    for (bool dense : {false, true}) for (unsigned count : {0U, 1U, 16U, 256U}) {
+        Case task;
+        task.name = std::string(dense ? "dense_" : "sparse_") + std::to_string(count);
+        for (unsigned i = 0; i < count; ++i) {
+            auto& stop = task.stops[i];
+            stop["address"] = "Depot / caf\xc3\xa9 " + std::to_string(i / 2); // Preserve duplicates.
+            stop["lat"] = 40.0;
+            stop["lng"] = -74.0;
+            if (dense) {
+                stop["is_depot"] = false;
+                stop["time"] = 0;
+                stop["alias"] = Json::Value();
+                stop["custom_fields"]["id"] = Json::UInt64(9007199254740993ULL);
+                stop["custom_fields"]["labels"].append("caf\xc3\xa9 / \xe6\x9d\xb1\xe4\xba\xac");
+                stop["custom_fields"]["labels"].append(Json::Value());
+                stop["custom_fields"]["note"] = std::string("a\0b", 3);
+            }
+        }
+        task.parameters["route_name"] = "Fixture / caf\xc3\xa9";
+        task.parameters["route_time"] = 0;
+        task.parameters["disable_optimization"] = false;
+        task.body["addresses"] = task.stops;
+        task.body["parameters"] = task.parameters;
+        task.parameters["directions"] = true;
+        task.parameters["optimized_callback_url"] = "https://example.invalid/done?x=1&y=2";
+        task.payload = Json::FastWriter().write(task.body);
+        std::cout << "{\"route_workload\":\"" << task.name << "\",\"addresses\":" << count
+                  << ",\"density\":\"" << (dense ? "dense" : "sparse")
+                  << "\",\"payload_bytes\":" << task.payload.size() << "}\n";
+        cases.push_back(std::move(task));
+    }
+    Json::Value query(Json::objectValue);
+    query["api_key"] = "fixture&key";
+    query["directions"] = true;
+    query["optimized_callback_url"] = "https://example.invalid/done?x=1&y=2";
+    const Json::Value originalQuery(query);
+    const std::string url = "https://www.route4me.com/api.v4/optimization_problem.php?api_key=fixture%26key&directions=1"
+        "&optimized_callback_url=https%3A%2F%2Fexample.invalid%2Fdone%3Fx%3D1%26y%3D2";
+    const std::string reply = R"({"state":4,"extension":{"unset":null,"flag":false,"count":0}})";
+    Json::Value expectedReply;
+    ROUTE_CHECK(Json::Reader().parse(reply, expectedReply));
+    PreparedOptimization sdk("fixture&key");
+    response = reply;
+    onRequest = atTransfer;
+    AddressView warmAddresses(cases[1].stops);
+    auto warmParameters = cases[1].parameters;
+    auto warmBody = cases[1].body;
+    ROUTE_CHECK(sdk.run_optimization(warmAddresses, warmParameters) == 0 && sdk.send(query, warmBody) == 0);
+#ifndef ROUTE4ME_MEASURE_CURL_COUNTS
+    recordElapsed = true;
+#endif
+    for (unsigned sample = 0; sample < (checksOnly ? 1U : 32U); ++sample) {
+        for (std::size_t offset = 0; offset < cases.size(); ++offset) {
+            const auto& task = cases[(sample + offset) % cases.size()];
+            std::optional<AddressView> copied, appended;
+            auto& copyRow = rows[{"address_array_copy", task.name}];
+            measure(copyRow, [&] { copied.emplace(task.stops); return 0; });
+            auto& appendRow = rows[{"address_array_append", task.name}];
+            const int appendResult = measure(appendRow, [&] {
+                appended.emplace();
+                for (const auto& stop : task.stops) if (!appended->add_address(stop)) return 1;
+                return 0;
+            });
+            ROUTE_CHECK(appendResult == 0 && copied->value() == task.stops && appended->value() == task.stops);
+            Json::Value assembled;
+            measure(rows[{"optimization_body_assembly", task.name}], [&] {
+                assembled["addresses"] = task.stops;
+                assembled["parameters"] = task.parameters;
+                assembled["parameters"].removeMember("directions");
+                assembled["parameters"].removeMember("optimized_callback_url");
+                return 0;
+            });
+            ROUTE_CHECK(assembled == task.body);
+            std::string serialized;
+            measure(rows[{"optimization_body_serialization", task.name}], [&] {
+                serialized = Json::FastWriter().write(assembled); return 0;
+            });
+            ROUTE_CHECK(serialized == task.payload);
+            Json::Value parameters(task.parameters);
+            for (unsigned turn = 0; turn < 2; ++turn) {
+                const bool prepared = (sample + turn) % 2 != 0;
+                const auto before = transfers;
+                auto& row = rows[{prepared ? "optimization_prebuilt_control" : "optimization_public", task.name}];
+                const int result = measure(row, [&] {
+                    return prepared ? sdk.send(query, assembled) : sdk.run_optimization(*copied, parameters);
+                });
+                ROUTE_CHECK(result == 0 && transfers == before + 1 && detached() && captured.method == "POST" &&
+                    captured.url == url && captured.payload == task.payload && captured.headers.empty() &&
+                    !usedMime && !usedHeaderCallback && sdk.get_raw_resp() == reply && sdk.get_json_resp() == expectedReply);
+                ROUTE_CHECK(parameters == task.parameters && copied->value() == task.stops &&
+                    assembled == task.body && query == originalQuery);
+            }
+        }
+    }
+    // Preserve the established permissive constructor and rejecting append path.
+    AddressView invalid{Json::Value(Json::objectValue)};
+    ROUTE_CHECK(invalid.value().isArray() && invalid.value().empty());
+    ROUTE_CHECK(!invalid.add_address(Json::Value()) && !invalid.add_address(Json::Value(Json::objectValue)));
+    auto parameters = cases.back().parameters;
+    AddressView addresses(cases.back().stops);
+    auto seed = [&] { response = reply; return sdk.run_optimization(addresses, parameters) == 0; };
+    ROUTE_CHECK(seed());
+    Json::Value bad;
+    auto before = transfers;
+    ROUTE_CHECK(sdk.run_optimization(addresses, bad) == CRoute4Me::ERR_SYNTAX && transfers == before &&
+        sdk.get_raw_resp() == reply && sdk.get_json_resp() == expectedReply && bad.isNull());
+    response = "{";
+    ROUTE_CHECK(sdk.run_optimization(addresses, parameters) == CRoute4Me::ERR_JSON && sdk.get_json_resp().isNull());
+    ROUTE_CHECK(seed());
+    response.clear();
+    ROUTE_CHECK(sdk.run_optimization(addresses, parameters) == CRoute4Me::ERR_CURL_EMPTY &&
+        sdk.get_raw_resp() == reply && sdk.get_json_resp() == expectedReply);
+    transferResult = CURLE_RECV_ERROR;
+    ROUTE_CHECK(sdk.run_optimization(addresses, parameters) == CRoute4Me::ERR_CURL_RESP &&
+        sdk.get_raw_resp() == reply && sdk.get_json_resp() == expectedReply);
+    transferResult = CURLE_OK;
+    ROUTE_CHECK(seed() && detached() && parameters == cases.back().parameters && addresses.value() == cases.back().stops);
+    onRequest = nullptr;
+    return true;
+}
+#undef ROUTE_CHECK
+
 bool serialClientReuse(const std::string& vehicles)
 {
     const std::array<std::string, 2> replies{{
@@ -350,14 +508,14 @@ bool run()
 }
 
 #ifndef ROUTE4ME_MEASURE_CURL_COUNTS
-void printQuartiles(const char* name, std::vector<std::int64_t>& values)
+void printQuartiles(const char* name, std::vector<std::int64_t>& values, const char* unit = "ns")
 {
     if (values.empty()) return;
     std::sort(values.begin(), values.end());
     const auto last = values.size() - 1;
-    std::cout << ",\"" << name << "_ns_p25\":" << values[last / 4]
-              << ",\"" << name << "_ns_p50\":" << values[last / 2]
-              << ",\"" << name << "_ns_p75\":" << values[3 * last / 4];
+    std::cout << ",\"" << name << '_' << unit << "_p25\":" << values[last / 4]
+              << ",\"" << name << '_' << unit << "_p50\":" << values[last / 2]
+              << ",\"" << name << '_' << unit << "_p75\":" << values[3 * last / 4];
 }
 #endif
 
@@ -381,13 +539,31 @@ void printRows()
 #else
         std::cout << ",\"mode\":\"thread_cpu\"";
         const bool lifecycle = key.first == "construct" || key.first == "destroy";
-        const char* scope = lifecycle ? "lifecycle_cpu" :
+        const bool construction = key.first.starts_with("address_array_") || key.first.starts_with("optimization_body_");
+        const char* scope = construction ? "operation_cpu" : lifecycle ? "lifecycle_cpu" :
                             row.toTransfer.empty() ? "pre_transfer_rejection_cpu" : "mock_end_to_end_cpu";
         printQuartiles(scope, row.total);
         printQuartiles("through_request_capture_cpu", row.toTransfer);
+        printQuartiles("elapsed", row.elapsed);
+        printQuartiles("through_request_capture_elapsed", row.elapsedToTransfer);
 #endif
         std::cout << "}\n";
     }
+#ifndef ROUTE4ME_MEASURE_CURL_COUNTS
+    for (const auto& [key, row] : rows) if (key.first == "optimization_public") {
+        const auto& control = rows.at({"optimization_prebuilt_control", key.second});
+        std::vector<std::int64_t> cpu, wall;
+        for (std::size_t i = 0; i < row.total.size(); ++i) {
+            if (row.total[i] <= 0 || row.elapsed[i] <= 0) throw std::runtime_error("nonpositive request interval");
+            cpu.push_back(control.total[i] * 1000000 / row.total[i]);
+            wall.push_back(control.elapsed[i] * 1000000 / row.elapsed[i]);
+        }
+        std::cout << "{\"paired_route_control\":\"" << key.second << "\",\"samples\":" << row.samples;
+        printQuartiles("prebuilt_over_public_cpu", cpu, "ppm");
+        printQuartiles("prebuilt_over_public_elapsed", wall, "ppm");
+        std::cout << "}\n";
+    }
+#endif
 }
 }
 
@@ -447,10 +623,13 @@ void __wrap_curl_mime_free(curl_mime* form) {
 }
 #endif
 
-int main()
+int main(int argc, char** argv)
 {
+    const bool route = argc == 2 && (std::string(argv[1]) == "route-address" || std::string(argv[1]) == "route-address-check");
+    if (argc != 1 && !route) return 2;
     CRoute4Me::init();
-    const bool ok = run() && validationCases() && batchOrderScaling();
+    const bool ok = route ? routeAddressConstruction(std::string(argv[1]) == "route-address-check")
+                          : run() && validationCases() && batchOrderScaling();
     CRoute4Me::cleanup();
     if (!ok) {
         std::cerr << "Unexpected offline request, response or recovery\n";

@@ -113,6 +113,19 @@ jobs:
           cmake --build build --parallel 2 --target RequestSetupTiming RequestSetupCounts
           build/test/RequestSetupTiming
           build/test/RequestSetupCounts
+      - name: Measure route and address request construction offline
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance'))
+        run: |
+          set -euo pipefail
+          ctest --test-dir build -R '^RouteConstructionRequestTest$' --output-on-failure --no-tests=error
+          if ctest --test-dir build -R '^$' --no-tests=error; then
+            echo "CTest accepted an empty route-construction selection" >&2
+            exit 1
+          fi
+          build/test/RequestSetupTiming route-address
+          build/test/RequestSetupCounts route-address
       - name: Measure fresh processes and fragmented page traversal offline
         if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance')
         run: |
@@ -215,6 +228,18 @@ jobs:
                 -DCANDIDATE="$PWD/build/test/BatchCopyCandidate" -DACTION="$action" \
                 -DID_LENGTH="$length" -P test/CompareBatchCopies.cmake
             done
+          done
+
+      - name: Observe SDK response ownership operations offline
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && github.head_ref == 'codex/response-ownership-counts-139')
+        run: |
+          set -euo pipefail
+          dnf -y install valgrind-devel
+          cmake --build build --parallel 2 --target ResponseOwnershipMeasurement
+          for scenario in tiny-only small-only large-only mixed; do
+            build/test/ResponseOwnershipMeasurement "$scenario" 4096
           done
 
   sanitizers:

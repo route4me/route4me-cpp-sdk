@@ -174,6 +174,35 @@ batches must send the exact expected bytes, preserve the caller's array and
 parse the same fixed response. The reported payload size describes bytes
 submitted to the simulated transport. Internal copy traffic is unmeasured.
 
+The opt-in route/address mode reuses `RequestSetupTiming` and `RequestSetupCounts`
+with the `route-address` argument. It rotates 0, 1, 16 and 256 addresses in
+separate sparse and dense cases across 32 samples. Addresses include duplicate
+entries, UTF-8, nested fields, wide integers, omitted values, null, false, zero
+and embedded NUL text. The ordinary `RouteConstructionRequestTest` checks the
+same matrix once, including malformed replies, transfer errors and recovery.
+Empty address arrays keep the existing behavior: one optimization POST.
+
+Rows separate `CAddressArray` construction from an existing JSON array, repeated
+`add_address` calls, a diagnostic body-assembly copy, `FastWriter` serialization,
+and the actual `run_optimization` call. Preparation controls are checked against
+the same address order and exact expected JSON. The paired prebuilt-body control
+calls the existing protected transport with the identical body/query already
+assembled; it is a diagnostic fixture, not a proposed public replacement.
+Both request arms warm up before the matrix; their order alternates per sample.
+Their difference includes wrapper
+validation, query setup and body assembly, so it does not isolate copying alone.
+Assembly and serialization rows provide separate observations of those costs.
+Both request arms verify byte-identical requests, caller-owned inputs and the
+same fixed reply; response size does not grow with address count.
+
+CPU and elapsed quartiles include each measured operation, with request-capture
+boundaries separating preparation from the fixed reply. Paired control/public
+ratios use parts per million (1,000,000 means equal time). Counts run separately;
+the existing direct-new counter excludes allocations internal to shared JsonCpp
+and libcurl. `payload_bytes` measures serialized output, not internal bytes copied.
+This workload does not establish SIMD suitability or an avoidable copy; a
+production change requires a separate justified candidate and comparison.
+
 The batch-copy experiment builds the same `BatchCopyMeasurement.cpp` against
 the candidate SDK and the pinned pre-change SDK at
 `cacf7bc64f42a976e169e24da45bdb83afad9be0`, on the same hosted worker with the
@@ -221,6 +250,18 @@ process. The log includes the selected peak heap snapshot (0.5% peak tolerance)
 and its allocation stacks. Compare live bytes at client creation, after each
 request sequence, and after destruction. RSS includes allocator arenas, code
 and mappings, so it can stay elevated after live heap allocations fall.
+
+The separate `ResponseOwnershipMeasurement` target reuses those workloads on
+hosted x86-64 Linux without timing or RSS sampling. It counts completed JsonCpp
+copy/move assignments directly referenced by the static SDK whose destination
+is the client's response member, separating null resets from value publication.
+The bindings are calibrated before observation. It also records accepted body
+callbacks/bytes and whether the final raw response keeps the request buffer's
+storage identity. These are observed SDK ownership operations, not a count of
+allocator-internal copying, string-growth relocation, or copies inside JsonCpp.
+The current callback appends each accepted chunk once; shared storage is an
+allocation handoff, not a measured byte move. The PR-specific step and manual
+workflow dispatch retain these counts separately from the timing/heap profiles.
 
 ### Offline serial client reuse
 
