@@ -7,7 +7,7 @@ echo "Response memory profiles: $output"
 export DEBUGINFOD_URLS=
 valgrind --version
 
-for scenario in small-only large-only mixed; do
+for scenario in tiny-only small-only large-only mixed; do
     mkdir "$output/$scenario"
     cd "$output/$scenario"
     "$executable" "$scenario" 4096 | tee native.log

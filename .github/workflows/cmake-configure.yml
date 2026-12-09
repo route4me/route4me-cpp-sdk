@@ -162,6 +162,34 @@ jobs:
           cmake --build build-memory --parallel 2 --target ClientReuseProfile
           bash test/measure-client-reuse.sh build-memory/test/ClientReuseProfile "$RUNNER_TEMP"
 
+      - name: Compare direct response parsing with the pinned SDK
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && github.head_ref == 'codex/direct-response-parsing-138-139')
+        run: |
+          set -euo pipefail
+          dnf -y install python3 valgrind valgrind-devel valgrind-scripts
+          baseline=871db83bfb9024d7fefb00a354ab0739102c2777
+          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$baseline"
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse FETCH_HEAD)" = "$baseline"
+          mkdir -p "$RUNNER_TEMP/response-parsing-baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive "$baseline" src include | tar -x -C "$RUNNER_TEMP/response-parsing-baseline"
+          echo "response parsing baseline=$baseline candidate=$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)"
+          cmake -S . -B build-response-parsing -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DROUTE4ME_BUILD_EXAMPLES=OFF \
+            -DROUTE4ME_RESPONSE_PARSING_BASELINE_DIR="$RUNNER_TEMP/response-parsing-baseline"
+          cmake --build build-response-parsing --parallel 2 --target ResponseMemoryMeasurement ResponseMemoryBaseline \
+            ResponseParsingCompatibilityTest ResponseParsingBaselineTest ResponseParsingExistingConsumerTest ResponseFailureLifetimeTest
+          for test_name in ResponseParsingCompatibilityTest ResponseParsingBaselineTest ResponseParsingExistingConsumerTest ResponseFailureLifetimeTest; do
+            ctest --test-dir build-response-parsing -R "^${test_name}$" --output-on-failure --no-tests=error
+          done
+          python3 test/compare_response_parsing.py build-response-parsing/test/ResponseMemoryBaseline \
+            build-response-parsing/test/ResponseMemoryMeasurement
+          for target in ResponseMemoryBaseline ResponseMemoryMeasurement; do
+            echo "response parsing memory arm=$target"
+            bash test/measure-response-memory.sh "build-response-parsing/test/$target" "$RUNNER_TEMP"
+          done
+
   sanitizers:
     name: Offline request lifetime tests (ASan and UBSan)
     if: >-
@@ -187,7 +215,7 @@ jobs:
             -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DBUILD_TESTING=ON -DROUTE4ME_BUILD_EXAMPLES=OFF \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-          tests=(RequestLifetimeTest DestinationFormRequestTest ResponseFailureLifetimeTest)
+          tests=(RequestLifetimeTest DestinationFormRequestTest ResponseFailureLifetimeTest ResponseParsingCompatibilityTest)
           cmake --build build-sanitizers --parallel 2 --target "${tests[@]}"
           for test_name in "${tests[@]}"; do
             ctest --test-dir build-sanitizers -R "^${test_name}$" --output-on-failure --no-tests=error
