@@ -27,6 +27,38 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_slist_append,--wrap=curl_slist_free_all"
                 "LINKER:--wrap=curl_mime_init,--wrap=curl_mime_addpart,--wrap=curl_mime_data,--wrap=curl_mime_free")
 
+            set(ROUTE4ME_BATCH_COPY_BASELINE_DIR "" CACHE PATH "Pinned source for the hosted batch-copy comparison")
+            if(ROUTE4ME_BATCH_COPY_BASELINE_DIR)
+                add_library(BatchCopyBaselineSdk STATIC EXCLUDE_FROM_ALL
+                    "${ROUTE4ME_BATCH_COPY_BASELINE_DIR}/src/route4me.cpp")
+                target_include_directories(BatchCopyBaselineSdk PUBLIC "${ROUTE4ME_BATCH_COPY_BASELINE_DIR}/include")
+                target_link_libraries(BatchCopyBaselineSdk PUBLIC CURL::libcurl JsonCpp::JsonCpp)
+                foreach(arm IN ITEMS Baseline Candidate)
+                    add_executable(BatchCopy${arm} EXCLUDE_FROM_ALL BatchCopyMeasurement.cpp SimulatedCurl.cpp)
+                    if(arm STREQUAL "Baseline")
+                        target_link_libraries(BatchCopy${arm} PRIVATE BatchCopyBaselineSdk)
+                    else()
+                        target_link_libraries(BatchCopy${arm} PRIVATE route4me)
+                    endif()
+                    target_link_options(BatchCopy${arm} PRIVATE "${curl_wrap_flags}"
+                        "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+                endforeach()
+                foreach(consumer IN ITEMS Baseline ExistingConsumer)
+                    add_executable(BatchCopy${consumer}Regression EXCLUDE_FROM_ALL
+                        BatchOrderRequestTest.cpp SimulatedCurl.cpp)
+                    target_include_directories(BatchCopy${consumer}Regression BEFORE PRIVATE
+                        "${ROUTE4ME_BATCH_COPY_BASELINE_DIR}/include")
+                    if(consumer STREQUAL "Baseline")
+                        target_link_libraries(BatchCopy${consumer}Regression PRIVATE BatchCopyBaselineSdk)
+                    else()
+                        target_link_libraries(BatchCopy${consumer}Regression PRIVATE route4me)
+                    endif()
+                    target_link_options(BatchCopy${consumer}Regression PRIVATE "${curl_wrap_flags}"
+                        "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+                    add_test(NAME BatchCopy${consumer}Regression COMMAND BatchCopy${consumer}Regression)
+                endforeach()
+            endif()
+
             foreach(request_test IN ITEMS
                     AvoidanceZoneRequestTest
                     AddressBookRequestTest
