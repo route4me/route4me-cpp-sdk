@@ -3,7 +3,7 @@ name: Native build and offline tests
 on:
   push:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
   workflow_dispatch:
 
 permissions:
@@ -11,6 +11,9 @@ permissions:
 
 jobs:
   build:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' || github.event.label.name == 'performance'
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 25
