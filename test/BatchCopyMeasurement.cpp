@@ -24,12 +24,12 @@ void capture(const CapturedRequest&) { capturedAt = now(CLOCK_THREAD_CPUTIME_ID)
 
 enum class Operation { create, update, remove };
 
-bool run(unsigned count, Operation operation, const std::string& action)
+bool run(unsigned count, Operation operation, const std::string& action, const std::string& idLength)
 {
     Json::Value orders(Json::arrayValue);
     Json::Value ids(Json::arrayValue);
     for (unsigned i = 0; i < count; ++i) {
-        ids.append("fixture-order-identifier-" + std::to_string(i / 2));
+        ids.append((idLength == "short" ? "id-" : "fixture-order-identifier-") + std::to_string(i / 2));
         auto& order = orders[i];
         order["address_alias"] = "Depot / caf\xc3\xa9 " + std::to_string(i / 2);
         if ((i / 2) % 2 == 0) {
@@ -98,7 +98,8 @@ bool run(unsigned count, Operation operation, const std::string& action)
         }
     }
     onRequest = nullptr;
-    std::cout << "{\"action\":\"" << action << "\",\"orders\":" << count << ",\"calls\":" << calls
+    std::cout << "{\"action\":\"" << action << "\",\"id_length\":\"" << idLength
+              << "\",\"orders\":" << count << ",\"calls\":" << calls
               << ",\"transfers\":" << (count ? calls : 0)
               << ",\"payload_bytes\":" << (count ? payload.size() : 0)
               << ",\"mock_call_cpu_ns\":" << cpuTotal
@@ -110,8 +111,10 @@ bool run(unsigned count, Operation operation, const std::string& action)
 
 int main(int argc, char** argv)
 {
-    if (argc != 2 && argc != 3) return 2;
-    const std::string action = argc == 3 ? argv[2] : "create";
+    if (argc < 2 || argc > 4) return 2;
+    const std::string action = argc >= 3 ? argv[2] : "create";
+    const std::string idLength = argc == 4 ? argv[3] : "long";
+    if (idLength != "short" && idLength != "long") return 2;
     Operation operation;
     if (action == "create") operation = Operation::create;
     else if (action == "update") operation = Operation::update;
@@ -125,7 +128,7 @@ int main(int argc, char** argv)
     else if (value == "256") count = 256;
     else return 2;
     CRoute4Me::init();
-    const bool passed = run(count, operation, action);
+    const bool passed = run(count, operation, action, idLength);
     CRoute4Me::cleanup();
     if (!passed) std::cerr << "Batch-copy measurement failed a request or response check\n";
     return passed ? 0 : 1;

@@ -77,6 +77,8 @@ bool requests(CRoute4Me& sdk)
     auto orderIds = ids();
     orderIds.append("001a");
     orderIds.append("id /&+? caf\xc3\xa9");
+    orderIds.append(std::string("\0tail", 5));
+    orderIds.append(std::string(1, '\0'));
     const auto originalIds = orderIds;
     expected = Json::Value(Json::objectValue);
     expected["order_ids"] = orderIds;
