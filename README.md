@@ -119,6 +119,20 @@ setup calls, transfers and submitted JSON bytes across the same sequence.
 Construction, first use, repeated and alternating calls, transfer failure,
 recovery and destruction are reported separately.
 
+The vehicle pagination measurements compare valid options with rejected inputs,
+including a bad sort pair at either end of an otherwise identical list. Each
+workload runs with verbose mode enabled and disabled. The mock records the
+libcurl verbose option without writing a transfer log. Rejected-call CPU covers
+the SDK call until it returns the validation error. Accepted-call CPU includes
+the simulated transfer and response processing. The fixture checks the exact
+error message, transfer count and caller-visible response outside the timer.
+
+On x86-64 Linux, the counting executable also reports `direct_new_calls` and
+`direct_new_requested_bytes` for successful calls to ordinary scalar and
+array `operator new` that reach the linker wrappers from SDK and fixture objects.
+Allocations internal to shared libraries, aligned allocations and direct C
+allocator calls are outside those counters.
+
 ### Legacy endpoints
 
 The public header records **April 1, 2027** as the deprecation date for methods
