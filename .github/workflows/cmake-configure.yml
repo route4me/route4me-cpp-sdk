@@ -144,6 +144,22 @@ jobs:
           cmake -DBASELINE="$PWD/build/test/BatchCopyBaseline" \
             -DCANDIDATE="$PWD/build/test/BatchCopyCandidate" -P test/CompareBatchCopies.cmake
 
+      - name: Compare serial isolated and reused clients offline
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance'))
+        run: |
+          set -euo pipefail
+          git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD
+          ctest --test-dir build -R '^ClientReuseWorkloadTest$' --output-on-failure --no-tests=error
+          if ctest --test-dir build -R '^$' --no-tests=error; then
+            echo "CTest accepted an empty client-reuse selection" >&2
+            exit 1
+          fi
+          build/test/ClientReuseMeasurement timing
+          cmake --build build-memory --parallel 2 --target ClientReuseProfile
+          bash test/measure-client-reuse.sh build-memory/test/ClientReuseProfile "$RUNNER_TEMP"
+
   sanitizers:
     name: Offline request lifetime tests (ASan and UBSan)
     if: >-
