@@ -245,6 +245,16 @@ They establish range coverage and preserved content. Source-to-destination
 data flow, allocator padding, query construction and hardware bus traffic
 are outside this measurement. Native allocator placement may differ.
 
+The same opt-in job runs a separate DHAT copy profile for each pinned query
+builder. The golden URLs have 1, 17 or 257 emitted members, with the original
+mixture of escaped text, booleans and integers. Both builders receive the
+same empty string and ignored array as well. The probe verifies the complete
+URL and unchanged options. Reported totals add the lengths of copy operations
+intercepted under the builder's attribution frame. Each run independently
+verifies and excludes a deliberate 257-byte copy in that frame. Inlined
+loads and stores, hidden runtime copies and physical bus traffic are outside
+the counters. Only aggregate results are printed.
+
 ### Offline response memory measurements
 
 The direct-response-parser comparison PR builds the pinned SDK at
