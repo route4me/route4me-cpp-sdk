@@ -34,19 +34,21 @@ set_tests_properties(ExistingConsumerCompatibilityTest PROPERTIES LABELS "offlin
 
 # Exercise the opt-in warning on the current public header without linking or running a client.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-foreach(method IN ITEMS get_vehicles_paginated_v5 get_vehicles_paginated_legacy)
+set(current_methods get_vehicles_paginated_v5 get_territories get_custom_note_types_v5)
+foreach(method IN ITEMS ${current_methods} get_vehicles_paginated_legacy get_all_territories
+        get_all_orders get_custom_note_types_v4 get_route_q)
     try_compile(compiles
-        SOURCE_FROM_CONTENT pagination.cpp
-            "#include <route4me.h>\nint read_page(CRoute4Me& sdk) { return sdk.${method}(); }"
+        SOURCE_FROM_CONTENT endpoint.cpp
+            "#include <route4me.h>\nint call(CRoute4Me& sdk) { return sdk.${method}(); }"
         CMAKE_FLAGS "-DINCLUDE_DIRECTORIES:STRING=${current_include}"
         COMPILE_DEFINITIONS -DROUTE4ME_WARN_LEGACY_ENDPOINTS=1 -Werror=deprecated-declarations
         LINK_LIBRARIES JsonCpp::JsonCpp
         NO_CACHE OUTPUT_VARIABLE diagnostic)
-    if(method STREQUAL "get_vehicles_paginated_v5")
+    if(method IN_LIST current_methods)
         if(NOT compiles)
-            message(FATAL_ERROR "The v5 pagination call must compile with legacy warnings enabled.\n${diagnostic}")
+            message(FATAL_ERROR "${method} must compile with legacy warnings enabled.\n${diagnostic}")
         endif()
-    elseif(compiles OR NOT diagnostic MATCHES "error:[^\n]*get_vehicles_paginated_legacy[^\n]*deprecated[^\n]*2027-04-01")
-        message(FATAL_ERROR "Expected a dated deprecation error for the legacy pagination call.\n${diagnostic}")
+    elseif(compiles OR NOT diagnostic MATCHES "error:[^\n]*${method}[^\n]*deprecated[^\n]*2027-04-01")
+        message(FATAL_ERROR "Expected a dated deprecation error for ${method}.\n${diagnostic}")
     endif()
 endforeach()
