@@ -169,7 +169,7 @@ jobs:
             -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DBUILD_TESTING=ON -DROUTE4ME_BUILD_EXAMPLES=OFF \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-          tests=(RequestLifetimeTest DestinationFormRequestTest)
+          tests=(RequestLifetimeTest DestinationFormRequestTest ResponseFailureLifetimeTest)
           cmake --build build-sanitizers --parallel 2 --target "${tests[@]}"
           for test_name in "${tests[@]}"; do
             ctest --test-dir build-sanitizers -R "^${test_name}$" --output-on-failure --no-tests=error
