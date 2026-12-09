@@ -113,6 +113,13 @@ jobs:
           cmake --build build --parallel 2 --target RequestSetupTiming RequestSetupCounts
           build/test/RequestSetupTiming
           build/test/RequestSetupCounts
+      - name: Measure fresh processes and fragmented page traversal offline
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance')
+        run: |
+          set -euo pipefail
+          dnf -y install python3
+          cmake --build build --parallel 2 --target StartupPageMeasurement
+          python3 test/measure-startup-pages.py build/test/StartupPageMeasurement
       - name: Compare batch creation with the pinned baseline
         if: >-
           github.event_name == 'workflow_dispatch' ||

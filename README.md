@@ -143,6 +143,30 @@ array `operator new` that reach the linker wrappers from SDK and fixture objects
 Allocations internal to shared libraries, aligned allocations and direct C
 allocator calls are outside those counters.
 
+The `performance` PR label also runs `StartupPageMeasurement` in fresh Linux
+processes. The driver rotates six scenarios across 21 repetitions and reports
+quartiles. The `entry` row measures elapsed time from launch to the start of
+`main` and child process CPU consumed by that point. It includes launch,
+scheduling, dynamic loading and static initialization. Filesystem caches stay
+under operating-system control. The one-shot consumer initializes the SDK,
+constructs one client, makes one request, destroys the client and cleans up.
+The cycles scenario repeats client creation and measures both first and warmed
+requests in one process. Each phase reports process CPU and elapsed time.
+`launch_to_exit` includes result printing and the driver's subprocess overhead.
+
+The four traversal scenarios consume the same 100 vehicle IDs in order through
+`get_vehicles_paginated_v5` on a warmed client. The caller follows the recorded
+last-page field, requesting one page of 100 or four pages of 25. Synthetic
+responses are prepared before measurement and delivered in chunks of at most
+256 or 16,384 bytes. Rows separate SDK entry through request capture, callback
+delivery, response parsing and return, and caller consumption. Throughput uses
+the sum of those intervals. Checks cover page URLs, transfer and callback counts,
+the final record sequence, stopping on a second-page timeout, and recovery.
+The RSS fields are the process high-water readings before and after traversal,
+including the prepared replies. The response memory experiment below measures
+live heap through teardown. Callback bytes count payload delivered to the SDK;
+internal copying remains unmeasured.
+
 The batch-create measurement rotates through 0, 1, 16 and 256 orders with
 duplicates, UTF-8 text and nested fields. Fixture construction and comparison
 run outside the timed call. An empty batch must fail before transfer. Accepted
