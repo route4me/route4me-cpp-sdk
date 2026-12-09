@@ -2901,7 +2901,7 @@ int CRoute4Me::batch_delete_orders_v5(const Json::Value& order_ids)
     if (!validate_batch_order_ids(order_ids)) return m_err_code;
     Json::Value body(Json::objectValue);
     body["order_ids"] = order_ids;
-    if (request_order_batch_v5(REQ_POST, "batch-delete", body) != 0) return m_err_code;
+    if (request_order_batch_v5(REQ_POST, "batch-delete", std::move(body)) != 0) return m_err_code;
     return check_order_batch_status();
 }
 
@@ -2915,7 +2915,7 @@ int CRoute4Me::batch_update_orders_v5(const Json::Value& order_ids, const Json::
     Json::Value body(Json::objectValue);
     body["order_ids"] = order_ids;
     body["data"] = changes;
-    if (request_order_batch_v5(REQ_POST, "batch-update", body) != 0) return m_err_code;
+    if (request_order_batch_v5(REQ_POST, "batch-update", std::move(body)) != 0) return m_err_code;
     if (!m_json_resp.isArray()) {
         m_err_msg = "expect an order array in the batch update response";
         return m_err_code = ERR_JSON;
