@@ -143,7 +143,11 @@ submitted to the simulated transport. Internal copy traffic is unmeasured.
 The batch-copy experiment builds the same `BatchCopyMeasurement.cpp` against
 the candidate SDK and the pinned pre-change SDK at
 `cacf7bc64f42a976e169e24da45bdb83afad9be0`, on the same hosted worker with the
-same release flags and dependencies. It compares 32 paired blocks at each of
+same release flags and dependencies. This historical comparison is opt-in:
+add the `performance` label to a pull request or manually dispatch the native
+workflow. Ordinary pushes and unlabeled pull requests skip the comparison;
+`BatchOrderRequestTest` remains part of ordinary offline CI. The comparison
+uses 32 paired blocks at each of
 0, 1, 16 and 256 orders, rotating sizes and alternating which arm runs first.
 Each arm warms up outside timing, then checks 128 calls. Construction, process
 startup and verification are excluded; timings include the simulated transport's

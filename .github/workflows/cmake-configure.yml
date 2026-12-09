@@ -1,6 +1,10 @@
 name: Native build and offline tests
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,6 +15,9 @@ defaults:
 
 jobs:
   build:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' || github.event.label.name == 'performance'
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 25
@@ -96,6 +103,9 @@ jobs:
           build/test/RequestSetupTiming
           build/test/RequestSetupCounts
       - name: Compare batch creation with the pinned baseline
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance'))
         run: |
           set -euo pipefail
           baseline=cacf7bc64f42a976e169e24da45bdb83afad9be0
@@ -118,6 +128,9 @@ jobs:
 
   sanitizers:
     name: Offline request lifetime tests (ASan and UBSan)
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' || github.event.label.name == 'performance'
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 25
