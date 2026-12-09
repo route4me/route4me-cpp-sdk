@@ -193,6 +193,29 @@ used, and these measurements do not measure internal copy bytes, total
 allocations or service latency. The regression also compiles a consumer with
 the pinned pre-change headers and links it against the candidate SDK.
 
+### Historical response callback measurements
+
+On pull requests labeled `performance`, the Linux build compares the original
+response callbacks before and after [the buffer change](https://github.com/route4me/route4me-cpp-sdk/pull/119).
+Both receive identical 16 KiB of synthetic JSON in 64 or 1,024 chunks. Each
+callback's output must retain all bytes seen to that point. This probe runs
+separately from the published request timings.
+
+For each callback, Valgrind Lackey records guest memory accesses. The observer
+reports loads inside the old logical prefix and stores inside the corresponding
+prefix of the returned buffer. Access-byte totals include overlapping accesses.
+`corresponding_offsets_observed` counts offsets both loaded and stored, once
+per offset per callback. Rows distinguish moved and in-place buffers. A
+positive control forces relocation past a live neighboring allocation. A
+second control grows a block within its existing allocation and checks for
+zero prefix traffic. The observer discards the private trace and prints only
+aggregate counts.
+
+These observations describe the isolated callbacks under instrumentation.
+They establish range coverage and preserved content. Source-to-destination
+data flow, allocator padding, query construction and hardware bus traffic
+are outside this measurement. Native allocator placement may differ.
+
 ### Offline response memory measurements
 
 The direct-response-parser comparison PR builds the pinned SDK at
