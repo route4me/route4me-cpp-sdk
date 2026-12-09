@@ -242,7 +242,8 @@ bool snapshot(const char* scenario, const char* label, std::size_t large_records
         "payload_bytes_expected=%zu payload_bytes_delivered=%zu payload_bytes_total=%zu chunks=%u "
         "transfers=%u client_present=%d raw_size=%zu raw_capacity=%zu rss_kib=%ld rss_status=%s "
         "sdk_call_ns_last=%lld sdk_call_ns_total=%lld sdk_calls_timed=%u timing_status=%s\n",
-        phase, profiled ? "valgrind" : "native", large_records, small_records, small_calls, workload.records,
+        phase, profiled ? "valgrind" : "native", large_records,
+        std::string_view(scenario) == "tiny-only" ? std::size_t{1} : small_records, small_calls, workload.records,
         workload.expected_bytes, workload.delivered_bytes, total_delivered_bytes, workload.chunks,
         simulated_curl::transfers, client != nullptr, client ? client->raw_view().size() : 0,
         client ? client->raw_capacity() : 0, rss,
@@ -253,16 +254,19 @@ bool snapshot(const char* scenario, const char* label, std::size_t large_records
     return write_all(STDOUT_FILENO, observation, static_cast<std::size_t>(size));
 }
 
-bool small_sequence(MemoryClient& client, const char* scenario, std::size_t large_records, bool after_large)
+bool small_sequence(MemoryClient& client, const char* scenario, std::size_t large_records, bool after_large,
+                    std::size_t records = small_records)
 {
-    CHECK(request(client, small_records));
+    CHECK(request(client, records));
     CHECK(snapshot(scenario, after_large ? "small-after-large" : "small", large_records, &client));
-    for (unsigned i = 1; i < small_calls; ++i) CHECK(request(client, small_records));
+    for (unsigned i = 1; i < small_calls; ++i) CHECK(request(client, records));
     return snapshot(scenario, after_large ? "small-after-large-repeated" : "small-repeated", large_records, &client);
 }
 
 bool run(MemoryClient& client, const char* scenario, std::size_t large_records)
 {
+    if (std::string_view(scenario) == "tiny-only")
+        return small_sequence(client, scenario, large_records, false, 1);
     if (std::string_view(scenario) == "small-only")
         return small_sequence(client, scenario, large_records, false);
     CHECK(request(client, large_records));
@@ -283,9 +287,9 @@ bool run(MemoryClient& client, const char* scenario, std::size_t large_records)
 
 int main(int argc, char** argv)
 {
-    if (argc < 2 || argc > 3 || (std::string_view(argv[1]) != "small-only" &&
+    if (argc < 2 || argc > 3 || (std::string_view(argv[1]) != "tiny-only" && std::string_view(argv[1]) != "small-only" &&
         std::string_view(argv[1]) != "large-only" && std::string_view(argv[1]) != "mixed")) {
-        constexpr char usage[] = "Usage: ResponseMemoryMeasurement small-only|large-only|mixed [LARGE_RECORDS:256..65536]\n";
+        constexpr char usage[] = "Usage: ResponseMemoryMeasurement tiny-only|small-only|large-only|mixed [LARGE_RECORDS:256..65536]\n";
         write_all(STDERR_FILENO, usage, sizeof(usage) - 1);
         return 2;
     }

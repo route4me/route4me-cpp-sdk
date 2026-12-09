@@ -140,6 +140,45 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=curl_slist_free_all")
             add_test(NAME ResponseFailureLifetimeTest COMMAND ResponseFailureLifetimeTest)
 
+            add_executable(ResponseParsingCompatibilityTest ResponseParsingCompatibilityTest.cpp SimulatedCurl.cpp)
+            target_link_libraries(ResponseParsingCompatibilityTest PRIVATE route4me)
+            target_link_options(ResponseParsingCompatibilityTest PRIVATE "${curl_wrap_flags}"
+                "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            add_test(NAME ResponseParsingCompatibilityTest COMMAND ResponseParsingCompatibilityTest)
+
+            set(ROUTE4ME_RESPONSE_PARSING_BASELINE_DIR "" CACHE PATH
+                "Pinned public SDK source for the hosted response-parsing comparison")
+            if(ROUTE4ME_RESPONSE_PARSING_BASELINE_DIR)
+                add_library(ResponseParsingBaselineSdk STATIC EXCLUDE_FROM_ALL
+                    "${ROUTE4ME_RESPONSE_PARSING_BASELINE_DIR}/src/route4me.cpp")
+                target_include_directories(ResponseParsingBaselineSdk PUBLIC
+                    "${ROUTE4ME_RESPONSE_PARSING_BASELINE_DIR}/include")
+                target_link_libraries(ResponseParsingBaselineSdk PUBLIC CURL::libcurl JsonCpp::JsonCpp)
+                add_executable(ResponseMemoryBaseline EXCLUDE_FROM_ALL ResponseMemoryMeasurement.cpp SimulatedCurl.cpp)
+                target_link_libraries(ResponseMemoryBaseline PRIVATE ResponseParsingBaselineSdk)
+                target_link_options(ResponseMemoryBaseline PRIVATE "${curl_wrap_flags}"
+                    "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+
+                # Compile this consumer once with the pinned headers. Neither
+                # SDK target propagates current headers into this object target.
+                add_library(ResponseParsingOldConsumer OBJECT ResponseParsingCompatibilityTest.cpp)
+                target_include_directories(ResponseParsingOldConsumer PRIVATE
+                    "${ROUTE4ME_RESPONSE_PARSING_BASELINE_DIR}/include")
+                target_link_libraries(ResponseParsingOldConsumer PRIVATE CURL::libcurl JsonCpp::JsonCpp)
+                foreach(arm IN ITEMS Baseline ExistingConsumer)
+                    add_executable(ResponseParsing${arm}Test EXCLUDE_FROM_ALL
+                        $<TARGET_OBJECTS:ResponseParsingOldConsumer> SimulatedCurl.cpp)
+                    if(arm STREQUAL "Baseline")
+                        target_link_libraries(ResponseParsing${arm}Test PRIVATE ResponseParsingBaselineSdk)
+                    else()
+                        target_link_libraries(ResponseParsing${arm}Test PRIVATE route4me)
+                    endif()
+                    target_link_options(ResponseParsing${arm}Test PRIVATE "${curl_wrap_flags}"
+                        "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+                    add_test(NAME ResponseParsing${arm}Test COMMAND ResponseParsing${arm}Test)
+                endforeach()
+            endif()
+
             add_executable(AddressBookV5RequestTest AddressBookV5RequestTest.cpp)
             target_link_libraries(AddressBookV5RequestTest PRIVATE route4me)
             target_link_options(AddressBookV5RequestTest PRIVATE "${curl_wrap_flags}"

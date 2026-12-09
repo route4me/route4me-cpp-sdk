@@ -8446,9 +8446,9 @@ bool CRoute4Me::perform_request(ReqType method, const char *url, Json::Value& pr
             if (optional_json || mode == JsonResponseMode::destination_count || mode == JsonResponseMode::json_value ||
                 mode == JsonResponseMode::json_value_200)
                 reader["strictRoot"] = false;
-            std::istringstream input(m_raw_resp);
             std::string errors;
-            if (!Json::parseFromStream(reader, input, &data, &errors)) {
+            if (!std::unique_ptr<Json::CharReader>(reader.newCharReader())->parse(
+                    m_raw_resp.data(), m_raw_resp.data() + m_raw_resp.size(), &data, &errors)) {
                 m_err_code = ERR_JSON;
                 m_err_msg = job_response ? "invalid JSON job response" : "invalid JSON response";
                 return false;

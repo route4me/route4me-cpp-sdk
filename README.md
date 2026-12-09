@@ -195,6 +195,17 @@ the pinned pre-change headers and links it against the candidate SDK.
 
 ### Offline response memory measurements
 
+The direct-response-parser comparison PR builds the pinned SDK at
+`871db83bfb9024d7fefb00a354ab0739102c2777` and its candidate with the same
+fixture, dependencies and `RelWithDebInfo` flags on one hosted runner.
+Sixteen process pairs alternate arm order across one-route, eight-route,
+4,096-route and mixed recovery workloads. Logs retain each pair's SDK-call
+wall time and report paired ratios, quartiles and how many pairs favor the
+candidate. Separate Massif runs report allocation and memory observations.
+The compatibility fixture checks both libraries and also links a consumer
+compiled with the pinned headers against the candidate. This comparison is
+limited to the named PR branch; successful checks do not establish a speedup.
+
 Pull requests labeled `performance` and manual runs of the native build
 measure a strict v5 route read with synthetic JSON delivered in chunks.
 Separate processes run small responses, a large response,
