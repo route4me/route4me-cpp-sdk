@@ -61,6 +61,14 @@ if(BUILD_TESTING)
                     endif()
                     target_link_options(BatchCopy${arm} PRIVATE "${curl_wrap_flags}"
                         "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+                    add_executable(BatchIdCounts${arm} EXCLUDE_FROM_ALL BatchIdCopyCounts.cpp SimulatedCurl.cpp)
+                    if(arm STREQUAL "Baseline")
+                        target_link_libraries(BatchIdCounts${arm} PRIVATE BatchCopyBaselineSdk)
+                    else()
+                        target_link_libraries(BatchIdCounts${arm} PRIVATE route4me)
+                    endif()
+                    target_link_options(BatchIdCounts${arm} PRIVATE "${curl_wrap_flags}"
+                        "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape,--wrap=_ZNK4Json5Value8asStringB5cxx11Ev")
                 endforeach()
                 foreach(consumer IN ITEMS Baseline ExistingConsumer)
                     add_executable(BatchCopy${consumer}Regression EXCLUDE_FROM_ALL
