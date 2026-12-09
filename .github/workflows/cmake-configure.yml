@@ -5,21 +5,25 @@ on: [push, pull_request]
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 25
-    defaults:
-      run:
-        shell: bash
     steps:
-      - name: Install native toolchain
+      - &install-toolchain
+        name: Install native toolchain
         run: |
           dnf -y install /usr/bin/curl 'gcc >= 16.2' 'gcc-c++ >= 16.2' 'glibc >= 2.44' \
             'make >= 4.4.1' 'ninja-build >= 1.13.2' git gzip libpsl-devel openssl-devel perl-core tar
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install CMake
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &install-cmake
+        name: Install CMake
         run: |
           cd "$RUNNER_TEMP"
           curl --fail --silent --show-error --location https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-linux-x86_64.tar.gz -o cmake.tar.gz
@@ -48,7 +52,8 @@ jobs:
           }
           static_assert(during_constant_evaluation());
           CPP23
-      - name: Build pinned SDK dependencies
+      - &build-dependencies
+        name: Build pinned SDK dependencies
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
@@ -110,3 +115,35 @@ jobs:
           fi
           cmake -DBASELINE="$PWD/build/test/BatchCopyBaseline" \
             -DCANDIDATE="$PWD/build/test/BatchCopyCandidate" -P test/CompareBatchCopies.cmake
+
+  sanitizers:
+    name: Offline request lifetime tests (ASan and UBSan)
+    runs-on: ubuntu-24.04
+    container: fedora:45
+    timeout-minutes: 25
+    steps:
+      - *install-toolchain
+      - name: Install GCC sanitizer runtimes
+        run: dnf -y install libasan libubsan
+      - *checkout
+      - *install-cmake
+      - *build-dependencies
+      - name: Build and run the instrumented request tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-sanitizers -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DBUILD_TESTING=ON -DROUTE4ME_BUILD_EXAMPLES=OFF \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          tests=(RequestLifetimeTest DestinationFormRequestTest)
+          cmake --build build-sanitizers --parallel 2 --target "${tests[@]}"
+          for test_name in "${tests[@]}"; do
+            ctest --test-dir build-sanitizers -R "^${test_name}$" --output-on-failure --no-tests=error
+          done
+          if ctest --test-dir build-sanitizers -R '^$' --no-tests=error; then
+            echo "CTest accepted an empty sanitizer test selection" >&2
+            exit 1
+          fi
