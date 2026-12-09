@@ -203,11 +203,14 @@ bool validationCases()
     earlierError.options["aaa"] = Json::Value(Json::arrayValue);
     earlierError.result = CRoute4Me::ERR_PARAM_TP;
     earlierError.error = "invalid vehicle page query type: aaa";
-    const std::array<PageCase, 9> cases{{
+    PageCase sparse{"sparse_sort_with_hole", Json::Value(Json::objectValue), {}, CRoute4Me::ERR_PARAM,
+                    "expect order_by pairs of field and asc/desc direction"};
+    sparse.options["order_by"][1] = large.options["order_by"][0];
+    const std::array<PageCase, 10> cases{{
         empty, sortedPage("sort_small_1", 1), large,
         {"null", Json::Value(), {}, CRoute4Me::ERR_SYNTAX, "expect valid json object"},
         {"page_wrong_type", wrongPage, {}, CRoute4Me::ERR_PARAM_TP, "invalid vehicle page query type: page"},
-        invalidSort("invalid_first_of_64", 0), invalidSort("invalid_last_of_64", 63), twoErrors, earlierError
+        invalidSort("invalid_first_of_64", 0), invalidSort("invalid_last_of_64", 63), twoErrors, earlierError, sparse
     }};
     CRoute4Me quiet("fixture&key"), verbose("fixture&key", true);
     for (unsigned sample = 0; sample < 31; ++sample) {

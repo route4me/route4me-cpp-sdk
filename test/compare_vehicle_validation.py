@@ -10,7 +10,7 @@ import sys
 CASES = {
     "sort_empty_0", "sort_small_1", "sort_large_64", "null", "page_wrong_type",
     "invalid_first_of_64", "invalid_last_of_64", "invalid_sort_and_page",
-    "invalid_field_before_sort",
+    "invalid_field_before_sort", "sparse_sort_with_hole",
 }
 KEYS = {(phase, case) for phase in ("validation_quiet", "validation_verbose") for case in CASES}
 PAIRS = 16

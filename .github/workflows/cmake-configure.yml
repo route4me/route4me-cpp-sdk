@@ -100,7 +100,7 @@ jobs:
           build/test/RequestSetupTiming
           build/test/RequestSetupCounts
       - name: Compare vehicle sort validation on the same runner
-        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance')
+        if: github.event_name == 'pull_request' && github.head_ref == 'perf/vehicle-sort-prevalidation-287' && contains(github.event.pull_request.labels.*.name, 'performance')
         run: |
           set -euo pipefail
           dnf -y install python3

@@ -6830,9 +6830,10 @@ int CRoute4Me::get_vehicles_paginated_v5(const Json::Value& options)
                 }
             }
             // Do not allocate query entries that a later invalid pair discards.
-            for (Json::ArrayIndex i = 0; i < it->size(); ++i) {
-                const auto& pair = (*it)[i];
-                const std::string prefix = "order_by[" + std::to_string(i) + "]";
+            // Indexed validation above rejects holes before this dense traversal.
+            Json::ArrayIndex i = 0;
+            for (const auto& pair : *it) {
+                const std::string prefix = "order_by[" + std::to_string(i++) + "]";
                 query[prefix + "[0]"] = pair[0];
                 query[prefix + "[1]"] = pair[1];
             }
