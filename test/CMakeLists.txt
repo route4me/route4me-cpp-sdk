@@ -9,6 +9,18 @@ if(BUILD_TESTING)
         check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
         if(ROUTE4ME_LINKER_HAS_WRAP)
             add_subdirectory(compatibility)
+            foreach(measurement IN ITEMS RequestSetupTiming RequestSetupCounts)
+                add_executable(${measurement} EXCLUDE_FROM_ALL RequestSetupMeasurement.cpp SimulatedCurl.cpp)
+                target_link_libraries(${measurement} PRIVATE route4me)
+                target_link_options(${measurement} PRIVATE "${curl_wrap_flags}"
+                    "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            endforeach()
+            target_compile_definitions(RequestSetupCounts PRIVATE ROUTE4ME_MEASURE_CURL_COUNTS=1)
+            target_link_options(RequestSetupCounts PRIVATE
+                "LINKER:--wrap=curl_easy_init,--wrap=curl_easy_cleanup"
+                "LINKER:--wrap=curl_slist_append,--wrap=curl_slist_free_all"
+                "LINKER:--wrap=curl_mime_init,--wrap=curl_mime_addpart,--wrap=curl_mime_data,--wrap=curl_mime_free")
+
             foreach(request_test IN ITEMS
                     AvoidanceZoneRequestTest
                     AddressBookRequestTest
