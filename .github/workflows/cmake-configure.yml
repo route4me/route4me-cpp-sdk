@@ -154,6 +154,13 @@ jobs:
           cmake -S . -B build -DROUTE4ME_RESPONSE_PREFIX_DIR="$historical"
           cmake --build build --parallel 2 --target ResponsePrefixBaseline ResponsePrefixCandidate
           python3 test/observe-response-prefix.py build/test/ResponsePrefixBaseline build/test/ResponsePrefixCandidate
+      - name: Observe intercepted copy operations in both historical query builders
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance')
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          cmake --build build --parallel 2 --target QueryCopyBaseline QueryCopyCandidate
+          python3 test/observe-query-copies.py build/test/QueryCopyBaseline build/test/QueryCopyCandidate
       - name: Compare owned batch requests with the pinned baseline
         if: >-
           github.event_name == 'workflow_dispatch' ||
