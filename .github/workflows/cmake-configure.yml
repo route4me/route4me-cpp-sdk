@@ -163,7 +163,9 @@ jobs:
           bash test/measure-client-reuse.sh build-memory/test/ClientReuseProfile "$RUNNER_TEMP"
 
       - name: Compare direct response parsing with the pinned SDK
-        if: github.event_name == 'pull_request' && github.head_ref == 'codex/direct-response-parsing-138-139'
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && github.head_ref == 'codex/direct-response-parsing-138-139')
         run: |
           set -euo pipefail
           dnf -y install python3 valgrind valgrind-devel valgrind-scripts

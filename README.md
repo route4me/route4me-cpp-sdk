@@ -203,8 +203,9 @@ Sixteen process pairs alternate arm order across one-route, eight-route,
 wall time and report paired ratios, quartiles and how many pairs favor the
 candidate. Separate Massif runs report allocation and memory observations.
 The compatibility fixture checks both libraries and also links a consumer
-compiled with the pinned headers against the candidate. This comparison is
-limited to the named PR branch; successful checks do not establish a speedup.
+compiled with the pinned headers against the candidate. This comparison runs
+for the named PR branch or a manual workflow dispatch; successful checks do not
+establish a speedup.
 
 Pull requests labeled `performance` and manual runs of the native build
 measure a strict v5 route read with synthetic JSON delivered in chunks.
