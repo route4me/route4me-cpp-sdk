@@ -6,6 +6,7 @@
 namespace simulated_curl {
 CapturedRequest captured;
 void (*onRequest)(const CapturedRequest&) = nullptr;
+CURLcode (*streamResponse)(curl_write_callback, void*) = nullptr;
 std::string response = "{\"status\":true,\"extension\":null}";
 std::string responseHeaders;
 std::string redirectUrl;
@@ -110,6 +111,8 @@ extern "C" CURLcode __wrap_curl_easy_perform(CURL*)
             offset += count;
         }
     }
+    if (streamResponse)
+        return streamResponse(receiver, receiverData);
     if (!response.empty() && receiver(response.data(), 1, response.size(), receiverData) != response.size())
         return CURLE_WRITE_ERROR;
     return CURLE_OK;

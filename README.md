@@ -110,6 +110,23 @@ examples, and registers offline tests. Disable examples with
 `-DROUTE4ME_BUILD_EXAMPLES=OFF` or tests with `-DBUILD_TESTING=OFF`. Running an
 API example separately requires credentials.
 
+### Offline response memory measurements
+
+Pull requests labeled `performance` and manual runs of the native build
+measure a strict v5 route read with synthetic JSON delivered in chunks.
+Separate processes run small responses, a large response,
+and a mixed sequence with failures and recovery. Each phase reports delivered
+payload bytes and the size and capacity of the SDK's raw response buffer.
+The native run times the SDK call and records process RSS from Linux
+`smaps_rollup` between requests.
+
+The second run uses Valgrind Massif. Its phase totals include live heap bytes
+and blocks (`curB`, `curBk`) and cumulative allocations and frees across the
+process. The log includes the selected peak heap snapshot (0.5% peak tolerance)
+and its allocation stacks. Compare live bytes at client creation, after each
+request sequence, and after destruction. RSS includes allocator arenas, code
+and mappings, so it can stay elevated after live heap allocations fall.
+
 ### Legacy endpoints
 
 The public header records **April 1, 2027** as the deprecation date for methods
