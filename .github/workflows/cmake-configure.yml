@@ -175,6 +175,17 @@ jobs:
           cmake --build build-memory --parallel 2 --target ClientReuseProfile
           bash test/measure-client-reuse.sh build-memory/test/ClientReuseProfile "$RUNNER_TEMP"
 
+      - name: Measure file-backed multipart setup offline
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && github.head_ref == 'codex/file-upload-setup-141')
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d "$RUNNER_TEMP/upload-setup.XXXXXX")
+          truncate -s 0 "$dir/a.bin"
+          truncate -s 1024 "$dir/b.bin"
+          truncate -s 16777216 "$dir/c.bin"
+          build/test/TeamFileUploadRequestTest --measure-file-setup "$dir"
       - name: Compare direct response parsing with the pinned SDK
         if: >-
           github.event_name == 'workflow_dispatch' ||

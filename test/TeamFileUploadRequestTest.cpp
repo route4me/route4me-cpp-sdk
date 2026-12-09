@@ -1,4 +1,9 @@
 #include "SimulatedCurl.h"
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -12,6 +17,7 @@ Fields files, texts;
 std::string partName, failPart;
 curl_mimepart* namedPart = nullptr;
 bool freedWhileAttached = false;
+bool useRealFilePart = false;
 const std::string path = "sample directory/team & notes.csv";
 #define CHECK(condition) do { if (!(condition)) { std::cerr << "Team upload check failed at line " << __LINE__ << '\n'; return false; } } while (false)
 
@@ -100,6 +106,63 @@ bool failuresAndReuse(CRoute4Me& sdk)
     CHECK(sdk.upload_team_file(path) == 0 && matchesTeamUpload({}) && sdk.get_json_resp().empty());
     return true;
 }
+
+// Measure path registration and the mock SDK call. No transport reads the file.
+using Clock = std::chrono::steady_clock;
+Clock::time_point atTransfer;
+void recordTransfer(const CapturedRequest&) { atTransfer = Clock::now(); }
+
+bool measureFileSetup(UploadClient& sdk, const std::filesystem::path& directory)
+{
+    constexpr unsigned blocks = 32, calls = 32;
+    struct Sample {
+        const char* name;
+        std::uintmax_t bytes;
+        std::array<long long, blocks> setup{}, total{};
+    };
+    std::array<Sample, 3> samples{{{"a.bin", 0}, {"b.bin", 1024}, {"c.bin", 16 * 1024 * 1024}}};
+    for (const auto& sample : samples)
+        CHECK(std::filesystem::file_size(directory / sample.name) == sample.bytes);
+    useRealFilePart = true;
+    onRequest = recordTransfer;
+    response = R"("file-reference")";
+    for (unsigned block = 0; block <= blocks; ++block) {
+        for (unsigned offset = 0; offset < samples.size(); ++offset) {
+            auto& sample = samples[(block + offset) % samples.size()];
+            const auto filePath = (directory / sample.name).string();
+            const Fields expectedFiles{{"upload_file", filePath}}, expectedTexts{{"tags", "fixture-tag"}};
+            long long setupNs = 0, totalNs = 0;
+            for (unsigned i = 0; i < calls; ++i) {
+                const auto before = transfers;
+                const auto start = Clock::now();
+                const int rc = sdk.upload_team_file(filePath, "fixture-tag");
+                const auto end = Clock::now();
+                CHECK(rc == 0 && transfers == before + 1 && start <= atTransfer && atTransfer <= end);
+                CHECK(files == expectedFiles && texts == expectedTexts && usedMime && captured.payload.empty());
+                CHECK(captured.method == "POST" &&
+                      captured.url == "https://wh.route4me.com/modules/api/v5.0/team/files?api_key=key%26value");
+                CHECK(sdk.get_json_resp() == "file-reference" && detached() && !freedWhileAttached);
+                setupNs += std::chrono::duration_cast<std::chrono::nanoseconds>(atTransfer - start).count();
+                totalNs += std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+            }
+            if (block != 0) {
+                sample.setup[block - 1] = setupNs / calls;
+                sample.total[block - 1] = totalNs / calls;
+            }
+        }
+    }
+    onRequest = nullptr;
+    useRealFilePart = false;
+    for (auto& sample : samples) {
+        std::sort(sample.setup.begin(), sample.setup.end());
+        std::sort(sample.total.begin(), sample.total.end());
+        std::cout << "file_bytes=" << sample.bytes << " blocks=" << blocks << " calls_per_block=" << calls
+                  << " setup_ns_p25=" << sample.setup[7] << " setup_ns_p50=" << sample.setup[15]
+                  << " setup_ns_p75=" << sample.setup[23] << " mock_call_ns_p25=" << sample.total[7]
+                  << " mock_call_ns_p50=" << sample.total[15] << " mock_call_ns_p75=" << sample.total[23] << '\n';
+    }
+    return true;
+}
 }
 
 extern "C" curl_mime* __real_curl_mime_init(CURL*);
@@ -119,12 +182,13 @@ extern "C" CURLcode __wrap_curl_mime_name(curl_mimepart* part, const char* name)
     return __real_curl_mime_name(part, name);
 }
 
+extern "C" CURLcode __real_curl_mime_filedata(curl_mimepart*, const char*);
 extern "C" CURLcode __wrap_curl_mime_filedata(curl_mimepart* part, const char* filePath)
 {
     if (part != namedPart || !filePath) return CURLE_BAD_FUNCTION_ARGUMENT;
     if (partName == failPart) return CURLE_READ_ERROR;
     files.emplace_back(partName, filePath);
-    return CURLE_OK; // Capture the path without opening a file.
+    return useRealFilePart ? __real_curl_mime_filedata(part, filePath) : CURLE_OK;
 }
 
 extern "C" CURLcode __real_curl_mime_data(curl_mimepart*, const char*, size_t);
@@ -143,13 +207,14 @@ extern "C" void __wrap_curl_mime_free(curl_mime* form)
     __real_curl_mime_free(form);
 }
 
-int main()
+int main(int argc, char** argv)
 {
+    if (argc != 1 && (argc != 3 || std::string(argv[1]) != "--measure-file-setup")) return 2;
     CRoute4Me::init();
     bool passed;
     {
         UploadClient sdk("key&value", true);
-        passed = requests(sdk) && failuresAndReuse(sdk);
+        passed = argc == 1 ? requests(sdk) && failuresAndReuse(sdk) : measureFileSetup(sdk, argv[2]);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
