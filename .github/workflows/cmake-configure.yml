@@ -133,6 +133,27 @@ jobs:
           dnf -y install python3
           cmake --build build --parallel 2 --target StartupPageMeasurement
           python3 test/measure-startup-pages.py build/test/StartupPageMeasurement
+      - name: Observe logical response prefix accesses in both historical callbacks
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance')
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          dnf -y install python3 valgrind valgrind-devel
+          historical="$RUNNER_TEMP/response-prefix-sources"
+          for arm in Baseline Candidate; do
+            case "$arm" in
+              Baseline) revision=f4fb82a299791b697f6ba9999acd8cbdcb70e3eb ;;
+              Candidate) revision=da2f91643d4f38296574df499831857d4134467f ;;
+            esac
+            git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$revision"
+            test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse FETCH_HEAD)" = "$revision"
+            mkdir -p "$historical/$arm"
+            git -c safe.directory="$GITHUB_WORKSPACE" archive "$revision" src include | tar -x -C "$historical/$arm"
+          done
+          rpm -q glibc libstdc++ valgrind
+          cmake -S . -B build -DROUTE4ME_RESPONSE_PREFIX_DIR="$historical"
+          cmake --build build --parallel 2 --target ResponsePrefixBaseline ResponsePrefixCandidate
+          python3 test/observe-response-prefix.py build/test/ResponsePrefixBaseline build/test/ResponsePrefixCandidate
       - name: Compare owned batch requests with the pinned baseline
         if: >-
           github.event_name == 'workflow_dispatch' ||
@@ -212,6 +233,33 @@ jobs:
           for target in ResponseMemoryBaseline ResponseMemoryMeasurement; do
             echo "response parsing memory arm=$target"
             bash test/measure-response-memory.sh "build-response-parsing/test/$target" "$RUNNER_TEMP"
+          done
+
+      - name: Compare order ID validation with the pinned SDK
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && github.head_ref == 'codex/order-id-validation-138')
+        run: |
+          set -euo pipefail
+          baseline=ff22f523b7973d3afe6e06882d722e372c6d63b5
+          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$baseline"
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse FETCH_HEAD)" = "$baseline"
+          mkdir -p "$RUNNER_TEMP/order-id-baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive "$baseline" src include | tar -x -C "$RUNNER_TEMP/order-id-baseline"
+          cmake -S . -B build -DROUTE4ME_BATCH_COPY_BASELINE_DIR="$RUNNER_TEMP/order-id-baseline"
+          cmake --build build --parallel 2 --target BatchCopyBaseline BatchCopyCandidate \
+            BatchIdCountsBaseline BatchIdCountsCandidate BatchCopyBaselineRegression BatchCopyExistingConsumerRegression
+          for test_name in BatchCopyBaselineRegression BatchCopyExistingConsumerRegression BatchOrderRequestTest; do
+            ctest --test-dir build -R "^${test_name}$" --output-on-failure --no-tests=error
+          done
+          build/test/BatchIdCountsBaseline baseline
+          build/test/BatchIdCountsCandidate candidate
+          for action in update delete; do
+            for length in short long; do
+              cmake -DBASELINE="$PWD/build/test/BatchCopyBaseline" \
+                -DCANDIDATE="$PWD/build/test/BatchCopyCandidate" -DACTION="$action" \
+                -DID_LENGTH="$length" -P test/CompareBatchCopies.cmake
+            done
           done
 
       - name: Observe SDK response ownership operations offline

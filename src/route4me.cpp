@@ -2826,7 +2826,8 @@ bool CRoute4Me::validate_batch_order_ids(const Json::Value& ids)
         return false;
     }
     for (const auto& id : ids) {
-        if (!id.isString() || id.asString().empty()) {
+        const char *begin, *end;
+        if (!id.getString(&begin, &end) || begin == end) {
             m_err_msg = "expect nonempty string order IDs";
             m_err_code = ERR_PARAM_TP;
             return false;
