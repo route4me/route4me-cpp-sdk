@@ -2118,6 +2118,7 @@ private:
     int request_order_custom_user_field(ReqType method, const Json::Value& data);
     int request_orders_v5(ReqType method, const char* path, const char* field_uuid, const Json::Value& data);
     int request_order_batch_v5(ReqType method, const char* action, const Json::Value& data);
+    int request_order_batch_v5(ReqType method, const char* action, Json::Value&& body);
     bool validate_batch_order_ids(const Json::Value& ids);
     int check_order_batch_status(bool allow_success = false);
     int request_order_query_v4(ReqType method, const char* url, const Json::Value& options, const Json::Value& data);

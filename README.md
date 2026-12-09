@@ -150,6 +150,25 @@ batches must send the exact expected bytes, preserve the caller's array and
 parse the same fixed response. The reported payload size describes bytes
 submitted to the simulated transport. Internal copy traffic is unmeasured.
 
+The batch-copy experiment builds the same `BatchCopyMeasurement.cpp` against
+the candidate SDK and the pinned pre-change SDK at
+`cacf7bc64f42a976e169e24da45bdb83afad9be0`, on the same hosted worker with the
+same release flags and dependencies. This historical comparison is opt-in:
+add the `performance` label to a pull request or manually dispatch the native
+workflow. Ordinary pushes and unlabeled pull requests skip the comparison;
+`BatchOrderRequestTest` remains part of ordinary offline CI. The comparison
+uses 32 paired blocks at each of
+0, 1, 16 and 256 orders, rotating sizes and alternating which arm runs first.
+Each arm warms up outside timing, then checks 128 calls. Construction, process
+startup and verification are excluded; timings include the simulated transport's
+own request copies. The zero-order case measures rejection and must make no
+transfer. JSON records contain each pair and quartiles of candidate/baseline
+ratios scaled by 1,000,000; a ratio of 1,000,000 means equal elapsed time.
+Thread CPU and monotonic elapsed times are separate. No speed threshold is
+used, and these measurements do not measure internal copy bytes, total
+allocations or service latency. The regression also compiles a consumer with
+the pinned pre-change headers and links it against the candidate SDK.
+
 ### Offline response memory measurements
 
 Pull requests labeled `performance` and manual runs of the native build

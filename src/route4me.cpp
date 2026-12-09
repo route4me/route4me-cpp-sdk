@@ -2802,6 +2802,17 @@ int CRoute4Me::request_order_batch_v5(ReqType method, const char* action, const 
     return m_err_code;
 }
 
+int CRoute4Me::request_order_batch_v5(ReqType method, const char* action, Json::Value&& body)
+{
+    // The caller already owns this body independently of the previous response.
+    Json::Value query(Json::objectValue);
+    query["api_key"] = m_key;
+    if (!validate(query)) return m_err_code;
+    const std::string url = std::string("https://wh.route4me.com/modules/api/v5.0/orders-platform/") + action;
+    request_json(method, url.c_str(), query, body, JsonResponseMode::strict);
+    return m_err_code;
+}
+
 bool CRoute4Me::validate_batch_order_ids(const Json::Value& ids)
 {
     if (!ids.isArray()) {
@@ -2881,7 +2892,7 @@ int CRoute4Me::batch_create_orders_v5(const Json::Value& orders)
     }
     Json::Value body(Json::objectValue);
     body["data"] = orders;
-    if (request_order_batch_v5(REQ_POST, "batch-create", body) != 0) return m_err_code;
+    if (request_order_batch_v5(REQ_POST, "batch-create", std::move(body)) != 0) return m_err_code;
     return check_order_batch_status();
 }
 
