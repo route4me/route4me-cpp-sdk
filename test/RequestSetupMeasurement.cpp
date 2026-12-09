@@ -221,6 +221,59 @@ bool validationCases()
     return true;
 }
 
+bool batchOrderScaling()
+{
+    struct Batch {
+        std::string name;
+        Json::Value orders{Json::arrayValue};
+        Json::Value expectedBody{Json::objectValue};
+        std::string payload;
+    };
+    std::vector<Batch> batches;
+    for (unsigned size : {0U, 1U, 16U, 256U}) {
+        Batch batch;
+        batch.name = "orders_" + std::to_string(size);
+        for (unsigned i = 0; i < size; ++i) {
+            // Each pair is identical. Alternate sparse and nested objects.
+            auto& order = batch.orders[i];
+            order["address_alias"] = "Depot / caf\xc3\xa9 " + std::to_string(i / 2);
+            if ((i / 2) % 2 == 0) {
+                order["is_pending"] = false;
+                auto& details = order["extension"];
+                details["amount"] = 0;
+                details["unset"] = Json::Value();
+                details["id"] = Json::UInt64(9007199254740993ULL);
+            }
+        }
+        batch.expectedBody["data"] = batch.orders;
+        batch.payload = Json::FastWriter().write(batch.expectedBody);
+        batches.push_back(std::move(batch));
+    }
+
+    CRoute4Me sdk("fixture&key");
+    response = R"({"status":true,"async":true})";
+    const std::string url = "https://wh.route4me.com/modules/api/v5.0/orders-platform/batch-create?api_key=fixture%26key";
+    for (unsigned sample = 0; sample < 32; ++sample) {
+        for (std::size_t offset = 0; offset < batches.size(); ++offset) {
+            const auto& batch = batches[(sample + offset) % batches.size()];
+            const auto before = transfers;
+            auto& row = rows[{"batch_create", batch.name}];
+            const int result = measure(row, [&] { return sdk.batch_create_orders_v5(batch.orders); });
+            const bool matches = batch.orders.empty()
+                ? result == CRoute4Me::ERR_PARAM && transfers == before
+                : result == 0 && transfers == before + 1 && captured.method == "POST" &&
+                  captured.url == url && captured.headers == jsonHeaders && captured.payload == batch.payload &&
+                  !usedMime && !usedHeaderCallback && sdk.get_raw_resp() == response &&
+                  sdk.get_json_resp()["status"] == true && sdk.get_json_resp()["async"] == true;
+            if (!matches || !detached() || batch.orders != batch.expectedBody["data"]) {
+                std::cerr << "Unexpected batch-create result for " << batch.name << '\n';
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool run()
 {
     const std::string vehicles = "https://wh.route4me.com/modules/api/v5.0/vehicles";
@@ -360,7 +413,7 @@ void __wrap_curl_mime_free(curl_mime* form) {
 int main()
 {
     CRoute4Me::init();
-    const bool ok = run() && validationCases();
+    const bool ok = run() && validationCases() && batchOrderScaling();
     CRoute4Me::cleanup();
     if (!ok) {
         std::cerr << "Unexpected offline request, response or recovery\n";
