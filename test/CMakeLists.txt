@@ -9,23 +9,36 @@ if(BUILD_TESTING)
         check_linker_flag(CXX "${curl_wrap_flags}" ROUTE4ME_LINKER_HAS_WRAP)
         if(ROUTE4ME_LINKER_HAS_WRAP)
             add_subdirectory(compatibility)
-            foreach(measurement IN ITEMS RequestSetupTiming RequestSetupCounts)
-                add_executable(${measurement} EXCLUDE_FROM_ALL RequestSetupMeasurement.cpp SimulatedCurl.cpp)
-                target_link_libraries(${measurement} PRIVATE route4me)
-                target_link_options(${measurement} PRIVATE "${curl_wrap_flags}"
-                    "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
-            endforeach()
-            target_compile_definitions(RequestSetupCounts PRIVATE ROUTE4ME_MEASURE_CURL_COUNTS=1)
-            # The hosted x86-64 Linux build uses these Itanium C++ ABI symbols
-            # for the ordinary throwing scalar and array allocation functions.
-            if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
-                target_compile_definitions(RequestSetupCounts PRIVATE ROUTE4ME_COUNT_DIRECT_NEW=1)
-                target_link_options(RequestSetupCounts PRIVATE "LINKER:--wrap=_Znwm,--wrap=_Znam")
+            function(add_request_measurements suffix sdk_library)
+                foreach(kind IN ITEMS Timing Counts)
+                    set(measurement "RequestSetup${kind}${suffix}")
+                    add_executable(${measurement} EXCLUDE_FROM_ALL RequestSetupMeasurement.cpp SimulatedCurl.cpp)
+                    target_link_libraries(${measurement} PRIVATE ${sdk_library})
+                    target_link_options(${measurement} PRIVATE "${curl_wrap_flags}"
+                        "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+                endforeach()
+                set(counts "RequestSetupCounts${suffix}")
+                target_compile_definitions(${counts} PRIVATE ROUTE4ME_MEASURE_CURL_COUNTS=1)
+                # Ordinary throwing scalar/array new, not shared-library allocations.
+                if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+                    target_compile_definitions(${counts} PRIVATE ROUTE4ME_COUNT_DIRECT_NEW=1)
+                    target_link_options(${counts} PRIVATE "LINKER:--wrap=_Znwm,--wrap=_Znam")
+                endif()
+                target_link_options(${counts} PRIVATE
+                    "LINKER:--wrap=curl_easy_init,--wrap=curl_easy_cleanup"
+                    "LINKER:--wrap=curl_slist_append,--wrap=curl_slist_free_all"
+                    "LINKER:--wrap=curl_mime_init,--wrap=curl_mime_addpart,--wrap=curl_mime_data,--wrap=curl_mime_free")
+            endfunction()
+            add_request_measurements("" route4me)
+            set(ROUTE4ME_MEASUREMENT_BASELINE_SOURCE "" CACHE FILEPATH
+                "Pinned SDK source for an opt-in offline comparison")
+            if(ROUTE4ME_MEASUREMENT_BASELINE_SOURCE)
+                add_library(route4me_measurement_baseline STATIC EXCLUDE_FROM_ALL
+                    "${ROUTE4ME_MEASUREMENT_BASELINE_SOURCE}")
+                target_include_directories(route4me_measurement_baseline PUBLIC "${CPPROUTE4ME_SOURCE_DIR}/include")
+                target_link_libraries(route4me_measurement_baseline PUBLIC CURL::libcurl JsonCpp::JsonCpp)
+                add_request_measurements(Baseline route4me_measurement_baseline)
             endif()
-            target_link_options(RequestSetupCounts PRIVATE
-                "LINKER:--wrap=curl_easy_init,--wrap=curl_easy_cleanup"
-                "LINKER:--wrap=curl_slist_append,--wrap=curl_slist_free_all"
-                "LINKER:--wrap=curl_mime_init,--wrap=curl_mime_addpart,--wrap=curl_mime_data,--wrap=curl_mime_free")
 
             foreach(request_test IN ITEMS
                     AvoidanceZoneRequestTest

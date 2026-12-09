@@ -6828,6 +6828,10 @@ int CRoute4Me::get_vehicles_paginated_v5(const Json::Value& options)
                     m_err_msg = "expect order_by pairs of field and asc/desc direction";
                     return m_err_code;
                 }
+            }
+            // Do not allocate query entries that a later invalid pair discards.
+            for (Json::ArrayIndex i = 0; i < it->size(); ++i) {
+                const auto& pair = (*it)[i];
                 const std::string prefix = "order_by[" + std::to_string(i) + "]";
                 query[prefix + "[0]"] = pair[0];
                 query[prefix + "[1]"] = pair[1];

@@ -137,6 +137,24 @@ the SDK call until it returns the validation error. Accepted-call CPU includes
 the simulated transfer and response processing. The fixture checks the exact
 error message, transfer count and caller-visible response outside the timer.
 
+The `performance` PR label opts into a controlled comparison of
+the sort-validation candidate with public baseline
+`5acb7756ccfbffd605f86122aebd101eda6c4886`. Both SDK sources link the same
+`RequestSetupMeasurement.cpp` fixture and dependencies in the same Release
+build on one hosted runner; unchanged headers are checked before compilation.
+The `--validation-only` mode preserves the normal measurement executable's
+default workloads. Sixteen process pairs alternate baseline/candidate order,
+with 31 calls per case and verbose setting in each process. Logs retain every
+process's quartiles and summarize the paired median ratios and differences.
+Empty, singleton and 64-pair accepted inputs are reported separately from
+early/late rejection and conflicting validation errors. The checks require the
+same URL bytes, first error, caller input and prior response. Count binaries
+run separately. These simulated-transport CPU results are not network latency
+or total allocator traffic, and a successful workflow is not a performance
+verdict. Review accepted-input costs before deciding whether to ship the
+candidate. The comparison runs only on opted-in PR events, not branch pushes;
+remove the label when the investigation is complete.
+
 On x86-64 Linux, the counting executable also reports `direct_new_calls` and
 `direct_new_requested_bytes` for successful calls to ordinary scalar and
 array `operator new` that reach the linker wrappers from SDK and fixture objects.

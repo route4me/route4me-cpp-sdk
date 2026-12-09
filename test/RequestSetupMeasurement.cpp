@@ -199,11 +199,15 @@ bool validationCases()
     wrongPage["page"] = "1";
     auto twoErrors = invalidSort("invalid_sort_and_page", 0);
     twoErrors.options["page"] = "1";
-    const std::array<PageCase, 8> cases{{
+    auto earlierError = invalidSort("invalid_field_before_sort", 63);
+    earlierError.options["aaa"] = Json::Value(Json::arrayValue);
+    earlierError.result = CRoute4Me::ERR_PARAM_TP;
+    earlierError.error = "invalid vehicle page query type: aaa";
+    const std::array<PageCase, 9> cases{{
         empty, sortedPage("sort_small_1", 1), large,
         {"null", Json::Value(), {}, CRoute4Me::ERR_SYNTAX, "expect valid json object"},
         {"page_wrong_type", wrongPage, {}, CRoute4Me::ERR_PARAM_TP, "invalid vehicle page query type: page"},
-        invalidSort("invalid_first_of_64", 0), invalidSort("invalid_last_of_64", 63), twoErrors
+        invalidSort("invalid_first_of_64", 0), invalidSort("invalid_last_of_64", 63), twoErrors, earlierError
     }};
     CRoute4Me quiet("fixture&key"), verbose("fixture&key", true);
     for (unsigned sample = 0; sample < 31; ++sample) {
@@ -447,10 +451,16 @@ void __wrap_curl_mime_free(curl_mime* form) {
 }
 #endif
 
-int main()
+int main(int argc, char** argv)
 {
+    const bool validationOnly = argc == 2 && std::string(argv[1]) == "--validation-only";
+    if (argc != 1 && !validationOnly) {
+        std::cerr << "Usage: " << argv[0] << " [--validation-only]\n";
+        return 2;
+    }
     CRoute4Me::init();
-    const bool ok = run() && validationCases() && batchOrderScaling();
+    onRequest = atTransfer;
+    const bool ok = validationOnly ? validationCases() : run() && validationCases() && batchOrderScaling();
     CRoute4Me::cleanup();
     if (!ok) {
         std::cerr << "Unexpected offline request, response or recovery\n";

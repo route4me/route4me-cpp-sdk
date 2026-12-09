@@ -1,6 +1,9 @@
 name: Native build and offline tests
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -11,6 +14,7 @@ defaults:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'performance'
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 25
@@ -95,8 +99,24 @@ jobs:
           cmake --build build --parallel 2 --target RequestSetupTiming RequestSetupCounts
           build/test/RequestSetupTiming
           build/test/RequestSetupCounts
+      - name: Compare vehicle sort validation on the same runner
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance')
+        run: |
+          set -euo pipefail
+          dnf -y install python3
+          # Both variants use this checkout's fixture, headers, compiler and dependencies.
+          baseline=5acb7756ccfbffd605f86122aebd101eda6c4886
+          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$baseline"
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse FETCH_HEAD)" = "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code "$baseline" HEAD -- include
+          git -c safe.directory="$GITHUB_WORKSPACE" show "$baseline:src/route4me.cpp" > "$RUNNER_TEMP/validation-baseline.cpp"
+          echo "validation baseline=$baseline candidate=$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)"
+          cmake -S . -B build -DROUTE4ME_MEASUREMENT_BASELINE_SOURCE="$RUNNER_TEMP/validation-baseline.cpp"
+          cmake --build build --parallel 2 --target RequestSetupTiming RequestSetupCounts RequestSetupTimingBaseline RequestSetupCountsBaseline
+          python3 test/compare_vehicle_validation.py build/test
 
   sanitizers:
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled'
     name: Offline request lifetime tests (ASan and UBSan)
     runs-on: ubuntu-24.04
     container: fedora:45
