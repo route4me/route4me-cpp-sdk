@@ -50,6 +50,7 @@ if(BUILD_TESTING)
             target_link_options(RouteConstructionRequestTest PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             add_test(NAME RouteConstructionRequestTest COMMAND RouteConstructionRequestTest route-address-check)
+            add_test(NAME RouteConstructionStatisticsTest COMMAND RouteConstructionRequestTest route-statistics-check)
             # The hosted x86-64 Linux build uses these Itanium C++ ABI symbols
             # for the ordinary throwing scalar and array allocation functions.
             if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)

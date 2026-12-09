@@ -7,6 +7,7 @@
 #include <iostream>
 #include <map>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <time.h>
@@ -508,7 +509,7 @@ bool run()
 }
 
 #ifndef ROUTE4ME_MEASURE_CURL_COUNTS
-void printQuartiles(const char* name, std::vector<std::int64_t>& values, const char* unit = "ns")
+void printQuartiles(const char* name, std::vector<std::int64_t> values, const char* unit = "ns")
 {
     if (values.empty()) return;
     std::sort(values.begin(), values.end());
@@ -565,6 +566,33 @@ void printRows()
     }
 #endif
 }
+#ifndef ROUTE4ME_MEASURE_CURL_COUNTS
+bool statisticsCheck()
+{
+    auto& original = rows[{"optimization_public", "paired_order_regression"}];
+    auto& control = rows[{"optimization_prebuilt_control", "paired_order_regression"}];
+    original.samples = control.samples = 2;
+    original.total = {100, 200}; original.elapsed = {200, 100};
+    control.total = {150, 50}; control.elapsed = {100, 150};
+    std::ostringstream output;
+    {
+        struct RestoreOutput {
+            std::streambuf* previous;
+            ~RestoreOutput() { std::cout.rdbuf(previous); }
+        } restore{std::cout.rdbuf(output.rdbuf())};
+        printRows();
+    }
+    // The real pairs give CPU ratios 1.5/0.25 and elapsed ratios 0.5/1.5.
+    // Sorting each arm before division instead reports medians 0.5 and 0.75.
+    const bool passed = original.total == std::vector<std::int64_t>({100, 200}) &&
+        control.total == std::vector<std::int64_t>({150, 50}) &&
+        output.str().find("\"prebuilt_over_public_cpu_ppm_p50\":250000") != std::string::npos &&
+        output.str().find("\"prebuilt_over_public_elapsed_ppm_p50\":500000") != std::string::npos;
+    rows.clear();
+    if (!passed) std::cerr << "Quartile reporting changed the original sample pairs\n";
+    return passed;
+}
+#endif
 }
 
 #ifdef ROUTE4ME_MEASURE_CURL_COUNTS
@@ -625,6 +653,9 @@ void __wrap_curl_mime_free(curl_mime* form) {
 
 int main(int argc, char** argv)
 {
+#ifndef ROUTE4ME_MEASURE_CURL_COUNTS
+    if (argc == 2 && std::string(argv[1]) == "route-statistics-check") return statisticsCheck() ? 0 : 1;
+#endif
     const bool route = argc == 2 && (std::string(argv[1]) == "route-address" || std::string(argv[1]) == "route-address-check");
     if (argc != 1 && !route) return 2;
     CRoute4Me::init();
