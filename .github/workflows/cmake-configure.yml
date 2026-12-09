@@ -84,3 +84,9 @@ jobs:
             -DCMAKE_CXX_FLAGS="-Werror=deprecated-declarations"
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Measure repeated requests with offline transport
+        run: |
+          set -euo pipefail
+          cmake --build build --parallel 2 --target RequestSetupTiming RequestSetupCounts
+          build/test/RequestSetupTiming
+          build/test/RequestSetupCounts
