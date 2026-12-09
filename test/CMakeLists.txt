@@ -14,6 +14,16 @@ if(BUILD_TESTING)
             target_link_options(ResponseMemoryMeasurement PRIVATE "${curl_wrap_flags}"
                 "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
 
+            add_executable(ClientReuseMeasurement ClientReuseMeasurement.cpp SimulatedCurl.cpp)
+            add_executable(ClientReuseProfile EXCLUDE_FROM_ALL ClientReuseMeasurement.cpp SimulatedCurl.cpp)
+            foreach(reuse_target IN ITEMS ClientReuseMeasurement ClientReuseProfile)
+                target_link_libraries(${reuse_target} PRIVATE route4me)
+                target_link_options(${reuse_target} PRIVATE "${curl_wrap_flags}"
+                    "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
+            endforeach()
+            target_compile_definitions(ClientReuseProfile PRIVATE ROUTE4ME_PROFILE_CLIENT_REUSE=1)
+            add_test(NAME ClientReuseWorkloadTest COMMAND ClientReuseMeasurement check)
+
             foreach(measurement IN ITEMS RequestSetupTiming RequestSetupCounts)
                 add_executable(${measurement} EXCLUDE_FROM_ALL RequestSetupMeasurement.cpp SimulatedCurl.cpp)
                 target_link_libraries(${measurement} PRIVATE route4me)

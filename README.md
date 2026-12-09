@@ -186,6 +186,43 @@ and its allocation stacks. Compare live bytes at client creation, after each
 request sequence, and after destruction. RSS includes allocator arenas, code
 and mappings, so it can stay elevated after live heap allocations fall.
 
+### Offline serial client reuse
+
+`ClientReuseWorkloadTest` checks client and credential isolation in ordinary
+offline CI. The `performance` label or a manual native-workflow run also compares
+a newly constructed client per request with one client per configured caller.
+Both policies issue the same synthetic vehicle GETs, serially, with distinct
+dummy keys and caller/sequence markers. The matrix has 1, 2 and 8 callers and
+0, 1, 8 and 64 requests per caller. Zero repetitions construct no clients and
+make no transfers. No concurrent use of a client is exercised or promised.
+
+The release executable runs 32 paired samples per cell, alternating which policy
+runs first. Process-global libraries are warmed before the matrix; each measured
+client is new. Thread CPU and monotonic wall clocks cover construction, requests
+and destruction, excluding fixture setup and verification. Request time includes
+the simulated transport and JSON parsing. JSON records report each pair, quartiles,
+cold/warm request CPU, and requests per summed timed lifecycle second. This
+throughput excludes the gaps between timed operations and is not network or
+service throughput. No speed threshold or new cache is introduced.
+
+A separate RelWithDebInfo executable runs under Massif for 1/8 callers and
+1/64 repetitions. Snapshots report raw response size/capacity, live heap bytes
+and blocks, cumulative allocations/frees and peak heap stacks. Each sequence
+drains, receives a streamed 64 KiB outlier, recovers to a small response, handles
+malformed/empty/failed replies, recovers again, destroys clients and performs
+global cleanup. The isolated policy has no live clients between requests.
+Totals cover the whole instrumented process, including libcurl, JsonCpp and
+fixture bookkeeping; live bytes after destruction are not automatically leaks.
+No timing is recorded under Massif. The producer uses fixed-size chunks and
+does not retain a second large response fixture.
+
+The hosted stage runs `build/test/ClientReuseMeasurement timing`, then builds
+`ClientReuseProfile` with the same dependencies and runs
+`bash test/measure-client-reuse.sh build-memory/test/ClientReuseProfile OUTPUT_DIR`.
+The workflow logs the tested revision, compiler, dependency and Valgrind versions.
+This fresh-versus-reused lifecycle comparison is separate from the existing
+two-warmed-client grouped/alternating-call measurement.
+
 ### Legacy endpoints
 
 The public header records **April 1, 2027** as the deprecation date for methods
