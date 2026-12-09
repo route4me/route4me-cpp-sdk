@@ -226,6 +226,36 @@ jobs:
             build/test/ResponseOwnershipMeasurement "$scenario" 4096
           done
 
+      - name: Compare optimization body assembly with the pinned SDK
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance'))
+        run: |
+          set -euo pipefail
+          dnf -y install python3
+          baseline=650e43ab4ed16de4bab3fa81bdaa0da2349ad415
+          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$baseline"
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse FETCH_HEAD)" = "$baseline"
+          mkdir -p "$RUNNER_TEMP/route-assembly-baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive "$baseline" src include | tar -x -C "$RUNNER_TEMP/route-assembly-baseline"
+          echo "route assembly baseline=$baseline candidate=$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)"
+          cmake -S . -B build-route-assembly -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DROUTE4ME_BUILD_EXAMPLES=OFF \
+            -DCMAKE_CXX_FLAGS="-Werror=deprecated-declarations" \
+            -DROUTE4ME_ROUTE_ASSEMBLY_BASELINE_DIR="$RUNNER_TEMP/route-assembly-baseline"
+          targets=(RouteAssemblyBaseline RouteAssemblyCandidate RouteAssemblyExistingConsumer \
+            OptimizationBodyBaseline OptimizationBodyCandidate OptimizationBodyExistingConsumer)
+          cmake --build build-route-assembly --parallel 2 --target "${targets[@]}"
+          for test_name in "${targets[@]}"; do
+            ctest --test-dir build-route-assembly -R "^${test_name}$" --output-on-failure --no-tests=error
+          done
+          if ctest --test-dir build-route-assembly -R '^$' --no-tests=error; then
+            echo "CTest accepted an empty route assembly selection" >&2
+            exit 1
+          fi
+          python3 test/compare_route_assembly.py build-route-assembly/test/RouteAssemblyBaseline \
+            build-route-assembly/test/RouteAssemblyCandidate
+
   sanitizers:
     name: Offline request lifetime tests (ASan and UBSan)
     if: >-
@@ -251,7 +281,7 @@ jobs:
             -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DBUILD_TESTING=ON -DROUTE4ME_BUILD_EXAMPLES=OFF \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-          tests=(RequestLifetimeTest DestinationFormRequestTest ResponseFailureLifetimeTest ResponseParsingCompatibilityTest)
+          tests=(RequestLifetimeTest DestinationFormRequestTest ResponseFailureLifetimeTest ResponseParsingCompatibilityTest OptimizationBodyRequestTest)
           cmake --build build-sanitizers --parallel 2 --target "${tests[@]}"
           for test_name in "${tests[@]}"; do
             ctest --test-dir build-sanitizers -R "^${test_name}$" --output-on-failure --no-tests=error
