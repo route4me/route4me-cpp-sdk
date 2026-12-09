@@ -110,9 +110,19 @@ examples, and registers offline tests. Disable examples with
 `-DROUTE4ME_BUILD_EXAMPLES=OFF` or tests with `-DBUILD_TESTING=OFF`. Running an
 API example separately requires credentials.
 
+Each `CRoute4Me` instance owns a curl handle and stores the last request's
+response and error state. Serialize calls on the same instance, including
+access to its last response. Copy the parsed response before another call if
+you need to keep its contents. Initialize the SDK before using clients and
+call global cleanup after all clients have been destroyed.
+
 The hosted build logs offline request measurements for a GET, two JSON POST
 sizes and a multipart POST. Each JSON output line identifies the workload,
-phase and sample count. The timing executable reports thread CPU quartiles
+phase and sample count. The serial two-client workload compares four GETs per
+warmed client in groups with the same calls alternating between clients. It
+reverses the order of those patterns across samples and checks each client's
+distinct key and last response. Only one transfer is active at a time.
+The timing executable reports thread CPU quartiles
 through simulated request capture and through completion. Both include work
 done by the simulated transport. A separate executable counts direct libcurl
 setup calls, transfers and submitted JSON bytes across the same sequence.

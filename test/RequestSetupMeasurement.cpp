@@ -112,6 +112,43 @@ bool request(CRoute4Me& sdk, const Workload& task, const char* phase, bool fail 
     return expected;
 }
 
+bool serialClientReuse(const std::string& vehicles)
+{
+    const std::array<std::string, 2> replies{{
+        R"({"success":true,"client":"first"})", R"({"success":true,"client":"other"})"
+    }};
+    const std::array<Workload, 2> reads{{
+        {"read", Kind::read, vehicles + "/test%20%2F?api_key=fixture-a", {}, {}},
+        {"read", Kind::read, vehicles + "/test%20%2F?api_key=fixture-b", {}, {}}
+    }};
+    // Both patterns issue four identical-size GETs to each warmed client.
+    const std::array<unsigned, 8> grouped{{0, 0, 0, 0, 1, 1, 1, 1}};
+    const std::array<unsigned, 8> alternating{{0, 1, 0, 1, 0, 1, 0, 1}};
+    for (unsigned sample = 0; sample < 32; ++sample) {
+        CRoute4Me first("fixture-a"), other("fixture-b");
+        const std::array<CRoute4Me*, 2> clients{{&first, &other}};
+        for (unsigned i = 0; i < clients.size(); ++i) {
+            response = replies[i];
+            if (!request(*clients[i], reads[i], "two_clients_first")) return false;
+        }
+        for (unsigned pass = 0; pass < 2; ++pass) {
+            const bool alternate = (sample + pass) % 2 != 0;
+            const char* phase = alternate ? "two_clients_alternating" : "two_clients_grouped";
+            for (unsigned i : alternate ? alternating : grouped) {
+                response = replies[i];
+                if (!request(*clients[i], reads[i], phase)) return false;
+                const auto peer = 1 - i;
+                if (clients[peer]->get_raw_resp() != replies[peer] ||
+                    clients[peer]->get_json_resp()["client"] != (peer == 0 ? "first" : "other")) {
+                    std::cerr << phase << ": request changed the other client's response\n";
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 bool run()
 {
     const std::string vehicles = "https://wh.route4me.com/modules/api/v5.0/vehicles";
@@ -147,7 +184,7 @@ bool run()
             measure(rows[{"destroy", "client"}], [&] { sdk.reset(); return 0; });
         }
     }
-    return true;
+    return serialClientReuse(vehicles);
 }
 
 #ifndef ROUTE4ME_MEASURE_CURL_COUNTS
