@@ -151,13 +151,18 @@ with 31 calls per case and verbose setting in each process. Logs retain every
 process's quartiles and summarize the paired median ratios and differences.
 Empty, singleton and 64-pair accepted inputs are reported separately from
 early/late rejection, sparse sort arrays and conflicting validation errors.
-The checks require the same URL bytes, first error, caller input and prior response. Count binaries
+A one-entry maximum-index array checks the original size-wrap no-op behavior.
+The checks require the same URL bytes, first error, caller input and prior
+response. Count binaries
 run separately. These simulated-transport CPU results are not network latency
 or total allocator traffic, and a successful workflow is not a performance
 verdict. Review accepted-input costs before deciding whether to ship the
-candidate. The pinned historical comparison runs only on opted-in PR events
-for this investigation branch, not branch pushes or unrelated performance PRs;
-remove the label when the investigation is complete.
+candidate. The pinned historical comparison runs on opted-in PR events for
+this investigation branch, or on an explicit `workflow_dispatch`. A maintainer
+can rerun it from Actions by selecting **Native build and offline tests**, then
+**Run workflow** on the desired branch; this also runs the existing memory and
+batch comparisons. Ordinary branch pushes and unrelated PRs skip the historical
+sort comparison. Remove the PR label when the investigation is complete.
 
 On x86-64 Linux, the counting executable also reports `direct_new_calls` and
 `direct_new_requested_bytes` for successful calls to ordinary scalar and
@@ -171,6 +176,25 @@ run outside the timed call. An empty batch must fail before transfer. Accepted
 batches must send the exact expected bytes, preserve the caller's array and
 parse the same fixed response. The reported payload size describes bytes
 submitted to the simulated transport. Internal copy traffic is unmeasured.
+
+The batch-copy experiment builds the same `BatchCopyMeasurement.cpp` against
+the candidate SDK and the pinned pre-change SDK at
+`cacf7bc64f42a976e169e24da45bdb83afad9be0`, on the same hosted worker with the
+same release flags and dependencies. This historical comparison is opt-in:
+add the `performance` label to a pull request or manually dispatch the native
+workflow. Ordinary pushes and unlabeled pull requests skip the comparison;
+`BatchOrderRequestTest` remains part of ordinary offline CI. The comparison
+uses 32 paired blocks at each of
+0, 1, 16 and 256 orders, rotating sizes and alternating which arm runs first.
+Each arm warms up outside timing, then checks 128 calls. Construction, process
+startup and verification are excluded; timings include the simulated transport's
+own request copies. The zero-order case measures rejection and must make no
+transfer. JSON records contain each pair and quartiles of candidate/baseline
+ratios scaled by 1,000,000; a ratio of 1,000,000 means equal elapsed time.
+Thread CPU and monotonic elapsed times are separate. No speed threshold is
+used, and these measurements do not measure internal copy bytes, total
+allocations or service latency. The regression also compiles a consumer with
+the pinned pre-change headers and links it against the candidate SDK.
 
 ### Offline response memory measurements
 

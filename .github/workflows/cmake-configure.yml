@@ -114,7 +114,10 @@ jobs:
           build/test/RequestSetupTiming
           build/test/RequestSetupCounts
       - name: Compare vehicle sort validation on the same runner
-        if: github.event_name == 'pull_request' && github.head_ref == 'perf/vehicle-sort-prevalidation-287' && contains(github.event.pull_request.labels.*.name, 'performance')
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && github.head_ref == 'perf/vehicle-sort-prevalidation-287' &&
+          contains(github.event.pull_request.labels.*.name, 'performance'))
         run: |
           set -euo pipefail
           dnf -y install python3
@@ -128,6 +131,29 @@ jobs:
           cmake -S . -B build -DROUTE4ME_MEASUREMENT_BASELINE_SOURCE="$RUNNER_TEMP/validation-baseline.cpp"
           cmake --build build --parallel 2 --target RequestSetupTiming RequestSetupCounts RequestSetupTimingBaseline RequestSetupCountsBaseline
           python3 test/compare_vehicle_validation.py build/test
+      - name: Compare batch creation with the pinned baseline
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance'))
+        run: |
+          set -euo pipefail
+          baseline=cacf7bc64f42a976e169e24da45bdb83afad9be0
+          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$baseline"
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse FETCH_HEAD)" = "$baseline"
+          mkdir -p "$RUNNER_TEMP/batch-copy-baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive "$baseline" src include | tar -x -C "$RUNNER_TEMP/batch-copy-baseline"
+          cmake -S . -B build -DROUTE4ME_BATCH_COPY_BASELINE_DIR="$RUNNER_TEMP/batch-copy-baseline"
+          cmake --build build --parallel 2 --target BatchCopyBaseline BatchCopyCandidate \
+            BatchCopyBaselineRegression BatchCopyExistingConsumerRegression BatchOrderRequestTest
+          for test_name in BatchCopyBaselineRegression BatchCopyExistingConsumerRegression BatchOrderRequestTest; do
+            ctest --test-dir build -R "^${test_name}$" --output-on-failure --no-tests=error
+          done
+          if ctest --test-dir build -R '^$' --no-tests=error; then
+            echo "CTest accepted an empty batch-copy regression selection" >&2
+            exit 1
+          fi
+          cmake -DBASELINE="$PWD/build/test/BatchCopyBaseline" \
+            -DCANDIDATE="$PWD/build/test/BatchCopyCandidate" -P test/CompareBatchCopies.cmake
 
   sanitizers:
     name: Offline request lifetime tests (ASan and UBSan)

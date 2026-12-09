@@ -225,6 +225,50 @@ bool errorsAndReuse(CRoute4Me& sdk)
     responseHeaders.clear(); status = 200; response = "{\"status\":true}";
     return call(sdk, 1) == 0 && detached();
 }
+
+bool responseBackedInputs(CRoute4Me& sdk)
+{
+    const auto source = orders();
+    Json::Value expected(Json::objectValue);
+    expected["data"] = source;
+    for (bool child : {false, true}) {
+        // Seed both a root array and an array nested in the SDK's previous reply.
+        response = child ? Json::FastWriter().write(expected) : Json::FastWriter().write(source);
+        CHECK(sdk.get_device_tracking_history_v5("fixture") == 0);
+        const auto& borrowed = child ? sdk.get_json_resp()["data"] : sdk.get_json_resp();
+        response = "{\"status\":true,\"async\":true}";
+        const auto before = transfers;
+        CHECK(sdk.batch_create_orders_v5(borrowed) == 0 && transfers == before + 1);
+        CHECK(matches("POST", "batch-create", expected));
+    }
+
+    // An invalid borrowed batch must leave the previous response intact.
+    response = "{\"data\":[],\"kept\":true}";
+    CHECK(sdk.get_device_tracking_history_v5("fixture") == 0);
+    const auto previous = sdk.get_json_resp();
+    auto before = transfers;
+    CHECK(sdk.batch_create_orders_v5(sdk.get_json_resp()["data"]) == CRoute4Me::ERR_PARAM);
+    CHECK(transfers == before && sdk.get_json_resp() == previous && sdk.get_raw_resp() == response);
+
+    response = Json::FastWriter().write(source);
+    CHECK(sdk.get_device_tracking_history_v5("fixture") == 0);
+    transferResult = CURLE_RECV_ERROR;
+    before = transfers;
+    CHECK(sdk.batch_create_orders_v5(sdk.get_json_resp()) == CRoute4Me::ERR_CURL_RESP);
+    CHECK(transfers == before + 1 && sdk.get_json_resp().isNull() && detached());
+    CHECK(matches("POST", "batch-create", expected));
+    transferResult = CURLE_OK;
+    response = "{\"status\":true}";
+    CHECK(sdk.batch_create_orders_v5(source) == 0 && matches("POST", "batch-create", expected));
+
+    // Filtered updates still need the copying helper: their body may be the reply itself.
+    const auto filtered = selection();
+    response = Json::FastWriter().write(filtered);
+    CHECK(sdk.get_device_tracking_history_v5("fixture") == 0);
+    response = "{\"status\":true}";
+    CHECK(sdk.batch_update_orders_by_filters_v5(sdk.get_json_resp()) == 0);
+    return matches("PUT", "batch-update/filter", filtered);
+}
 }
 
 int main()
@@ -233,7 +277,7 @@ int main()
     bool passed;
     {
         CRoute4Me sdk("key&value");
-        passed = requests(sdk) && validation(sdk) && responseFlags(sdk) && errorsAndReuse(sdk);
+        passed = requests(sdk) && validation(sdk) && responseFlags(sdk) && errorsAndReuse(sdk) && responseBackedInputs(sdk);
     }
     CRoute4Me::cleanup();
     return passed ? 0 : 1;
