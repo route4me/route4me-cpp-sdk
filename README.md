@@ -110,14 +110,45 @@ examples, and registers offline tests. Disable examples with
 `-DROUTE4ME_BUILD_EXAMPLES=OFF` or tests with `-DBUILD_TESTING=OFF`. Running an
 API example separately requires credentials.
 
+Each `CRoute4Me` instance owns a curl handle and stores the last request's
+response and error state. Serialize calls on the same instance, including
+access to its last response. Copy the parsed response before another call if
+you need to keep its contents. Initialize the SDK before using clients and
+call global cleanup after all clients have been destroyed.
+
 The hosted build logs offline request measurements for a GET, two JSON POST
 sizes and a multipart POST. Each JSON output line identifies the workload,
-phase and sample count. The timing executable reports thread CPU quartiles
+phase and sample count. The serial two-client workload compares four GETs per
+warmed client in groups with the same calls alternating between clients. It
+reverses the order of those patterns across samples and checks each client's
+distinct key and last response. Only one transfer is active at a time.
+The timing executable reports thread CPU quartiles
 through simulated request capture and through completion. Both include work
 done by the simulated transport. A separate executable counts direct libcurl
 setup calls, transfers and submitted JSON bytes across the same sequence.
 Construction, first use, repeated and alternating calls, transfer failure,
 recovery and destruction are reported separately.
+
+The vehicle pagination measurements compare valid options with rejected inputs,
+including a bad sort pair at either end of an otherwise identical list. Each
+workload runs with verbose mode enabled and disabled. The mock records the
+libcurl verbose option without writing a transfer log. Rejected-call CPU covers
+the SDK call until it returns the validation error. Accepted-call CPU includes
+the simulated transfer and response processing. The fixture checks the exact
+error message, transfer count and caller-visible response outside the timer.
+
+On x86-64 Linux, the counting executable also reports `direct_new_calls` and
+`direct_new_requested_bytes` for successful calls to ordinary scalar and
+array `operator new` that reach the linker wrappers from SDK and fixture objects.
+Allocations internal to shared libraries, aligned allocations and direct C
+allocator calls are outside those counters.
+
+The batch-create measurement rotates through 0, 1, 16 and 256 orders with
+duplicates, UTF-8 text and nested fields. Fixture construction and comparison
+run outside the timed call. An empty batch must fail before transfer. Accepted
+batches must send the exact expected bytes, preserve the caller's array and
+parse the same fixed response. The reported payload size describes bytes
+submitted to the simulated transport. Internal copy traffic is unmeasured.
 
 ### Offline response memory measurements
 

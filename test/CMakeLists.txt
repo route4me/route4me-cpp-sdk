@@ -21,6 +21,12 @@ if(BUILD_TESTING)
                     "LINKER:--wrap=curl_easy_getinfo,--wrap=curl_easy_escape")
             endforeach()
             target_compile_definitions(RequestSetupCounts PRIVATE ROUTE4ME_MEASURE_CURL_COUNTS=1)
+            # The hosted x86-64 Linux build uses these Itanium C++ ABI symbols
+            # for the ordinary throwing scalar and array allocation functions.
+            if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+                target_compile_definitions(RequestSetupCounts PRIVATE ROUTE4ME_COUNT_DIRECT_NEW=1)
+                target_link_options(RequestSetupCounts PRIVATE "LINKER:--wrap=_Znwm,--wrap=_Znam")
+            endif()
             target_link_options(RequestSetupCounts PRIVATE
                 "LINKER:--wrap=curl_easy_init,--wrap=curl_easy_cleanup"
                 "LINKER:--wrap=curl_slist_append,--wrap=curl_slist_free_all"
