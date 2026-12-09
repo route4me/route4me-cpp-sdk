@@ -107,6 +107,12 @@ jobs:
             -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DROUTE4ME_BUILD_EXAMPLES=OFF
           cmake --build build-memory --parallel 2 --target ResponseMemoryMeasurement
           bash test/measure-response-memory.sh build-memory/test/ResponseMemoryMeasurement "$RUNNER_TEMP"
+      - name: Measure repeated requests with offline transport
+        run: |
+          set -euo pipefail
+          cmake --build build --parallel 2 --target RequestSetupTiming RequestSetupCounts
+          build/test/RequestSetupTiming
+          build/test/RequestSetupCounts
 
   sanitizers:
     name: Offline request lifetime tests (ASan and UBSan)

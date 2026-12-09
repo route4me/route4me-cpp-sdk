@@ -110,6 +110,15 @@ examples, and registers offline tests. Disable examples with
 `-DROUTE4ME_BUILD_EXAMPLES=OFF` or tests with `-DBUILD_TESTING=OFF`. Running an
 API example separately requires credentials.
 
+The hosted build logs offline request measurements for a GET, two JSON POST
+sizes and a multipart POST. Each JSON output line identifies the workload,
+phase and sample count. The timing executable reports thread CPU quartiles
+through simulated request capture and through completion. Both include work
+done by the simulated transport. A separate executable counts direct libcurl
+setup calls, transfers and submitted JSON bytes across the same sequence.
+Construction, first use, repeated and alternating calls, transfer failure,
+recovery and destruction are reported separately.
+
 ### Offline response memory measurements
 
 Pull requests labeled `performance` and manual runs of the native build
