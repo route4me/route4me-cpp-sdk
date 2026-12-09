@@ -261,6 +261,21 @@ bool responseBackedInputs(CRoute4Me& sdk)
     response = "{\"status\":true}";
     CHECK(sdk.batch_create_orders_v5(source) == 0 && matches("POST", "batch-create", expected));
 
+    Json::Value deletion(Json::objectValue);
+    deletion["order_ids"] = ids();
+    response = Json::FastWriter().write(deletion["order_ids"]);
+    CHECK(sdk.get_device_tracking_history_v5("fixture") == 0);
+    response = "{\"status\":true}";
+    CHECK(sdk.batch_delete_orders_v5(sdk.get_json_resp()) == 0 && matches("POST", "batch-delete", deletion));
+
+    Json::Value update(deletion);
+    update["data"]["is_pending"] = false;
+    response = Json::FastWriter().write(update);
+    CHECK(sdk.get_device_tracking_history_v5("fixture") == 0);
+    response = "[]";
+    CHECK(sdk.batch_update_orders_v5(sdk.get_json_resp()["order_ids"], sdk.get_json_resp()["data"]) == 0);
+    CHECK(matches("POST", "batch-update", update));
+
     // Filtered updates still need the copying helper: their body may be the reply itself.
     const auto filtered = selection();
     response = Json::FastWriter().write(filtered);

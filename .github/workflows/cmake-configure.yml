@@ -113,7 +113,7 @@ jobs:
           cmake --build build --parallel 2 --target RequestSetupTiming RequestSetupCounts
           build/test/RequestSetupTiming
           build/test/RequestSetupCounts
-      - name: Compare batch creation with the pinned baseline
+      - name: Compare owned batch requests with the pinned baseline
         if: >-
           github.event_name == 'workflow_dispatch' ||
           (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance'))
@@ -134,8 +134,10 @@ jobs:
             echo "CTest accepted an empty batch-copy regression selection" >&2
             exit 1
           fi
-          cmake -DBASELINE="$PWD/build/test/BatchCopyBaseline" \
-            -DCANDIDATE="$PWD/build/test/BatchCopyCandidate" -P test/CompareBatchCopies.cmake
+            for action in create update delete; do
+              cmake -DBASELINE="$PWD/build/test/BatchCopyBaseline" \
+                -DCANDIDATE="$PWD/build/test/BatchCopyCandidate" -DACTION="$action" -P test/CompareBatchCopies.cmake
+            done
 
   sanitizers:
     name: Offline request lifetime tests (ASan and UBSan)
