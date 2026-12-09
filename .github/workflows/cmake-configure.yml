@@ -1,6 +1,10 @@
 name: Native build and offline tests
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,6 +15,9 @@ defaults:
 
 jobs:
   build:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' || github.event.label.name == 'performance'
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 25
@@ -89,6 +96,17 @@ jobs:
             -DCMAKE_CXX_FLAGS="-Werror=deprecated-declarations"
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Measure live and retained response memory offline
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance'))
+        run: |
+          set -euo pipefail
+          dnf -y install valgrind valgrind-devel valgrind-scripts
+          cmake -S . -B build-memory -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/route4me-deps" -DROUTE4ME_BUILD_EXAMPLES=OFF
+          cmake --build build-memory --parallel 2 --target ResponseMemoryMeasurement
+          bash test/measure-response-memory.sh build-memory/test/ResponseMemoryMeasurement "$RUNNER_TEMP"
       - name: Measure repeated requests with offline transport
         run: |
           set -euo pipefail
@@ -98,6 +116,9 @@ jobs:
 
   sanitizers:
     name: Offline request lifetime tests (ASan and UBSan)
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' || github.event.label.name == 'performance'
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 25
