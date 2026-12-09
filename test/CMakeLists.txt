@@ -62,6 +62,19 @@ if(BUILD_TESTING)
                 "LINKER:--wrap=curl_slist_append,--wrap=curl_slist_free_all"
                 "LINKER:--wrap=curl_mime_init,--wrap=curl_mime_addpart,--wrap=curl_mime_data,--wrap=curl_mime_free")
 
+            set(ROUTE4ME_RESPONSE_PREFIX_DIR "" CACHE PATH "Historical SDK sources for the response callback probe")
+            if(ROUTE4ME_RESPONSE_PREFIX_DIR)
+                foreach(arm IN ITEMS Baseline Candidate)
+                    add_executable(ResponsePrefix${arm} EXCLUDE_FROM_ALL ResponsePrefixProbe.cpp)
+                    target_include_directories(ResponsePrefix${arm} PRIVATE "${ROUTE4ME_RESPONSE_PREFIX_DIR}/${arm}/src")
+                    target_link_libraries(ResponsePrefix${arm} PRIVATE CURL::libcurl JsonCpp::JsonCpp)
+                    target_compile_options(ResponsePrefix${arm} PRIVATE -ffunction-sections -fdata-sections
+                        -Wno-deprecated-declarations)
+                    target_link_options(ResponsePrefix${arm} PRIVATE "LINKER:--gc-sections,--as-needed")
+                endforeach()
+                target_compile_definitions(ResponsePrefixBaseline PRIVATE ROUTE4ME_REALLOC_RESPONSE=1)
+            endif()
+
             set(ROUTE4ME_BATCH_COPY_BASELINE_DIR "" CACHE PATH "Pinned source for the hosted batch-copy comparison")
             if(ROUTE4ME_BATCH_COPY_BASELINE_DIR)
                 add_library(BatchCopyBaselineSdk STATIC EXCLUDE_FROM_ALL
