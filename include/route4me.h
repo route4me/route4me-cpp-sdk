@@ -137,7 +137,9 @@ public:
     * \param props api call parameters
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_route_q(Json::Value& props);
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_route_q();
 
     /** \brief Gets a status update on all
@@ -401,6 +403,7 @@ public:
     * \param destination id
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_address(const char* route_id, const char* destination_id);
 
     /** Update a destination through PUT /api.v4/address.php. The JSON object
@@ -435,6 +438,7 @@ public:
     * A null pointer returns ERR_PARAM without sending a request.
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int add_route_notes(const char* route_id, const char* destination_id, const char* notes);
 
     /** Get v5 address barcodes with an unchanged query object.
@@ -456,6 +460,7 @@ public:
     * \param destination id
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_route_notes(const char* route_id, const char* destination_id);
 
     /** List the v5 custom note types. The server returns an array. */
@@ -463,8 +468,11 @@ public:
     /** Submit a custom note type definition with its type and values as JSON. */
     int create_custom_note_type_v5(const Json::Value& definition);
     /** Use the v4 custom note type collection. Mutations return result and affected. */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_custom_note_types_v4();
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int create_custom_note_type_v4(const Json::Value& definition);
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int delete_custom_note_type_v4(Json::Int64 id);
 
     /** JSON operations on /modules/api/v5.0/notes. Bodies and complete replies
@@ -499,6 +507,7 @@ public:
     * \param opt_id optimization problem ID
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int reoptimize(const char *opt_id);
 
     /** \brief Solve optimization problem.
@@ -512,6 +521,7 @@ public:
     * \param optimization problem id
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_optimization(const char* optimization_problem_id);
 
     /** \brief List a page of optimization problems.
@@ -520,6 +530,7 @@ public:
     * \param offset number of problems to skip
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_optimizations(const char* states, int limit, int offset);
 
     /** Update optimization settings, addresses or orders with an unchanged JSON
@@ -579,6 +590,7 @@ public:
     * \param fields
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int remove_optimization(const Json::Value& fields);
 
     /** \brief Removes address from optimization problem.
@@ -594,6 +606,7 @@ public:
     * \param reoptimize
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int add_address_to_optimization(Json::Value body, const char* opt_id, bool reoptimize = false);
 
     /** \brief Add contacts to address book
@@ -915,6 +928,7 @@ public:
     * \param data as JSON object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int add_territory(Json::Value& data);
 
     /** \brief Update an existing territory through the v4 endpoint.
@@ -922,6 +936,7 @@ public:
     * \param data JSON object containing the updated territory fields; left unchanged.
     * \return 0 on success, otherwise an error code.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int update_territory(const char* territory_id, const Json::Value& data);
 
     /** \brief Create an automatic-territory job through the v5 endpoint.
@@ -955,17 +970,20 @@ public:
     * \param int addresses - if 1 then addresses will be included in response
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_territory(const char* territory_id);
 
     /** \brief get all territories
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_all_territories();
 
     /** \brief remove a territory
     * \param territory_id
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int remove_territory(const char* territory_id);
 
     /** \brief List v4 order custom field definitions using the constructor's API key. */
@@ -1044,6 +1062,7 @@ public:
     * \param new data as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int add_order(Json::Value&);
 
     /** \brief add order to route
@@ -1058,11 +1077,13 @@ public:
     * \param order_id
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_order(const char* order_id);
 
     /** \brief get all orders
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_all_orders();
 
     /** \brief remove order
@@ -1070,6 +1091,7 @@ public:
     * \param request body as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int remove_order(int, Json::Value&);
 
     /** \brief update order
@@ -1077,6 +1099,7 @@ public:
     * \param request body as json object
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int update_order(int, Json::Value&);
 
     /** \brief get orders inserted on specified date
@@ -1084,6 +1107,7 @@ public:
     * \param day added - string in format YYMMDD
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_orders(int, const char*);
 
     /** \brief get orders scheduled for specified date
@@ -1091,6 +1115,7 @@ public:
     * \param day scheduled - string in format YYMMDD
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_scheduled_orders(int, const char*);
 
     /** \brief get orders with specified custom fields
@@ -1099,6 +1124,7 @@ public:
     * \param limit
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_custom_orders(const char* fields, int offset, int limit);
 
     /** \brief get orders which contain specified text in any field
@@ -1107,6 +1133,7 @@ public:
     * \param limit
     * \return \c 0 if the response was successfully received, \c error code if an error occurred.
     */
+    ROUTE4ME_DEPRECATED_ENDPOINT("2027-04-01")
     int get_orders_query(const char* fields, int offset, int limit);
 
     /** \brief get all activities
@@ -2108,6 +2135,7 @@ private:
     int request_account_object(const char* endpoint, const char* shape_error);
     int request_custom_note_types_v5(ReqType method, const Json::Value& definition);
     int request_custom_note_types(ReqType method, const char* url, const Json::Value& definition);
+    /** @deprecated 2027-04-01. Dispatches the v4 note custom-type operations. */
     int request_custom_note_types_v4(ReqType method, const Json::Value& definition);
     enum class NoteOperation { create, bulk_create, get, update, erase, by_route, by_destination, types, create_type };
     enum class DestinationQuery { item, label, by_order, columns, fields, list, sequence, edit_columns };

@@ -133,6 +133,10 @@ that treat warnings as errors can migrate at their own pace.
 | Legacy route export and rename, v3 resequencing, older route pagination and fallback reads | Use `export_route_v5` for v5 export. For other operations, compare the request fields and result format before migrating. |
 | Member-session expiry through `/datafeed/session/expire_session.php` | This operation targets the supplied member session. |
 | Depot territory creation through `/depot.php/territory/api/v1.0/territory/` | Existing callers can continue submitting their multipart vendor and store fields with `create_depot_territory`. |
+| Territory CRUD and listing through `/api.v4/territory.php` | For the v5 list, use `get_territories` and choose whether to include addresses. |
+| Order CRUD, listing and search through `www.route4me.com/api.v4/order.php` | Compare the v5 order methods with the fields and response shape your application uses. |
+| Route notes, the matching destination read in `get_address`, and v4 custom note types | For v5 notes, use `create_note_v5` or `get_notes_by_destination_v5`. V5 custom types have their own request and response fields. |
+| Legacy optimization queue and lookup, address insertion, reoptimization and removal requests | For settings and address updates, compare `update_optimization` with the existing request. The legacy queue and lookup methods retain their original response handling. |
 
 `TerritoryOperations` demonstrates territory updates, automatic-territory job
 creation, job status and result retrieval, and the v5 territory list. Set
