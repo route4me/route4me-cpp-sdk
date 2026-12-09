@@ -222,6 +222,18 @@ and its allocation stacks. Compare live bytes at client creation, after each
 request sequence, and after destruction. RSS includes allocator arenas, code
 and mappings, so it can stay elevated after live heap allocations fall.
 
+The separate `ResponseOwnershipMeasurement` target reuses those workloads on
+hosted x86-64 Linux without timing or RSS sampling. It counts completed JsonCpp
+copy/move assignments directly referenced by the static SDK whose destination
+is the client's response member, separating null resets from value publication.
+The bindings are calibrated before observation. It also records accepted body
+callbacks/bytes and whether the final raw response keeps the request buffer's
+storage identity. These are observed SDK ownership operations, not a count of
+allocator-internal copying, string-growth relocation, or copies inside JsonCpp.
+The current callback appends each accepted chunk once; shared storage is an
+allocation handoff, not a measured byte move. The PR-specific step and manual
+workflow dispatch retain these counts separately from the timing/heap profiles.
+
 ### Offline serial client reuse
 
 `ClientReuseWorkloadTest` checks client and credential isolation in ordinary

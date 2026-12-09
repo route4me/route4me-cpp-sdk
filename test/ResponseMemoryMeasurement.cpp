@@ -11,6 +11,10 @@
 #include <fcntl.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef ROUTE4ME_RESPONSE_OWNERSHIP_COUNTS
+#include "ResponseOwnershipCounters.h"
+#include <cstdint>
+#endif
 
 namespace {
 constexpr std::size_t chunk_size = 4096;
@@ -30,6 +34,13 @@ struct Workload {
 std::size_t total_delivered_bytes = 0;
 long long last_call_ns = 0, total_call_ns = 0;
 unsigned timed_calls = 0;
+#ifdef ROUTE4ME_RESPONSE_OWNERSHIP_COUNTS
+constexpr bool ownership_counts = true;
+std::size_t accepted_callbacks = 0, same_storage_results = 0, different_storage_results = 0;
+std::uintptr_t received_storage = 0;
+#else
+constexpr bool ownership_counts = false;
+#endif
 
 class MemoryClient : public CRoute4Me {
 public:
@@ -83,7 +94,18 @@ CURLcode stream_routes(curl_write_callback receiver, void* receiver_data)
     std::size_t used = 0;
     auto flush = [&]() -> CURLcode {
         if (!used) return CURLE_OK;
+#ifdef ROUTE4ME_RESPONSE_OWNERSHIP_COUNTS
+        // perform_request gives read_http_resp a request-local std::string.
+        // Observe that real callback boundary, without retaining its object.
+        const auto& body = *static_cast<const std::string*>(receiver_data);
+        const auto prior_size = body.size();
+#endif
         if (receiver(chunk, 1, used, receiver_data) != used) return CURLE_WRITE_ERROR;
+#ifdef ROUTE4ME_RESPONSE_OWNERSHIP_COUNTS
+        if (body.size() != prior_size + used) return CURLE_WRITE_ERROR;
+        ++accepted_callbacks;
+        received_storage = reinterpret_cast<std::uintptr_t>(body.data());
+#endif
         workload.delivered_bytes += used;
         ++workload.chunks;
         used = 0;
@@ -162,10 +184,23 @@ bool request(MemoryClient& client, std::size_t records, bool interrupted = false
 {
     CHECK(prepare(records, interrupted));
     const auto before = simulated_curl::transfers;
-    const bool native = RUNNING_ON_VALGRIND == 0;
+    const bool native = !ownership_counts && RUNNING_ON_VALGRIND == 0;
     timespec start{}, end{};
+#ifdef ROUTE4ME_RESPONSE_OWNERSHIP_COUNTS
+    received_storage = 0;
+    response_ownership::begin(client.get_json_resp());
+#endif
     if (native) CHECK(::clock_gettime(CLOCK_MONOTONIC, &start) == 0);
     const int result = client.get_routes_web_v5();
+#ifdef ROUTE4ME_RESPONSE_OWNERSHIP_COUNTS
+    response_ownership::finish();
+    if (!client.raw_view().empty()) {
+        if (received_storage == reinterpret_cast<std::uintptr_t>(client.raw_view().data()))
+            ++same_storage_results;
+        else
+            ++different_storage_results;
+    }
+#endif
     if (native) {
         CHECK(::clock_gettime(CLOCK_MONOTONIC, &end) == 0);
         last_call_ns = static_cast<long long>(end.tv_sec - start.tv_sec) * 1000000000LL +
@@ -226,7 +261,7 @@ long rss_kib()
 bool snapshot(const char* scenario, const char* label, std::size_t large_records, const MemoryClient* client)
 {
     const bool profiled = RUNNING_ON_VALGRIND != 0;
-    const long rss = profiled ? -1 : rss_kib();
+    const long rss = profiled || ownership_counts ? -1 : rss_kib();
     char phase[96];
     const int phase_size = std::snprintf(phase, sizeof(phase), "%s-%s", scenario, label);
     CHECK(phase_size > 0 && static_cast<std::size_t>(phase_size) < sizeof(phase));
@@ -242,16 +277,29 @@ bool snapshot(const char* scenario, const char* label, std::size_t large_records
         "payload_bytes_expected=%zu payload_bytes_delivered=%zu payload_bytes_total=%zu chunks=%u "
         "transfers=%u client_present=%d raw_size=%zu raw_capacity=%zu rss_kib=%ld rss_status=%s "
         "sdk_call_ns_last=%lld sdk_call_ns_total=%lld sdk_calls_timed=%u timing_status=%s\n",
-        phase, profiled ? "valgrind" : "native", large_records,
+        phase, ownership_counts ? "ownership-counts" : profiled ? "valgrind" : "native", large_records,
         std::string_view(scenario) == "tiny-only" ? std::size_t{1} : small_records, small_calls, workload.records,
         workload.expected_bytes, workload.delivered_bytes, total_delivered_bytes, workload.chunks,
         simulated_curl::transfers, client != nullptr, client ? client->raw_view().size() : 0,
         client ? client->raw_capacity() : 0, rss,
-        profiled ? "profiled-unavailable" : rss < 0 ? "unavailable" : "available",
-        profiled ? -1LL : last_call_ns, profiled ? -1LL : total_call_ns, timed_calls,
-        profiled ? "profiled-unavailable" : timed_calls ? "available" : "no-calls");
+        ownership_counts ? "instrumented-unavailable" : profiled ? "profiled-unavailable" : rss < 0 ? "unavailable" : "available",
+        profiled || ownership_counts ? -1LL : last_call_ns, profiled || ownership_counts ? -1LL : total_call_ns, timed_calls,
+        ownership_counts ? "instrumented-unavailable" : profiled ? "profiled-unavailable" : timed_calls ? "available" : "no-calls");
     CHECK(size > 0 && static_cast<std::size_t>(size) < sizeof(observation));
-    return write_all(STDOUT_FILENO, observation, static_cast<std::size_t>(size));
+    CHECK(write_all(STDOUT_FILENO, observation, static_cast<std::size_t>(size)));
+#ifdef ROUTE4ME_RESPONSE_OWNERSHIP_COUNTS
+    const auto& counts = response_ownership::totals();
+    const int count_size = std::snprintf(observation, sizeof(observation),
+        "ownership_phase=%s accepted_body_callbacks=%zu accepted_body_bytes=%zu "
+        "raw_same_storage_results=%zu raw_different_storage_results=%zu "
+        "response_copy_assign_null=%zu response_copy_assign_value=%zu "
+        "response_move_assign_null=%zu response_move_assign_value=%zu\n",
+        phase, accepted_callbacks, total_delivered_bytes, same_storage_results, different_storage_results,
+        counts.copy_null, counts.copy_value, counts.move_null, counts.move_value);
+    CHECK(count_size > 0 && static_cast<std::size_t>(count_size) < sizeof(observation));
+    CHECK(write_all(STDOUT_FILENO, observation, static_cast<std::size_t>(count_size)));
+#endif
+    return true;
 }
 
 bool small_sequence(MemoryClient& client, const char* scenario, std::size_t large_records, bool after_large,
@@ -287,6 +335,15 @@ bool run(MemoryClient& client, const char* scenario, std::size_t large_records)
 
 int main(int argc, char** argv)
 {
+#ifdef ROUTE4ME_RESPONSE_OWNERSHIP_COUNTS
+    if (RUNNING_ON_VALGRIND || !response_ownership::calibrate()) {
+        constexpr char message[] = "Ownership counts require native execution and calibrated assignment wrappers.\n";
+        write_all(STDERR_FILENO, message, sizeof(message) - 1);
+        return 1;
+    }
+    constexpr char calibrated[] = "ownership_observer=jsoncpp-assignment calibration=passed timing=disabled\n";
+    if (!write_all(STDOUT_FILENO, calibrated, sizeof(calibrated) - 1)) return 1;
+#endif
     if (argc < 2 || argc > 3 || (std::string_view(argv[1]) != "tiny-only" && std::string_view(argv[1]) != "small-only" &&
         std::string_view(argv[1]) != "large-only" && std::string_view(argv[1]) != "mixed")) {
         constexpr char usage[] = "Usage: ResponseMemoryMeasurement tiny-only|small-only|large-only|mixed [LARGE_RECORDS:256..65536]\n";
