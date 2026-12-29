@@ -236,9 +236,9 @@ bool errorsAndRecovery(CRoute4Me& sdk)
 bool removeDestination()
 {
     CRoute4Me sdk("key&value", true);
-    const std::string endpoint = "https://api.route4me.com/api.v4/route.php";
-    const std::string url = endpoint + "?api_key=key%26value&format=json&route_destination_id=d&route_id=r";
-    const std::string success = R"({"deleted":true,"next":"alias /&+?\u00e9"})";
+    const std::string endpoint = "https://api.route4me.com/api.v4/address.php";
+    const std::string url = endpoint + "?api_key=key%26value&route_destination_id=d&route_id=r";
+    const std::string success = R"({"deleted":true,"route_destination_id":184536231,"next":"alias /&+?\u00e9"})";
     auto cleared = [](CRoute4Me& client) {
         return client.get_raw_resp().empty() && client.get_json_resp().isNull() && detached();
     };
@@ -257,7 +257,7 @@ bool removeDestination()
     auto before = transfers;
     CHECK_REMOVAL(sdk.remove_route_destination(alias, alias) == 0 && transfers == before + 1 &&
         matches("DELETE", endpoint +
-        "?api_key=key%26value&format=json&route_destination_id=alias%20%2F%26%2B%3F%C3%A9&route_id=alias%20%2F%26%2B%3F%C3%A9"));
+        "?api_key=key%26value&route_destination_id=alias%20%2F%26%2B%3F%C3%A9&route_id=alias%20%2F%26%2B%3F%C3%A9"));
 
     for (const char* invalid : {static_cast<const char*>(nullptr), ""}) {
         CHECK_REMOVAL(recover());

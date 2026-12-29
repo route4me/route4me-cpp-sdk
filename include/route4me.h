@@ -199,7 +199,8 @@ public:
      */
     int move_addresses_from_route(const std::string& target_route_id, Json::Value route);
 
-    /** Remove one destination from the specified route via the v4 route endpoint.
+    /** Remove one destination from the specified route via the v4 address endpoint.
+     * The route and its other destinations are kept.
      * Returns zero when the service confirms deletion with a boolean deleted field.
      */
     int remove_route_destination(const char* route_id, const char* destination_id);

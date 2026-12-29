@@ -715,14 +715,13 @@ int CRoute4Me::remove_route_destination(const char* route_id, const char* destin
     }
     Json::Value query(Json::objectValue);
     query["api_key"] = m_key;
-    query["format"] = "json";
     query["route_id"] = route_id;
     query["route_destination_id"] = destination_id;
     m_err_msg.clear();
     if (!validate(query)) return m_err_code;
 
     Json::Value body;
-    if (!perform_request(REQ_DELETE, "https://api.route4me.com/api.v4/route.php", query, body,
+    if (!perform_request(REQ_DELETE, "https://api.route4me.com/api.v4/address.php", query, body,
                          nullptr, nullptr, true, JsonResponseMode::strict, nullptr, ""))
         return m_err_code;
     if (!m_json_resp.isObject() || !m_json_resp.isMember("deleted") || !m_json_resp["deleted"].isBool()) {
