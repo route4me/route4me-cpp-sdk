@@ -101,12 +101,13 @@ bool checkSchedules(CRoute4Me& sdk)
     if (!matches("DELETE", routes + "/route%2Fa%3F%23%25", authentication))
         return false;
     capturedRequest = {};
+    // The deprecated method sends the delete_route_schedule request.
     sdk.delete_route_schedule_items("route/a?#%");
-    if (!matches("DELETE", routes + "/route%2Fa%3F%23%25/items", authentication))
+    if (!matches("DELETE", routes + "/route%2Fa%3F%23%25", authentication))
         return false;
     capturedRequest = {};
     sdk.delete_route_schedule_items("..");
-    if (!matches("DELETE", routes + "/%2E%2E/items", authentication))
+    if (!matches("DELETE", routes + "/%2E%2E", authentication))
         return false;
     capturedRequest = {};
     sdk.get_route_schedules();

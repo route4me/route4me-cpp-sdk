@@ -52,3 +52,19 @@ foreach(method IN ITEMS ${current_methods} get_vehicles_paginated_legacy get_all
         message(FATAL_ERROR "Expected a dated deprecation error for ${method}.\n${diagnostic}")
     endif()
 endforeach()
+foreach(method IN ITEMS delete_route_schedule delete_route_schedule_items)
+    try_compile(compiles
+        SOURCE_FROM_CONTENT schedule.cpp
+            "#include <route4me.h>\nint call(CRoute4Me& sdk) { return sdk.${method}(\"route\"); }"
+        CMAKE_FLAGS "-DINCLUDE_DIRECTORIES:STRING=${current_include}"
+        COMPILE_DEFINITIONS -DROUTE4ME_WARN_LEGACY_ENDPOINTS=1 -Werror=deprecated-declarations
+        LINK_LIBRARIES JsonCpp::JsonCpp
+        NO_CACHE OUTPUT_VARIABLE diagnostic)
+    if(method STREQUAL "delete_route_schedule")
+        if(NOT compiles)
+            message(FATAL_ERROR "${method} must compile with legacy warnings enabled.\n${diagnostic}")
+        endif()
+    elseif(compiles OR NOT diagnostic MATCHES "error:[^\n]*${method}[^\n]*deprecated[^\n]*Use delete_route_schedule instead")
+        message(FATAL_ERROR "Expected a deprecation error naming the replacement for ${method}.\n${diagnostic}")
+    endif()
+endforeach()

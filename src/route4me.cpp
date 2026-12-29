@@ -4006,7 +4006,7 @@ int CRoute4Me::get_schedule_calendar(const Json::Value& filters)
 }
 
 int CRoute4Me::request_schedule_item(ReqType method, const char* endpoint, const char* id,
-                                    const Json::Value& data, const char* suffix)
+                                    const Json::Value& data)
 {
     if (!id || !*id) {
         m_err_code = ERR_PARAM;
@@ -4029,7 +4029,7 @@ int CRoute4Me::request_schedule_item(ReqType method, const char* endpoint, const
         encoded_id = "%2E";
     else if (encoded_id == "..")
         encoded_id = "%2E%2E";
-    const std::string url = std::string(endpoint) + "/" + encoded_id + suffix;
+    const std::string url = std::string(endpoint) + "/" + encoded_id;
     Json::Value body(data);
     request_json(method, url.c_str(), props, body);
     return m_err_code;
@@ -4203,7 +4203,7 @@ int CRoute4Me::delete_route_schedule(const char* route_id)
 
 int CRoute4Me::delete_route_schedule_items(const char* route_id)
 {
-    return request_schedule_item(REQ_DELETE, R5_ROUTE_SCHEDULES_HOST, route_id, Json::Value(), "/items");
+    return delete_route_schedule(route_id);
 }
 
 int CRoute4Me::get_address_barcodes(const Json::Value& filters)
