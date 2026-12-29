@@ -15,8 +15,10 @@
 // Define ROUTE4ME_WARN_LEGACY_ENDPOINTS=1 on a consumer target to diagnose calls.
 #if defined(ROUTE4ME_WARN_LEGACY_ENDPOINTS) && ROUTE4ME_WARN_LEGACY_ENDPOINTS
 #define ROUTE4ME_DEPRECATED_ENDPOINT(date) [[deprecated("Route4Me legacy endpoint. Deprecation date " date)]]
+#define ROUTE4ME_DEPRECATED_METHOD(replacement) [[deprecated("Use " replacement " instead")]]
 #else
 #define ROUTE4ME_DEPRECATED_ENDPOINT(date)
+#define ROUTE4ME_DEPRECATED_METHOD(replacement)
 #endif
 
 class CAddressArray;
@@ -1443,12 +1445,16 @@ public:
     */
     int update_route_schedule(const char* route_id, const Json::Value& data);
 
-    /** \brief Delete the recurring schedule associated with a nonempty route ID. */
+    /** \brief Delete the recurring schedule associated with a nonempty route ID. The route is kept. */
     int delete_route_schedule(const char* route_id);
 
-    /** \brief Delete the items of a route's recurring schedule.
+    /** \brief Delete a route's recurring schedule. The route is kept.
+    * \deprecated Use delete_route_schedule, which sends the same request.
+    * On success get_json_resp() holds the delete_route_schedule response,
+    * {"status": true}, instead of the response of the former /items request.
     * \param route_id Nonempty route identifier, encoded as one path segment.
     */
+    ROUTE4ME_DEPRECATED_METHOD("delete_route_schedule")
     int delete_route_schedule_items(const char* route_id);
 
     /** \brief get all users
@@ -2147,7 +2153,7 @@ private:
     int request_note_v5(NoteOperation operation, const char* id, const Json::Value& data,
                         const Json::Value& options = Json::Value(Json::objectValue));
     int request_schedule_item(ReqType method, const char* endpoint, const char* id,
-                              const Json::Value& data, const char* suffix = "");
+                              const Json::Value& data);
     int request_recurring_schedule(ReqType method, const char* endpoint, const char* id,
                                     const Json::Value& data, const Json::Value& options,
                                     const char* suffix = "");
@@ -2305,4 +2311,5 @@ public:
 };
 
 #undef ROUTE4ME_DEPRECATED_ENDPOINT
+#undef ROUTE4ME_DEPRECATED_METHOD
 #endif

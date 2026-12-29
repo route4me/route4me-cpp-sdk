@@ -919,11 +919,16 @@ The recurring schedule methods use
 | `get_route_schedules()` | `GET /route-schedules` |
 | `update_route_schedule(route_id, data)` | `PUT /route-schedules/{route_id}` with an object body |
 | `delete_route_schedule(route_id)` | `DELETE /route-schedules/{route_id}` |
-| `delete_route_schedule_items(route_id)` | `DELETE /route-schedules/{route_id}/items` |
+| `delete_route_schedule_items(route_id)` (deprecated) | Same request as `delete_route_schedule(route_id)` |
+
+`delete_route_schedule` removes the schedule and keeps the route. The service
+answers `{"status":true}`. `delete_route_schedule_items` is deprecated: it now sends
+the same request and returns the same response, so call `delete_route_schedule`
+instead. With `ROUTE4ME_WARN_LEGACY_ENDPOINTS=1` the compiler names the replacement.
 
 The `RouteSchedules` example is built but not run by CI. Without arguments it
 prints usage. Set `ROUTE4ME_API_KEY` before selecting `calendar`, `list`,
-`update-schedule`, `update-route`, `delete-route` or `delete-items`. Calendar
+`update-schedule`, `update-route` or `delete-route`. Calendar
 filters and update bodies can be read from JSON files; for a routes-count
 calendar, use `{"routes_count":true}`. Update and delete modes change stored data.
 The SDK does not expose a bulk schedule deletion operation or a documented

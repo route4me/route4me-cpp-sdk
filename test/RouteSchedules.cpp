@@ -10,10 +10,10 @@ int main(int argc, char** argv)
     if (!((mode == "calendar" && (argc == 2 || argc == 3)) ||
           (mode == "list" && argc == 2) ||
           ((mode == "update-schedule" || mode == "update-route") && argc == 4) ||
-          ((mode == "delete-route" || mode == "delete-items") && argc == 3))) {
+          (mode == "delete-route" && argc == 3))) {
         std::cout << "Usage: RouteSchedules calendar [FILTERS.json] | list |\n"
                   << "  update-schedule ID BODY.json | update-route ID BODY.json |\n"
-                  << "  delete-route ID | delete-items ID\n"
+                  << "  delete-route ID\n"
                   << "Set ROUTE4ME_API_KEY. Update and delete modes change stored schedules.\n";
         return argc == 1 ? 0 : 1;
     }
@@ -45,10 +45,8 @@ int main(int argc, char** argv)
             result = sdk.update_schedule(argv[2], data);
         else if (mode == "update-route")
             result = sdk.update_route_schedule(argv[2], data);
-        else if (mode == "delete-route")
-            result = sdk.delete_route_schedule(argv[2]);
         else
-            result = sdk.delete_route_schedule_items(argv[2]);
+            result = sdk.delete_route_schedule(argv[2]);
         if (result == 0)
             std::cout << Json::StyledWriter().write(sdk.get_json_resp());
         else
