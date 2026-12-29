@@ -463,13 +463,15 @@ page of routes (`get_multiple_routes`, limit 10 and offset 0), and deletion of
 one or more comma-separated route IDs (`delete_route`).
 
 `remove_route_destination(route_id, destination_id)` removes one destination
-from the specified route with `DELETE https://api.route4me.com/api.v4/route.php`.
-Both IDs are required. The request sends `route_id` and `route_destination_id`
-in the query with the constructor API key and `format=json`. The JSON response
+from the specified route with `DELETE https://api.route4me.com/api.v4/address.php`
+and keeps the route. Both IDs are required. The request sends `route_id` and
+`route_destination_id` in the query with the constructor API key. The JSON response
 contains a boolean `deleted` field. The method returns `ERR_API` when the
 service reports `deleted: false`. The older `remove_address_from_route`
-method uses `/api.v4/address.php`. [Official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Route/remove_route_destination_by_id.sh)
-and [Go response definition](https://github.com/route4me/route4me-go-sdk/blob/725323655d28f11dfdd58fa0ae76a93db9989994/routing/routing.go#L302).
+method sends the same parameters to `/api.v4/address.php` on `www.route4me.com`
+and does not check `deleted`.
+[Official cURL request](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/Linux/Addresses/remove_destination_from_route.sh)
+and [response](https://github.com/route4me/route4me-curl/blob/643121fcc1fec191296281da8d972f9c5e432346/UseCase/RouteCustomIdRemoveDestination/remove_destination_from_route_RESPONSE.json).
 
 Set `ROUTE4ME_API_KEY` and select one action:
 
